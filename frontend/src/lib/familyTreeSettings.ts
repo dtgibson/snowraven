@@ -1,5 +1,6 @@
-// The Family Tree tab's three remembered choices (family-rollups-and-tree
-// schema 8.3; FR-32, FR-53, FR-80).
+// The Family Tree tab's four remembered choices (family-rollups-and-tree
+// schema 8.3; FR-32, FR-53, FR-80; and Show the rest of the tree,
+// family-tree-unseen-branches FR-02, schema 5).
 //
 // Each is a preference the user chose, never derived data (the `targetsCounty`
 // and `lifeListsRegion` precedent): written through the `storage` seam only on
@@ -19,6 +20,10 @@ export const FAMILY_TREE_REGION_SETTING = 'familyTreeRegion'
 export const FAMILY_TREE_VIEW_SETTING = 'familyTreeView'
 /** The chosen Names state. */
 export const FAMILY_TREE_NAMES_SETTING = 'familyTreeNames'
+/** Whether the tab draws the rest of eBird's classification around the
+ *  birder's list, Show the rest of the tree (family-tree-unseen-branches FR-02,
+ *  schema 5). The value says what is drawn, not what the control is called. */
+export const FAMILY_TREE_OFF_LIST_SETTING = 'familyTreeOffList'
 
 export type FamilyTreeView = 'rollup' | 'diagram'
 export type FamilyTreeNames = 'common' | 'scientific' | 'both'
@@ -29,6 +34,13 @@ export const DEFAULT_NAMES: FamilyTreeNames = 'both'
 /** Exactly one of the two stored view values, or null for "nothing saved". */
 export function parseStoredView(v: unknown): FamilyTreeView | null {
   return v === 'rollup' || v === 'diagram' ? v : null
+}
+
+/** Exactly the stored "on" value, the boolean `true`, reads as on; a missing
+ *  key, `null`, the string "true", 1, an object, an array and every other value
+ *  read as off, and nothing is written back (FR-02). */
+export function parseStoredOffList(v: unknown): boolean {
+  return v === true
 }
 
 /** Exactly one of the three stored Names values, else the default. */

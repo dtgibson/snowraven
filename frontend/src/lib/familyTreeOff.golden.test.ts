@@ -83,7 +83,7 @@ function inputOf(s: State): ModelInput {
   return {
     index: INDEX, world: worldCounts(INDEX, s.base.firsts), scope: deriveScope(s.base, s.region, s.year, null), firsts: s.base.firsts,
     escapees: new Set([ESCAPEE]), includeEscapees: s.includeEscapees, media: s.media, mediaReadable: s.base.mlRows !== null,
-    scopeFiltered: s.region !== null || s.year !== null,
+    scopeFiltered: s.region !== null || s.year !== null, offList: false,
   }
 }
 

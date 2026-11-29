@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { deriveFirstSightings } from './lifeLists'
 import { deriveRegionIndex, type RegionRef } from './lifeListsRegion'
 import { deriveScope, deriveYearColumns, newYearCache, scopeWork, type ScopeBase } from './familyTreeScope'
-import { NO_MEDIA_CONSTRAINTS, buildFamilyModel, worldCounts } from './familyTreeModel'
+import { NO_MEDIA_CONSTRAINTS, buildFamilyModel, modelWork, worldCounts } from './familyTreeModel'
 import { generateCorpus, obsRow, mlRow, readFamilyIndex, speciesNames } from '../test/familyTreeCorpus'
 import { bestPerCallCpuMs } from '../test/cpuTiming'
 import { LOCAL_ONLY, SKIP_LOCAL_ONLY_TIMING } from '../test/localOnlyTiming'
@@ -105,7 +105,7 @@ describe('control cost (QA-76)', () => {
     reset()
     for (const media of [NO_MEDIA_CONSTRAINTS, { photo: 'has', audio: 'lacks', video: 'any' } as const]) {
       for (const includeEscapees of [false, true]) {
-        buildFamilyModel({ index: INDEX, world, scope, firsts: base.firsts, escapees: new Set([SPECIES[2]]), includeEscapees, media, mediaReadable: true, scopeFiltered: false })
+        buildFamilyModel({ index: INDEX, world, scope, firsts: base.firsts, escapees: new Set([SPECIES[2]]), includeEscapees, media, mediaReadable: true, scopeFiltered: false, offList: false })
       }
     }
     expect(snap()).toEqual({ obs: 0, col: 0, ml: 0, ns: 0, lifeListsRows: 0 })
@@ -122,6 +122,29 @@ describe('control cost (QA-76)', () => {
     }
     expect(Math.abs(perRow(small) - perRow(large))).toBeLessThan(0.05)
   })
+})
+
+describe('Show the rest of the tree costs one build, linear in the asset and the roster (family-tree-unseen-branches schema 4.3, NFR-04, QA-09)', () => {
+  for (const n of [100, 1_000]) {
+    it(`at ${n} checklists: one build per change, one visit per asset species, at most two per roster name, and no file pass`, () => {
+      const { obs, ml } = generateCorpus(17, SPECIES, n, 8)
+      const base = baseOf(obs, ml)
+      const scope = deriveScope(base, base.index.choices.states[0].region, null, null)
+      const world = worldCounts(INDEX, base.firsts)
+      for (const offList of [false, true, false]) {
+        reset()
+        const before = { ...modelWork }
+        buildFamilyModel({ index: INDEX, world, scope, firsts: base.firsts, escapees: new Set([SPECIES[2]]), includeEscapees: false, media: NO_MEDIA_CONSTRAINTS, mediaReadable: true, scopeFiltered: true, offList })
+        expect(modelWork.builds - before.builds).toBe(1)
+        // The asset's species, read from the index when the test runs.
+        expect(modelWork.assetVisits - before.assetVisits).toBe(INDEX.epithets.length)
+        expect(modelWork.rosterVisits - before.rosterVisits).toBeLessThanOrEqual(2 * scope.names.size)
+        expect(modelWork.rosterVisits - before.rosterVisits).toBeGreaterThanOrEqual(scope.names.size)
+        // No pass over the observations, the ML rows or Life Lists' rows.
+        expect(snap()).toEqual({ obs: 0, col: 0, ml: 0, ns: 0, lifeListsRows: 0 })
+      }
+    })
+  }
 })
 
 describe('the derivation never runs in a render body (QA-75, the call graph)', () => {

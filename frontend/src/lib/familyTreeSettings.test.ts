@@ -6,8 +6,8 @@
 
 import { describe, it, expect } from 'vitest'
 import {
-  DEFAULT_NAMES, FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING,
-  defaultViewFor, parseStoredNames, parseStoredRegion, parseStoredView,
+  DEFAULT_NAMES, FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_OFF_LIST_SETTING, FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING,
+  defaultViewFor, parseStoredNames, parseStoredOffList, parseStoredRegion, parseStoredView,
 } from './familyTreeSettings'
 import { LIFE_LISTS_REGION_SETTING } from './lifeListsRegion'
 
@@ -48,6 +48,21 @@ describe('parseStoredRegion (Life Lists\' validator, its own key)', () => {
     expect(parseStoredRegion({ level: 'state', code: 'US-CA' })).toEqual({ level: 'state', code: 'US-CA' })
     expect(parseStoredRegion(JSON.parse('{"__proto__": {"level": "state", "code": "US-CA"}}'))).toBeNull()
     for (const v of HOSTILE) expect(parseStoredRegion(v), JSON.stringify(v)).toBeNull()
+  })
+})
+
+describe('the stored Show the rest of the tree (family-tree-unseen-branches FR-02, QA-02, schema 5)', () => {
+  it('its key is distinct from the tab\'s other three and Life Lists\' region key, and names what is drawn', () => {
+    const keys = [FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING, FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_OFF_LIST_SETTING, LIFE_LISTS_REGION_SETTING]
+    expect(new Set(keys).size).toBe(5)
+    expect(FAMILY_TREE_OFF_LIST_SETTING).toBe('familyTreeOffList')
+  })
+  it('only the boolean true reads as on; every malformed, unknown and prototype-member value reads as off', () => {
+    expect(parseStoredOffList(true)).toBe(true)
+    expect(parseStoredOffList(false)).toBe(false)
+    for (const v of [...HOSTILE.filter(v => v !== true), 'true', 'on', 'yes', 1, -1, NaN, JSON.parse('{"__proto__": true}'), JSON.parse('[true]'), JSON.parse('{"value": true}'), new Boolean(true)]) {
+      expect(parseStoredOffList(v), String(v)).toBe(false)
+    }
   })
 })
 

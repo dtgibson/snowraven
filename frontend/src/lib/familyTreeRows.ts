@@ -51,8 +51,11 @@ export interface RowSnapshot {
   readonly names: NamesState
   /** The roster post's answer, as held. */
   readonly codes: Readonly<Record<string, string>>
-  /** Taxonomic (grouped under orders) or a flat sort. */
-  readonly grouped: boolean
+  /** The order the table draws its families in, a sort key. A change of it
+   *  tears every mounted row down in steps before the new order is drawn: the
+   *  regroup rule, which a change between two flat sorts takes too, because
+   *  moving every open block costs WebKit as much as remounting it (D-68). */
+  readonly order: string
 }
 
 /** Rows `[from, to)` of an older snapshot's rows for the key. */
@@ -174,9 +177,9 @@ export function isComplete(e: RowEntry | undefined, snap: RowSnapshot, key: numb
   return e !== undefined && e.snap === snap && e.behind.length === 0 && e.shown === rowTotal(snap.model, key)
 }
 
-/** The grouping the plan's mounted rows were rendered under, or null when nothing is mounted. */
-export function planGrouping(plan: RowPlan): boolean | null {
-  for (const e of plan.values()) return e.snap.grouped
+/** The order the plan's mounted rows were rendered in, or null when nothing is mounted. */
+export function planOrder(plan: RowPlan): string | null {
+  for (const e of plan.values()) return e.snap.order
   return null
 }
 
@@ -299,8 +302,8 @@ function serve(e0: RowEntry | undefined, key: number, snap: RowSnapshot, b: Budg
 export function nextRowStep(plan: RowPlan, want: RowWant, mountMax: number = EXPAND_CHUNK_SPECIES, teardownMax: number = TEARDOWN_CHUNK_ROWS): RowStep {
   const b: Budget = { max: mountMax, mount: mountMax, remove: teardownMax, mounted: 0, removed: 0 }
   const next = new Map(plan)
-  const grouping = planGrouping(plan)
-  const regroup = grouping !== null && grouping !== want.snap.grouped
+  const order = planOrder(plan)
+  const regroup = order !== null && order !== want.snap.order
   // 1 and 2. Remove: keys that are not open, every key while regrouping.
   for (const [key, e] of plan) {
     if (!regroup && want.open.has(key)) continue
@@ -310,11 +313,11 @@ export function nextRowStep(plan: RowPlan, want: RowWant, mountMax: number = EXP
     if (low.entry === null) next.delete(key)
     else next.set(key, low.entry)
   }
-  // The new grouping is adopted only in the step that empties the plan.
+  // The new order is adopted only in the step that empties the plan.
   if (regroup && next.size > 0) return { plan: next, mounted: b.mounted, removed: b.removed, done: false }
   // 3 and 4. Refresh and grow.
-  const order = serveOrder(want)
-  for (const key of order) {
+  const served = serveOrder(want)
+  for (const key of served) {
     if (b.mount <= 0 && b.remove <= 0) break
     const before = next.get(key)
     const after = serve(before, key, want.snap, b)
@@ -326,6 +329,6 @@ export function nextRowStep(plan: RowPlan, want: RowWant, mountMax: number = EXP
   for (const [key, e] of next) {
     if (!want.open.has(key) || !isComplete(e, want.snap, key)) { done = false; break }
   }
-  if (done) for (const key of order) if (!next.has(key) && rowTotal(want.snap.model, key) > 0) { done = false; break }
+  if (done) for (const key of served) if (!next.has(key) && rowTotal(want.snap.model, key) > 0) { done = false; break }
   return { plan: next, mounted: b.mounted, removed: b.removed, done }
 }

@@ -58,9 +58,11 @@ function media(sel: MediaFormat[]): MediaConstraints {
   }
 }
 
+/** The roster's names in the model: its on-list leaves and Not placed (an
+ *  off-list leaf is the asset's, never the roster's; family-tree-unseen-branches FR-08). */
 function modelNames(m: FamilyModel): string[] {
   const out: string[] = []
-  for (const o of m.orders) for (const f of o.families) for (const g of f.genera) for (const s of g.species) out.push(s.name)
+  for (const o of m.orders) for (const f of o.families) for (const g of f.genera) for (const s of g.species) if (s.off !== true) out.push(s.name)
   for (const u of m.unplaced) out.push(u.name)
   return out.sort()
 }
@@ -73,24 +75,24 @@ function lifeListsNames(region: RegionRef | null, includeEscapees: boolean, sel:
   return selectRows(firsts, assets, CLASSIFICATION, controls, WORLD_ASSETS).map(r => r.name).sort()
 }
 
-function tabNames(region: RegionRef | null, includeEscapees: boolean, sel: MediaFormat[], escapees: ReadonlySet<string> = ESCAPEES): string[] {
+function tabNames(region: RegionRef | null, includeEscapees: boolean, sel: MediaFormat[], escapees: ReadonlySet<string> = ESCAPEES, offList = false): string[] {
   return modelNames(buildFamilyModel({
     index: INDEX, world: WORLD, scope: deriveScope(BASE, region, null, null), firsts: BASE.firsts,
-    escapees, includeEscapees, media: media(sel), mediaReadable: true, scopeFiltered: region !== null,
+    escapees, includeEscapees, media: media(sel), mediaReadable: true, scopeFiltered: region !== null, offList,
   }))
 }
 
 describe('the roster equals Life Lists at the same settings (QA-21)', () => {
-  it('over every region, both switch states and all eight "has" selections', () => {
+  it('over every region, both switch states and all eight "has" selections, with Show the rest of the tree off and on', () => {
     let checked = 0
     let nonEmpty = 0
-    for (const region of REGIONS) for (const inc of [false, true]) for (const sel of SELECTIONS) {
+    for (const offList of [false, true]) for (const region of REGIONS) for (const inc of [false, true]) for (const sel of SELECTIONS) {
       const want = lifeListsNames(region, inc, sel)
-      expect(tabNames(region, inc, sel), `${JSON.stringify(region)} esc=${inc} ${sel.join('+')}`).toEqual(want)
+      expect(tabNames(region, inc, sel, ESCAPEES, offList), `${JSON.stringify(region)} esc=${inc} ${sel.join('+')} offList=${offList}`).toEqual(want)
       checked += 1
       if (want.length > 0) nonEmpty += 1
     }
-    expect(checked).toBe(REGIONS.length * 16)
+    expect(checked).toBe(REGIONS.length * 16 * 2)
     expect(nonEmpty).toBeGreaterThan(checked / 3)
   })
 

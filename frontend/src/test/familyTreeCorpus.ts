@@ -139,12 +139,12 @@ export function generateCorpus(seed: number, species: readonly string[], checkli
  * diagram's measured roster, schema 11.2): read when the test runs, so a
  * regenerated asset moves it with no typed-in figure.
  */
-export function fullRosterModel(index: FamilyIndex): FamilyModel {
+export function fullRosterModel(index: FamilyIndex, offList = false): FamilyModel {
   const names = speciesNames(index).filter(n => typeof n === 'string')
   const obs = names.map((n, i) => obsRow(n, '2024-05-01', `S${9000000000 + i}`))
   const base: ScopeBase = { observations: obs, mlRows: null, firsts: deriveFirstSightings(obs), index: deriveRegionIndex(obs), columns: deriveYearColumns(obs, null) }
   return buildFamilyModel({
     index, world: worldCounts(index, base.firsts), scope: deriveScope(base, null, null, null), firsts: base.firsts,
-    escapees: new Set(), includeEscapees: true, media: NO_MEDIA_CONSTRAINTS, mediaReadable: false, scopeFiltered: false,
+    escapees: new Set(), includeEscapees: true, media: NO_MEDIA_CONSTRAINTS, mediaReadable: false, scopeFiltered: false, offList,
   })
 }

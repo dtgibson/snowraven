@@ -31,7 +31,7 @@
 // tab order and the accessibility tree in that commit, and its rows leave in
 // steps.
 
-import { Fragment, memo, useState, type CSSProperties } from 'react'
+import { Fragment, memo, useMemo, useState, type CSSProperties } from 'react'
 import { Camera, ChevronRight, ExternalLink, Mic, Video } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { BirdName } from '../BirdName'
@@ -218,52 +218,59 @@ function sameOpenBlock(a: FamilyOpenProps, b: FamilyOpenProps): boolean {
 const FamilyOpen = memo(function FamilyOpen({ entry, familyKey, index, onOpenSpecies, isNew, busy, closed, reveal }: FamilyOpenProps) {
   // A single press plays the entrance; rows a later step mounts arrive without it.
   const [entering] = useState(isNew)
-  const href = bowFamilyHref(index.families[familyKey].code)
-  // Each genus once, in sequence, holding the parts of every segment in it.
-  const genera: { genus: number; snap: RowSnapshot; seen: number; parts: ReturnType<typeof runs> }[] = []
-  for (const { snap, a, b } of segmentsOf(entry)) {
-    const rows = familyRows(snap.model, familyKey)
-    const fam = rows.family
-    if (fam === null || a >= b) continue
-    for (let gi = 0; gi < fam.genera.length; gi++) {
-      const lo = Math.max(a, rows.genusStart[gi])
-      const hi = Math.min(b, rows.genusStart[gi + 1])
-      if (lo >= hi) continue
-      const g = fam.genera[gi]
-      const parts = runs(snap, rows, lo, hi, false, onOpenSpecies)
-      const last = genera[genera.length - 1]
-      if (last !== undefined && last.genus === g.genus) last.parts.push(...parts)
-      else genera.push({ genus: g.genus, snap, seen: g.seen, parts })
+  // The block's contents depend on its entry alone, so a change of its busy,
+  // closed or reveal state re-renders the block's own element and hands React
+  // the same children, which it does not walk again (measured in WebKit: 250
+  // open blocks turning busy at once, D-68).
+  const contents = useMemo(() => {
+    const href = bowFamilyHref(index.families[familyKey].code)
+    // Each genus once, in sequence, holding the parts of every segment in it.
+    const genera: { genus: number; snap: RowSnapshot; seen: number; parts: ReturnType<typeof runs> }[] = []
+    for (const { snap, a, b } of segmentsOf(entry)) {
+      const rows = familyRows(snap.model, familyKey)
+      const fam = rows.family
+      if (fam === null || a >= b) continue
+      for (let gi = 0; gi < fam.genera.length; gi++) {
+        const lo = Math.max(a, rows.genusStart[gi])
+        const hi = Math.min(b, rows.genusStart[gi + 1])
+        if (lo >= hi) continue
+        const g = fam.genera[gi]
+        const parts = runs(snap, rows, lo, hi, false, onOpenSpecies)
+        const last = genera[genera.length - 1]
+        if (last !== undefined && last.genus === g.genus) last.parts.push(...parts)
+        else genera.push({ genus: g.genus, snap, seen: g.seen, parts })
+      }
     }
-  }
-  return (
-    <div {...blockProps(entering, busy, closed, reveal, shownRows(entry))}>
-      {/* The family's Birds of the World link, the tree readout's own (same
-          builder, flag, guard, text and name; D-55(a), NFR-07). It mounts
-          with the block's frame, outside the species rows a step counts. */}
-      {href !== null ? (
-        <p className="sr-ft-open-links">
-          <OutboundLink href={href} className="sr-ft-out sr-touch-target" aria-label={bowLinkLabel(index.families[familyKey].name)}>
-            {BOW_LINK_TEXT}<ExternalLink size={12} strokeWidth={2.2} aria-hidden="true" />
-          </OutboundLink>
-        </p>
-      ) : null}
-      {genera.map(({ genus, snap, seen, parts }) => {
-        const n = genusNames(index, genus)
-        const nm = nameOf('genus', n.common, n.scientific, snap.names)
-        return (
-          <div key={genus} className="sr-ft-genus-block">
-            <p className="sr-ft-genus">
-              <b className={nm.leadItalic ? 'is-sci' : undefined}>{nm.lead}</b>
-              {nm.alt !== null && <span className={nm.altItalic ? 'alt is-sci' : 'alt'}>{nm.alt}</span>}
-              <span>{genusSpecies(seen)}</span>
-            </p>
-            {parts}
-          </div>
-        )
-      })}
-    </div>
-  )
+    return (
+      <>
+        {/* The family's Birds of the World link, the tree readout's own (same
+            builder, flag, guard, text and name; D-55(a), NFR-07). It mounts
+            with the block's frame, outside the species rows a step counts. */}
+        {href !== null ? (
+          <p className="sr-ft-open-links">
+            <OutboundLink href={href} className="sr-ft-out sr-touch-target" aria-label={bowLinkLabel(index.families[familyKey].name)}>
+              {BOW_LINK_TEXT}<ExternalLink size={12} strokeWidth={2.2} aria-hidden="true" />
+            </OutboundLink>
+          </p>
+        ) : null}
+        {genera.map(({ genus, snap, seen, parts }) => {
+          const n = genusNames(index, genus)
+          const nm = nameOf('genus', n.common, n.scientific, snap.names)
+          return (
+            <div key={genus} className="sr-ft-genus-block">
+              <p className="sr-ft-genus">
+                <b className={nm.leadItalic ? 'is-sci' : undefined}>{nm.lead}</b>
+                {nm.alt !== null && <span className={nm.altItalic ? 'alt is-sci' : 'alt'}>{nm.alt}</span>}
+                <span>{genusSpecies(seen)}</span>
+              </p>
+              {parts}
+            </div>
+          )
+        })}
+      </>
+    )
+  }, [entry, familyKey, index, onOpenSpecies])
+  return <div {...blockProps(entering, busy, closed, reveal, shownRows(entry))}>{contents}</div>
 }, sameOpenBlock)
 
 interface UnplacedOpenProps {
@@ -275,12 +282,13 @@ interface UnplacedOpenProps {
 /** The Not placed group's block, from its entry, as a family's is. */
 const UnplacedOpen = memo(function UnplacedOpen({ entry, onOpenSpecies, isNew, busy, closed, reveal, count }: UnplacedOpenProps) {
   const [entering] = useState(isNew)
+  const rows = useMemo(() => segmentsOf(entry).map(({ snap, a, b }) => (a < b
+    ? <Fragment key={snapId(snap)}>{runs(snap, familyRows(snap.model, NOT_PLACED_KEY), a, b, true, onOpenSpecies)}</Fragment>
+    : null)), [entry, onOpenSpecies])
   return (
     <div {...blockProps(entering, busy, closed, reveal, shownRows(entry))}>
       <p className="sr-ft-reason">{notPlacedReason(count)}</p>
-      {segmentsOf(entry).map(({ snap, a, b }) => (a < b
-        ? <Fragment key={snapId(snap)}>{runs(snap, familyRows(snap.model, NOT_PLACED_KEY), a, b, true, onOpenSpecies)}</Fragment>
-        : null))}
+      {rows}
     </div>
   )
 }, (a, b) => a.entry === b.entry && a.onOpenSpecies === b.onOpenSpecies && a.busy === b.busy && a.closed === b.closed

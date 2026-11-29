@@ -26,7 +26,7 @@ function modelOf(names: readonly string[], media = false): FamilyModel {
   const base: ScopeBase = { observations: obs, mlRows: null, firsts: deriveFirstSightings(obs), index: deriveRegionIndex(obs), columns: deriveYearColumns(obs, null) }
   return buildFamilyModel({
     index: INDEX, world: worldCounts(INDEX, base.firsts), scope: deriveScope(base, null, null, null), firsts: base.firsts,
-    escapees: new Set(), includeEscapees: true, media: NO_MEDIA_CONSTRAINTS, mediaReadable: media, scopeFiltered: false,
+    escapees: new Set(), includeEscapees: true, media: NO_MEDIA_CONSTRAINTS, mediaReadable: media, scopeFiltered: false, offList: false,
   })
 }
 
@@ -52,9 +52,10 @@ const UNPLACED_FLOOD = modelOf([...Array.from({ length: 10_000 }, (_, i) => `Ima
 
 const snaps = new Map<string, RowSnapshot>()
 function snap(model: FamilyModel, names: NamesState = 'both', grouped = true, codes: Readonly<Record<string, string>> = {}): RowSnapshot {
-  const k = `${[ALL, EVERY_4TH, EVERY_9TH, CASE_FLOOD, UNPLACED_FLOOD].indexOf(model)}:${names}:${grouped}:${Object.keys(codes).length}`
+  const order = grouped ? 'taxonomic' : 'name'
+  const k = `${[ALL, EVERY_4TH, EVERY_9TH, CASE_FLOOD, UNPLACED_FLOOD].indexOf(model)}:${names}:${order}:${Object.keys(codes).length}`
   let s = snaps.get(k)
-  if (s === undefined) { s = { model, names, codes, grouped }; snaps.set(k, s) }
+  if (s === undefined) { s = { model, names, codes, order }; snaps.set(k, s) }
   return s
 }
 const keysOf = (m: FamilyModel) => [...m.orders.flatMap(o => o.families.map(f => f.family)), ...(m.unplaced.length > 0 ? [NOT_PLACED_KEY] : [])]
@@ -279,10 +280,10 @@ describe('a change of grouping (schema 6.3, the regroup rule)', () => {
     for (let i = 0; i < 10_000; i++) {
       const st = nextRowStep(plan, want)
       checkStep(plan, want, st)
-      const grouped = [...st.plan.values()].map(e => e.snap.grouped)
-      // Never two groupings at once.
-      expect(new Set(grouped).size).toBeLessThanOrEqual(1)
-      if (!adopted && grouped.some(g => g === false)) {
+      const orders = [...st.plan.values()].map(e => e.snap.order)
+      // Never two orders at once.
+      expect(new Set(orders).size).toBeLessThanOrEqual(1)
+      if (!adopted && orders.some(o => o === 'name')) {
         adopted = true
         // The step that adopts it is the one that removed the last old rows.
         expect([...plan.values()].reduce((t, e) => t + shownRows(e), 0)).toBeLessThanOrEqual(TEARDOWN_CHUNK_ROWS)

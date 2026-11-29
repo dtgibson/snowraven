@@ -13,6 +13,17 @@
 // the asset cannot place joins the Not placed group with its reason (FR-25),
 // never guessed into a family. Absence is expressed inside the object (`null`
 // members, empty arrays), never a `null` model.
+//
+// SHOW THE REST OF THE TREE (family-tree-unseen-branches schema 4). With the
+// option on, the same walk also emits, for every species of a family's WORLD
+// SET (the species its world count counts: not marked extinct, or marked and
+// on the unfiltered roster) that no current-roster name places on, one leaf
+// from the bundled asset alone, flagged `off`. Every new member is optional
+// and present only where it applies, so the option-off model is 1.0.77's key
+// for key and byte for byte; and every count is summed over on-list leaves
+// only, so no figure moves with the option (FR-08). Which leaves exist depends
+// on the asset, the world counts and the option, none of which a filter moves,
+// so the drawn set is the same under every filter (FR-06).
 
 import type { FirstSighting } from './lifeLists'
 import { KIND_COUNT, type Scope } from './familyTreeScope'
@@ -28,14 +39,18 @@ export function nextKindState(s: KindState): KindState {
 }
 
 export interface SpeciesLeaf {
-  /** The roster's own name (BirdName's commonName, the Species Detail key). */
+  /** On the list: the roster's own name (BirdName's commonName, the Species
+   *  Detail key). Off the list: the asset's name, as eBird spells it. */
   readonly name: string
   /** From the asset; for an unplaced species, the backup's binomial ('' when none). */
   readonly sci: string
   /** The asset's taxonomic sequence, or -1 for an unplaced species. */
   readonly seq: number
-  /** Bit 0 photo, 1 audio, 2 video, in scope. null when media figures are off. */
+  /** Bit 0 photo, 1 audio, 2 video, in scope. null when media figures are off,
+   *  and always null off the list (no media state, FR-14). */
   readonly kinds: number | null
+  /** Present, and true, only on a species that is off the list. */
+  readonly off?: true
 }
 export interface GenusNode { readonly genus: number; readonly seen: number; readonly species: readonly SpeciesLeaf[] }
 export interface FamilyNode {
@@ -67,6 +82,22 @@ export interface FamilyModel {
   readonly mediaShown: boolean
   /** True when Region, Year or a Media constraint is off its default (FR-38). */
   readonly filtered: boolean
+  /** Present, and true, only when the model was built with the option on: what
+   *  the views read to choose the option's wording (the genus line, the tree's
+   *  counts, the still's name). */
+  readonly offList?: true
+  /** Present, and true, only when the option is on AND an off-list species can
+   *  be one the birder has recorded: Region, Year or a Media constraint is off
+   *  its default, or Include Escapees is off and the escapee reader dropped at
+   *  least one name of the current scope (FR-31). */
+  readonly recordedOffList?: true
+}
+
+/** A genus, family or order with no species on the list beneath it (FR-11):
+ *  the ONE place that test is written; neither view compares `seen` with zero
+ *  for this itself. In the option-off model it is false everywhere. */
+export function isEmptyBranch(node: { readonly seen: number }): boolean {
+  return node.seen === 0
 }
 
 // -- World counts (FR-04, schema 6.3) ------------------------------------------
@@ -83,6 +114,9 @@ export interface WorldCounts {
   readonly families: number
   /** Orders with such a family. */
   readonly orders: number
+  /** Per species: 1 where eBird marks it extinct and a name of the unfiltered
+   *  roster places on it (schema 4.1): with `extinct` the world set as a set. */
+  readonly extinctOnRoster: Uint8Array
 }
 
 /**
@@ -96,9 +130,15 @@ export interface WorldCounts {
 export function worldCounts(index: FamilyIndex, firsts: ReadonlyMap<string, FirstSighting>): WorldCounts {
   const perFamily = new Uint32Array(index.families.length)
   for (let f = 0; f < index.families.length; f++) perFamily[f] = index.families[f].living
+  const extinctOnRoster = new Uint8Array(index.epithets.length)
   for (const name of firsts.keys()) {
     const seq = placeSequence(index, name)
-    if (seq >= 0 && index.extinct[seq] === 1) perFamily[index.speciesFamily[seq]] += 1
+    // Each extinct species counted once, however many names place on it (two
+    // names that differ only by case are one species of the asset).
+    if (seq >= 0 && index.extinct[seq] === 1 && extinctOnRoster[seq] === 0) {
+      extinctOnRoster[seq] = 1
+      perFamily[index.speciesFamily[seq]] += 1
+    }
   }
   const perOrder = new Uint32Array(index.orders.length)
   const familiesPerOrder = new Uint32Array(index.orders.length)
@@ -114,7 +154,7 @@ export function worldCounts(index: FamilyIndex, firsts: ReadonlyMap<string, Firs
     species += perOrder[o]
     if (familiesPerOrder[o] > 0) orders += 1
   }
-  return { perFamily, perOrder, familiesPerOrder, species, families, orders }
+  return { perFamily, perOrder, familiesPerOrder, species, families, orders, extinctOnRoster }
 }
 
 // -- The model (A1, schema 6.2) ------------------------------------------------
@@ -133,6 +173,9 @@ export interface ModelInput {
   readonly mediaReadable: boolean
   /** Region or Year is off its default. */
   readonly scopeFiltered: boolean
+  /** Show the rest of the tree, as it applies: the stored or chosen value AND a
+   *  non-empty unfiltered roster (FR-35). */
+  readonly offList: boolean
 }
 
 const KIND_KEYS = ['photo', 'audio', 'video'] as const
@@ -156,8 +199,11 @@ export function mediaConstrained(media: MediaConstraints): boolean {
   return media.photo !== 'any' || media.audio !== 'any' || media.video !== 'any'
 }
 
-/** One count of the model builds, for QA-33's "one build per control change". */
-export const modelWork = { builds: 0 }
+/** One count of the model builds, for QA-33's "one build per control change",
+ *  and the work counts of schema 4.3: a visit per roster name in the loop and
+ *  per on-list leaf in the walk (at most two per roster name), and one per
+ *  asset species in the walk, in both option states. */
+export const modelWork = { builds: 0, rosterVisits: 0, assetVisits: 0 }
 
 export function buildFamilyModel(input: ModelInput): FamilyModel {
   modelWork.builds += 1
@@ -174,8 +220,10 @@ export function buildFamilyModel(input: ModelInput): FamilyModel {
   const extra = new Map<number, string[]>()
   const unplaced: SpeciesLeaf[] = []
   let speciesSeen = 0
+  let droppedEscapee = false
   for (const name of scope.names) {
-    if (!input.includeEscapees && input.escapees.has(name)) continue
+    modelWork.rosterVisits += 1
+    if (!input.includeEscapees && input.escapees.has(name)) { droppedEscapee = true; continue }
     const t = tallies === null ? undefined : tallies.get(name)
     if (!passesMedia(t, media)) continue
     speciesSeen += 1
@@ -193,14 +241,18 @@ export function buildFamilyModel(input: ModelInput): FamilyModel {
     }
   }
 
-  // 2. One walk over the index in taxonomic order, emitting only what the
-  // roster reaches and summing as it goes.
+  // 2. One walk over the index in taxonomic order, emitting what the roster
+  // reaches (and, with the option on, every other species of a world set) and
+  // summing over on-list leaves as it goes.
+  const offList = input.offList
   const orders: OrderNode[] = []
   let familiesSeenTotal = 0
+  let ordersSeenTotal = 0
   for (let o = 0; o < index.orders.length; o++) {
     const ord = index.orders[o]
     const fams: FamilyNode[] = []
     let oSeen = 0
+    let oFamiliesSeen = 0
     for (let f = ord.firstFamily; f < ord.firstFamily + ord.familyCount; f++) {
       const fam = index.families[f]
       const gens: GenusNode[] = []
@@ -210,12 +262,22 @@ export function buildFamilyModel(input: ModelInput): FamilyModel {
       for (let g = fam.firstGenus; g < fam.firstGenus + fam.genusCount; g++) {
         const gen = index.genera[g]
         const leaves: SpeciesLeaf[] = []
+        let gSeen = 0
         for (let s = gen.firstSpecies; s < gen.firstSpecies + gen.speciesCount; s++) {
+          modelWork.assetVisits += 1
           const first = nameAt[s]
-          if (first === undefined) continue
+          if (first === undefined) {
+            // Off the list: a world-set species no current-roster name places
+            // on, from the bundled asset alone (FR-05, FR-10).
+            if (offList && (index.extinct[s] === 0 || world.extinctOnRoster[s] === 1)) {
+              leaves.push({ name: index.names[s], sci: scientificNameOf(index, s), seq: s, kinds: null, off: true })
+            }
+            continue
+          }
           const more = extra.size === 0 ? undefined : extra.get(s)
           const names = more === undefined ? [first] : [first, ...more]
           for (const name of names) {
+            modelWork.rosterVisits += 1
             let kinds: number | null = null
             if (tallies !== null) {
               const t = tallies.get(name)
@@ -228,41 +290,48 @@ export function buildFamilyModel(input: ModelInput): FamilyModel {
               }
             }
             leaves.push({ name, sci: scientificNameOf(index, s), seq: s, kinds })
+            gSeen += 1
           }
         }
         if (leaves.length > 0) {
-          gens.push({ genus: g, seen: leaves.length, species: leaves })
-          fSeen += leaves.length
+          gens.push({ genus: g, seen: gSeen, species: leaves })
+          fSeen += gSeen
         }
       }
-      if (fSeen > 0) {
+      if (gens.length > 0) {
         fams.push({
           family: f, seen: fSeen, world: world.perFamily[f],
           withKind: mediaShown ? withKind : null, items: mediaShown ? items : null, genera: gens,
         })
         oSeen += fSeen
+        if (fSeen > 0) oFamiliesSeen += 1
       }
     }
     if (fams.length > 0) {
       orders.push({
         order: o, seen: oSeen, world: world.perOrder[o],
-        familiesSeen: fams.length, familiesWorld: world.familiesPerOrder[o], families: fams,
+        familiesSeen: oFamiliesSeen, familiesWorld: world.familiesPerOrder[o], families: fams,
       })
-      familiesSeenTotal += fams.length
+      familiesSeenTotal += oFamiliesSeen
+      if (oSeen > 0) ordersSeenTotal += 1
     }
   }
 
   // 3. The unplaced, by name (the Region picker's residual class).
   unplaced.sort((a, b) => a.name.localeCompare(b.name))
 
+  const filtered = input.scopeFiltered || mediaConstrained(media)
   return {
     orders,
     unplaced,
-    seen: { species: speciesSeen, families: familiesSeenTotal, orders: orders.length },
+    seen: { species: speciesSeen, families: familiesSeenTotal, orders: ordersSeenTotal },
     world: { species: world.species, families: world.families, orders: world.orders },
     notSingleSpecies: scope.notSingleSpecies,
     mediaShown,
-    filtered: input.scopeFiltered || mediaConstrained(media),
+    filtered,
+    // Present only where they apply, so the option-off model keeps 1.0.77's keys.
+    ...(offList ? { offList: true as const } : {}),
+    ...(offList && (filtered || (!input.includeEscapees && droppedEscapee)) ? { recordedOffList: true as const } : {}),
   }
 }
 

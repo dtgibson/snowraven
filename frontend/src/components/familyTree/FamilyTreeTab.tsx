@@ -60,7 +60,7 @@ import {
   type ExpandEntry, type FamilyModel, type MediaConstraints, type SortKey, type WorldCounts,
 } from '../../lib/familyTreeModel'
 import {
-  EMPTY_PLAN, NOT_PLACED_KEY, isComplete, nextRowStep, planGrouping, rowTotal,
+  EMPTY_PLAN, NOT_PLACED_KEY, isComplete, nextRowStep, planOrder, rowTotal,
   type RowPlan, type RowSnapshot,
 } from '../../lib/familyTreeRows'
 import {
@@ -372,7 +372,7 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
     return buildFamilyModel({
       index: ready.index, world: ready.world, scope, firsts: ready.base.firsts,
       escapees: provenance.escapees, includeEscapees, media, mediaReadable: ready.ml.tag === 'ready',
-      scopeFiltered: region !== null || effectiveYear !== null,
+      scopeFiltered: region !== null || effectiveYear !== null, offList: false,
     })
   }, [ready, scope, provenance.escapees, includeEscapees, media, region, effectiveYear])
 
@@ -392,10 +392,10 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
 
   // -- The row plan's runner (schema 6.4) ------------------------------------------
   // What every mounted species row renders from: the model, the Names state,
-  // the codes as held and the grouping. A change of any is a refresh in steps.
-  const grouped = sort === 'taxonomic'
+  // the codes as held and the order. A change of any is a refresh in steps (a
+  // change of order, a teardown first).
   const rowSnap = useMemo<RowSnapshot | null>(
-    () => (model === null ? null : { model, names, codes: taxonMap, grouped }), [model, names, taxonMap, grouped])
+    () => (model === null ? null : { model, names, codes: taxonMap, order: sort }), [model, names, taxonMap, sort])
   const tableShown = view === 'rollup'
 
   /** One step: a running Expand all's next families join the open set, then
@@ -445,10 +445,10 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
     schedule()
   }, [rowSnap, tableShown, schedule])
 
-  // The table draws the requested sort unless the plan still holds rows of the
-  // other grouping (state adjusted while rendering, never in an effect).
-  const planGroupedNow = planGrouping(plan)
-  if (shownSort !== sort && (planGroupedNow === null || planGroupedNow === grouped)) setShownSort(sort)
+  // The table draws the requested sort unless the plan still holds rows of
+  // another order (state adjusted while rendering, never in an effect).
+  const planOrderNow = planOrder(plan)
+  if (shownSort !== sort && (planOrderNow === null || planOrderNow === sort)) setShownSort(sort)
 
   const codeFor = useCallback((name: string): string | undefined => {
     if (Object.hasOwn(taxonMap, name)) return taxonMap[name]

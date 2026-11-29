@@ -8,11 +8,12 @@
 import { describe, it, expect } from 'vitest'
 import v8 from 'node:v8'
 import vm from 'node:vm'
+import { readFileSync } from 'node:fs'
 import { deriveFirstSightings } from './lifeLists'
 import { deriveRegionIndex, type RegionRef } from './lifeListsRegion'
 import { deriveScope, deriveYearColumns, type ScopeBase } from './familyTreeScope'
 import {
-  EXPAND_CHUNK_SPECIES, NO_MEDIA_CONSTRAINTS, SORT_KEYS, buildFamilyModel, expandSteps, modelWork, sortFamilies, worldCounts,
+  EXPAND_CHUNK_SPECIES, NO_MEDIA_CONSTRAINTS, SORT_KEYS, buildFamilyModel, expandSteps, isEmptyBranch, modelWork, sortFamilies, worldCounts,
   type FamilyModel, type KindState, type MediaConstraints, type ModelInput,
 } from './familyTreeModel'
 import { placeSequence } from './familyTreeAsset'
@@ -32,7 +33,7 @@ function model(base: ScopeBase, over: Partial<ModelInput> & { region?: RegionRef
   return buildFamilyModel({
     index: INDEX, world: worldCounts(INDEX, base.firsts), scope: deriveScope(base, region, year, null), firsts: base.firsts,
     escapees: new Set(), includeEscapees: false, media: NO_MEDIA_CONSTRAINTS, mediaReadable: base.mlRows !== null,
-    scopeFiltered: region !== null || year !== null, ...over,
+    scopeFiltered: region !== null || year !== null, offList: false, ...over,
   })
 }
 
@@ -368,5 +369,256 @@ describe('the model holds none of its inputs (QA-78, NFR-05)', () => {
     await collect()
     expect(held.held.seen.species).toBeGreaterThan(0)
     for (const r of Object.values(refs)) expect(r.deref()).toBeDefined()
+  })
+})
+
+// -- Show the rest of the tree (family-tree-unseen-branches schema 15.1;
+// FR-05 to FR-09, QA-03 to QA-07, NFR-13) ---------------------------------------
+// Asserted as equalities between models and against an independent
+// re-derivation over the committed asset's RAW JSON (never the FamilyIndex,
+// never buildFamilyModel or worldCounts), over the generated corpus and the
+// sampled control states. Every figure is read when the test runs.
+
+const RAW = JSON.parse(readFileSync(new URL('../assets/ebird-families.json', import.meta.url), 'utf8')) as {
+  orders: [string, string, [string, string, string, number, ([string, string[]] | [string, string[], string])[]][]][]
+  extinct: string[]
+}
+
+/** Each family's world set, derived a second way: its species eBird does not
+ *  mark extinct, plus its extinct species a name of the unfiltered roster
+ *  places on (placement re-done here by lowercasing). Keyed by family index. */
+function worldSets(roster: Iterable<string>): Map<number, Set<number>> {
+  const bySeq: { family: number; lc: string }[] = []
+  let f = 0
+  for (const [, , fams] of RAW.orders) for (const fam of fams) {
+    for (const g of fam[4]) for (let i = 0; i < g[1].length; i += 2) bySeq.push({ family: f, lc: g[1][i].toLowerCase() })
+    f += 1
+  }
+  const seqOf = new Map(bySeq.map((s, i) => [s.lc, i]))
+  const extinct = new Set(RAW.extinct.map(e => e.toLowerCase()))
+  const placed = new Set<number>()
+  for (const n of roster) {
+    if (n.length > 128) continue
+    const s = seqOf.get(n.toLowerCase())
+    if (s !== undefined) placed.add(s)
+  }
+  const out = new Map<number, Set<number>>()
+  bySeq.forEach((s, i) => {
+    if (extinct.has(s.lc) && !placed.has(i)) return
+    let set = out.get(s.family)
+    if (set === undefined) { set = new Set(); out.set(s.family, set) }
+    set.add(i)
+  })
+  return out
+}
+
+/** The option-on model with every off-list species and empty branch removed:
+ *  written here, changing nothing else (FR-07). */
+function strip(m: FamilyModel): FamilyModel {
+  const orders = []
+  for (const o of m.orders) {
+    const families = []
+    for (const f of o.families) {
+      const genera = []
+      for (const g of f.genera) {
+        const species = g.species.filter(s => s.off !== true)
+        if (species.length > 0) genera.push({ ...g, species })
+      }
+      if (genera.length > 0) families.push({ ...f, genera })
+    }
+    if (families.length > 0) orders.push({ ...o, families })
+  }
+  const { offList: _a, recordedOffList: _b, ...rest } = m
+  void _a; void _b
+  return { ...rest, orders }
+}
+
+/** FR-09's identities for one option-on model, as violations (empty when it reconciles). */
+function reconcileViolations(m: FamilyModel, roster: Iterable<string>): string[] {
+  const bad: string[] = []
+  const sets = worldSets(roster)
+  let families = 0
+  let distinctAll = 0
+  for (const o of m.orders) for (const f of o.families) {
+    families += 1
+    const drawn = new Set<number>()
+    const on = new Set<number>()
+    const off = new Set<number>()
+    for (const g of f.genera) for (const s of g.species) {
+      drawn.add(s.seq)
+      if (s.off === true) {
+        off.add(s.seq)
+        if (s.kinds !== null) bad.push(`off-list leaf ${s.seq} carries a media state`)
+      } else on.add(s.seq)
+    }
+    distinctAll += drawn.size
+    const want = sets.get(f.family) ?? new Set<number>()
+    for (const s of want) if (!drawn.has(s)) bad.push(`family ${f.family} misses ${s}`)
+    for (const s of drawn) if (!want.has(s)) bad.push(`family ${f.family} draws ${s}, outside its world set`)
+    if (drawn.size !== f.world) bad.push(`family ${f.family} draws ${drawn.size}, world ${f.world}`)
+    for (const s of want) if (!on.has(s) && !off.has(s)) bad.push(`family ${f.family}: ${s} neither on nor off`)
+    for (const s of off) if (on.has(s)) bad.push(`family ${f.family}: ${s} both on and off`)
+  }
+  if (families !== m.world.families) bad.push(`${families} families against ${m.world.families}`)
+  if (m.orders.length !== m.world.orders) bad.push(`${m.orders.length} orders against ${m.world.orders}`)
+  if (distinctAll !== m.world.species) bad.push(`${distinctAll} species against ${m.world.species}`)
+  for (const o of m.orders) {
+    if (o.familiesSeen !== o.families.filter(f => f.seen > 0).length) bad.push(`order ${o.order} familiesSeen`)
+  }
+  return bad
+}
+
+/** The sampled control states (schema 15.1): Region tiers, years, every Media state, both Include Escapees states. */
+const SAMPLED: { region: RegionRef | null; year: number | null; media: MediaConstraints; includeEscapees: boolean }[] = []
+for (const region of [REGIONS[0], REGIONS[1], REGIONS[REGIONS.length - 1]]) for (const year of [null, BASE.columns.years[1]]) {
+  for (const media of [MEDIA_GRID[0], MEDIA_GRID[1], MEDIA_GRID[5], MEDIA_GRID[26]]) for (const includeEscapees of [false, true]) {
+    SAMPLED.push({ region, year, media, includeEscapees })
+  }
+}
+const ESCAPEES = new Set([SPECIES[0], SPECIES[5]])
+const pair = (base: ScopeBase, s: (typeof SAMPLED)[number]) => {
+  const over = { ...s, escapees: ESCAPEES }
+  return { off: model(base, { ...over, offList: false }), on: model(base, { ...over, offList: true }) }
+}
+
+describe('Show the rest of the tree, as structural equalities (schema 15.1)', () => {
+  it('FR-07: the option-on model with every off-list species and empty branch removed deep-equals the option-off model, in every sampled state', () => {
+    let states = 0
+    for (const s of SAMPLED) {
+      const { off, on } = pair(BASE, s)
+      expect(strip(on), JSON.stringify(s)).toEqual(off)
+      // And the option-off model carries none of the new members.
+      expect(Object.hasOwn(off, 'offList') || Object.hasOwn(off, 'recordedOffList')).toBe(false)
+      expect(off.orders.every(o => o.families.every(f => f.genera.every(g => g.species.every(l => !Object.hasOwn(l, 'off')))))).toBe(true)
+      states += 1
+    }
+    expect(states).toBe(SAMPLED.length)
+    expect(states).toBeGreaterThan(40)
+  })
+
+  it('FR-08: every figure of the option-on model is the option-off model\'s, the headline, Not placed and the not-single-species count asserted directly', () => {
+    for (const s of SAMPLED) {
+      const { off, on } = pair(BASE, s)
+      expect(on.seen).toEqual(off.seen)
+      expect(on.world).toEqual(off.world)
+      expect(on.unplaced).toEqual(off.unplaced)
+      expect(on.notSingleSpecies).toBe(off.notSingleSpecies)
+      expect(on.mediaShown).toBe(off.mediaShown)
+      expect(on.filtered).toBe(off.filtered)
+    }
+  })
+
+  it('FR-09: each family draws exactly its world set, off-list species are the world set less the on-list ones, and the totals are the headline\'s', () => {
+    for (const s of SAMPLED) {
+      const { on } = pair(BASE, s)
+      expect(reconcileViolations(on, BASE.firsts.keys()), JSON.stringify(s)).toEqual([])
+    }
+  })
+
+  it('FR-09, the count form: with no names differing only by case, on-list leaves are species seen and off-list ones world less seen', () => {
+    // Rows whose name is the only spelling of its lowercase form in the corpus.
+    const spellings = new Map<string, Set<string>>()
+    for (const r of OBS) {
+      const k = r.commonName.toLowerCase()
+      if (!spellings.has(k)) spellings.set(k, new Set())
+      spellings.get(k)!.add(r.commonName)
+    }
+    const obs = OBS.filter(r => spellings.get(r.commonName.toLowerCase())!.size === 1)
+    expect(obs.length).toBeLessThan(OBS.length)
+    const base = baseOf(obs, ML)
+    let families = 0
+    for (const s of SAMPLED.slice(0, 12)) {
+      const { on } = pair(base, s)
+      for (const o of on.orders) for (const f of o.families) {
+        const leaves = f.genera.flatMap(g => g.species)
+        expect(leaves.filter(l => l.off !== true).length).toBe(f.seen)
+        expect(leaves.filter(l => l.off === true).length).toBe(f.world - f.seen)
+        families += 1
+      }
+    }
+    expect(families).toBeGreaterThan(1000)
+  })
+
+  it('FR-09 with two names that differ only by case: two on-list leaves on one species, and the set identities still hold', () => {
+    const goose = SPECIES.find(n => n === 'Snow Goose')!
+    const base = baseOf([obsRow(goose, '2020-01-01', 'S1'), obsRow(goose.toUpperCase(), '2020-01-01', 'S1'), obsRow('Canada Goose', '2020-01-01', 'S1')], null)
+    const on = model(base, { offList: true, includeEscapees: true })
+    const leaves = on.orders.flatMap(o => o.families.flatMap(f => f.genera.flatMap(g => g.species)))
+    const seq = placeSequence(INDEX, goose)
+    expect(leaves.filter(l => l.seq === seq).map(l => [l.name, l.off === true])).toEqual([[goose, false], [goose.toUpperCase(), false]])
+    expect(reconcileViolations(on, base.firsts.keys())).toEqual([])
+  })
+
+  it('FR-06: the set of taxa in the option-on model is the same in every sampled state', () => {
+    const taxa = (m: FamilyModel) => JSON.stringify(m.orders.map(o => [o.order, o.families.map(f => [f.family, f.genera.map(g => [g.genus, [...new Set(g.species.map(s => s.seq))]])])]))
+    const ref = taxa(pair(BASE, SAMPLED[0]).on)
+    for (const s of SAMPLED) expect(taxa(pair(BASE, s).on), JSON.stringify(s)).toBe(ref)
+  })
+
+  it('FR-05: an extinct species absent from the backup is never drawn; one recorded outside the Region is drawn off the list there and on it at Everywhere; a wholly extinct family appears once the backup holds a species of it, in every state', () => {
+    const extinctSeqs = [...INDEX.extinct.keys()].filter(i => INDEX.extinct[i] === 1)
+    const absent = extinctSeqs.find(i => !BASE.firsts.has(SPECIES[i]))!
+    const { on } = pair(BASE, SAMPLED[0])
+    expect(on.orders.some(o => o.families.some(f => f.genera.some(g => g.species.some(s => s.seq === absent))))).toBe(false)
+    // One recorded only in New York, read under a California region.
+    const wholly = INDEX.families.findIndex(f => f.living === 0)
+    const whollySeq = INDEX.genera[INDEX.families[wholly].firstGenus].firstSpecies
+    const extinctName = SPECIES[extinctSeqs.find(i => INDEX.speciesFamily[i] !== wholly)!]
+    const obs = [obsRow('Snow Goose', '2020-01-01', 'S1'), obsRow(extinctName, '2020-01-01', 'S2', { stateProvince: 'US-NY', county: 'Kings' })]
+    const b = baseOf(obs, null)
+    const ca = b.index.choices.states.find(c => c.label.includes('California'))!.region
+    const leafOf = (m: FamilyModel, seq: number) => m.orders.flatMap(o => o.families.flatMap(f => f.genera.flatMap(g => g.species))).find(s => s.seq === seq)
+    const exSeq = placeSequence(INDEX, extinctName)
+    expect(leafOf(model(b, { offList: true, region: ca, scopeFiltered: true }), exSeq)?.off).toBe(true)
+    expect(leafOf(model(b, { offList: true }), exSeq)?.off).toBeUndefined()
+    expect(leafOf(model(b, { offList: true }), exSeq)).toBeDefined()
+    // The wholly extinct family: absent, then present in every state.
+    const hasFamily = (m: FamilyModel) => m.orders.some(o => o.families.some(f => f.family === wholly))
+    expect(hasFamily(model(b, { offList: true }))).toBe(false)
+    const b2 = baseOf([...obs, obsRow(SPECIES[whollySeq], '2020-01-01', 'S3', { stateProvince: 'US-NY', county: 'Kings' })], null)
+    expect(hasFamily(model(b2, { offList: true }))).toBe(true)
+    expect(hasFamily(model(b2, { offList: true, region: ca, scopeFiltered: true }))).toBe(true)
+    expect(isEmptyBranch(model(b2, { offList: true, region: ca, scopeFiltered: true }).orders.flatMap(o => o.families).find(f => f.family === wholly)!)).toBe(true)
+  })
+
+  it('the empty-branch predicate: false at every node of the option-off model, true exactly at nodes with nothing on the list', () => {
+    for (const s of SAMPLED.slice(0, 8)) {
+      const { off, on } = pair(BASE, s)
+      for (const o of off.orders) {
+        expect(isEmptyBranch(o)).toBe(false)
+        for (const f of o.families) { expect(isEmptyBranch(f)).toBe(false); for (const g of f.genera) expect(isEmptyBranch(g)).toBe(false) }
+      }
+      for (const o of on.orders) for (const f of o.families) for (const g of f.genera) {
+        expect(isEmptyBranch(g)).toBe(g.species.every(x => x.off === true))
+      }
+    }
+  })
+
+  it('recordedOffList: present exactly when the option is on and Region, Year or Media is set, or Include Escapees is off and an escapee was left out', () => {
+    expect(model(BASE, { offList: true }).recordedOffList).toBeUndefined()
+    expect(model(BASE, { offList: true, escapees: new Set([[...BASE.firsts.keys()][0]]) }).recordedOffList).toBe(true)
+    expect(model(BASE, { offList: true, escapees: new Set([[...BASE.firsts.keys()][0]]), includeEscapees: true }).recordedOffList).toBeUndefined()
+    expect(model(BASE, { offList: true, region: REGIONS[1], scopeFiltered: true }).recordedOffList).toBe(true)
+    expect(model(BASE, { offList: true, year: BASE.columns.years[0], scopeFiltered: true }).recordedOffList).toBe(true)
+    expect(model(BASE, { offList: true, media: { photo: 'has', audio: 'any', video: 'any' } }).recordedOffList).toBe(true)
+    expect(model(BASE, { offList: false, region: REGIONS[1], scopeFiltered: true }).recordedOffList).toBeUndefined()
+    expect(model(BASE, { offList: true }).offList).toBe(true)
+  })
+
+  it('the checks are seen red against three named wrong builders (guard the guard)', () => {
+    const { on } = pair(BASE, SAMPLED[0])
+    const roster = [...BASE.firsts.keys()]
+    expect(reconcileViolations(on, roster)).toEqual([])
+    // (a) Off-list leaves emitted for every asset species, extinct ones included.
+    const extinct = [...INDEX.extinct.keys()].filter(i => INDEX.extinct[i] === 1 && !roster.some(n => placeSequence(INDEX, n) === i))
+    const fam = INDEX.speciesFamily[extinct[0]]
+    const withExtinct: FamilyModel = { ...on, orders: on.orders.map(o => ({ ...o, families: o.families.map(f => (f.family !== fam ? f : { ...f, genera: [...f.genera, { genus: INDEX.speciesGenus[extinct[0]], seen: 0, species: [{ name: SPECIES[extinct[0]], sci: '', seq: extinct[0], kinds: null, off: true as const }] }] })) })) }
+    expect(reconcileViolations(withExtinct, roster).length).toBeGreaterThan(0)
+    // (b) familiesSeen left as the number of emitted families.
+    const famsSeen: FamilyModel = { ...on, orders: on.orders.map(o => ({ ...o, familiesSeen: o.families.length })) }
+    expect(reconcileViolations(famsSeen, roster).length).toBeGreaterThan(0)
+    // (c) An off-list leaf missing its flag.
+    const unflagged: FamilyModel = { ...on, orders: on.orders.map(o => ({ ...o, families: o.families.map(f => ({ ...f, genera: f.genera.map(g => ({ ...g, species: g.species.map(s => (s.off === true ? { name: s.name, sci: s.sci, seq: s.seq, kinds: s.kinds } : s)) })) })) })) }
+    expect(strip(unflagged)).not.toEqual(pair(BASE, SAMPLED[0]).off)
   })
 })

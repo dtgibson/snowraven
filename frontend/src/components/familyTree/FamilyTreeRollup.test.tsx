@@ -34,7 +34,7 @@ vi.mock('../../lib/familyTreeNames', async importOriginal => {
 import { FamilyTreeRollup } from './FamilyTreeRollup'
 import { EXPAND_CHUNK_SPECIES, expandSteps, rowCount, type FamilyModel, type SortKey } from '../../lib/familyTreeModel'
 import {
-  EMPTY_PLAN, NOT_PLACED_KEY, TEARDOWN_CHUNK_ROWS, nextRowStep, planGrouping, type RowPlan, type RowSnapshot,
+  EMPTY_PLAN, NOT_PLACED_KEY, TEARDOWN_CHUNK_ROWS, nextRowStep, planOrder, type RowPlan, type RowSnapshot,
 } from '../../lib/familyTreeRows'
 import type { NamesState } from '../../lib/familyTreeNames'
 import { fullRosterModel, readFamilyIndex } from '../../test/familyTreeCorpus'
@@ -45,11 +45,11 @@ const NONE: ReadonlySet<number> = new Set()
 const NO_CODES: Readonly<Record<string, string>> = {}
 
 const snapshots = new Map<string, RowSnapshot>()
-/** One snapshot object per (model, names, codes, grouping), as the tab's memo gives. */
-function snap(model: FamilyModel, names: NamesState, grouped: boolean, codes = NO_CODES): RowSnapshot {
-  const k = `${names}:${grouped}:${codes === NO_CODES ? 0 : 1}:${model === MODEL ? 0 : 1}`
+/** One snapshot object per (model, names, codes, order), as the tab's memo gives. */
+function snap(model: FamilyModel, names: NamesState, order: SortKey, codes = NO_CODES): RowSnapshot {
+  const k = `${names}:${order}:${codes === NO_CODES ? 0 : 1}:${model === MODEL ? 0 : 1}`
   let s = snapshots.get(k)
-  if (s === undefined || s.model !== model || s.codes !== codes) { s = { model, names, codes, grouped }; snapshots.set(k, s) }
+  if (s === undefined || s.model !== model || s.codes !== codes) { s = { model, names, codes, order }; snapshots.set(k, s) }
   return s
 }
 
@@ -63,9 +63,9 @@ function harness(start: View) {
   const commits: { renders: number; removed: number }[] = []
   let removedNow = 0
   const el = () => {
-    const s = snap(view.model, view.names, view.sort === 'taxonomic', view.codes)
-    const pg = planGrouping(plan)
-    if (pg === null || pg === s.grouped) shownSort = view.sort
+    const s = snap(view.model, view.names, view.sort, view.codes)
+    const po = planOrder(plan)
+    if (po === null || po === s.order) shownSort = view.sort
     return createElement(FamilyTreeRollup, {
       model: view.model, index: INDEX, names: view.names, sort: shownSort, open: view.open, fresh: NONE, plan, snap: s,
       revealKey: null, hidden: !view.shown, onToggle: () => {},
@@ -95,7 +95,7 @@ function harness(start: View) {
   }
   /** One step of the plan toward the view, committed. */
   const step = (first: readonly number[] = []) => {
-    const s = snap(view.model, view.names, view.sort === 'taxonomic', view.codes)
+    const s = snap(view.model, view.names, view.sort, view.codes)
     const st = nextRowStep(plan, { snap: s, open: view.shown ? view.open : NONE, first })
     plan = st.plan
     commit()
@@ -248,7 +248,7 @@ describe('every control is bounded per commit (schema 6.7)', () => {
 
 describe('the open block (schema 6.4)', () => {
   const fam = MODEL.orders.flatMap(o => o.families).find(f => f.seen > 40 && f.genera.length > 2)!
-  const s = snap(MODEL, 'both', true)
+  const s = snap(MODEL, 'both', 'taxonomic')
   const el = (plan: RowPlan, fresh: ReadonlySet<number> = NONE) =>
     createElement(FamilyTreeRollup, { model: MODEL, index: INDEX, names: 'both', sort: 'taxonomic', open: new Set([fam.family]), fresh, plan, snap: s, revealKey: null, onToggle: () => {} })
   it('a later change of the entrance set renders nothing again', () => {
@@ -279,7 +279,7 @@ describe('the open block (schema 6.4)', () => {
   it('the Not placed group renders from its entry the same way', () => {
     const leaves = Array.from({ length: 9 }, (_, i) => ({ name: `Unplaced bird ${i}`, sci: '', seq: -1, kinds: null }))
     const m: FamilyModel = { ...MODEL, unplaced: leaves }
-    const su = snap(m, 'both', true)
+    const su = snap(m, 'both', 'taxonomic')
     const elU = (shown: number) => createElement(FamilyTreeRollup, {
       model: m, index: INDEX, names: 'both', sort: 'taxonomic', open: new Set([NOT_PLACED_KEY]), fresh: NONE,
       plan: new Map([[NOT_PLACED_KEY, { snap: su, shown, behind: [] }]]), snap: su, revealKey: null, onToggle: () => {},
