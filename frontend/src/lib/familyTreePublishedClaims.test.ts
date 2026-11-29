@@ -17,8 +17,9 @@ import { readFileSync } from 'node:fs'
 import { DEFAULT_TAB_ORDER, TAB_LABELS } from './tabLayout'
 import { SWITCH_LABELS, EVERYWHERE_LABEL, REGION_CONTROL_LABEL } from './lifeListsCopy'
 import { OPEN_TREE_LABEL, COLLAPSE, COLLAPSE_ALL, EXPAND, EXPAND_ALL, FIT, FOCUS, KIND_COPY, MEDIA_LABEL, NOT_PLACED_HEADING, RESET, SORT_LABEL, VIEW_LABELS, YEAR_LABEL } from './familyTreeCopy'
+import { EMPTY_FILTERED, NOT_ON_LIST_LABEL, OFF_LIST_FILTER_NOTE, REST_OF_TREE_LABEL, countOnListParts, expandAllLimit, genusOnList } from './familyTreeCopy'
 import { BOW_FAMILY_LINK_VERIFIED, ML_FAMILY_LINK_VERIFIED } from './familyTreeLinks'
-import { DEFAULT_NAMES, FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING, defaultViewFor } from './familyTreeSettings'
+import { DEFAULT_NAMES, FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_OFF_LIST_SETTING, FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING, defaultViewFor } from './familyTreeSettings'
 
 const HELP = readFileSync(new URL('../../../docs/HELP.md', import.meta.url), 'utf8')
 const TAB = 'family-tree' as const
@@ -145,5 +146,79 @@ describe('the claims about figures and memory', () => {
   })
   it('nothing is looked up for the tab', () => {
     sentenceWith('nothing is looked up for the tab')
+  })
+})
+
+// -- Show the rest of the tree (family-tree-unseen-branches FR-38, FR-39,
+// FR-43). Each row asserts its sentence exists before checking it, builds the
+// names it checks from the code, and states properties, never counts.
+describe('Show the rest of the tree, in Help', () => {
+  it('names the option by its label, off until chosen, and remembered under the key the tab writes', () => {
+    const s = sentenceWith(`**${REST_OF_TREE_LABEL}**`, 'beside Names', 'grayed')
+    expect(s).toContain('dashed branches in the tree')
+    sentenceWith('It is off until you turn it on')
+    const mem = sentenceWith('SnowRaven remembers the region, the names and the view you choose')
+    expect(mem).toContain(`whether ${REST_OF_TREE_LABEL} is on`)
+    expect(FAMILY_TREE_OFF_LIST_SETTING).toBe('familyTreeOffList')
+  })
+  it('it changes no figure; a genus line and a tree count say how many are on the list, in the words the code builds', () => {
+    sentenceWith("It changes none of the tab's figures", 'zero of its world species')
+    sentenceWith('a genus line says how many of its species are on this list')
+    expect(genusOnList(3)).toBe('3 on this list')
+    const s = sentenceWith('In the tree, a run of small branches shown as one count')
+    const quoted = /"([^"]+)"/.exec(s)![1]
+    const p = countOnListParts('species', 1, 3, 12)
+    expect(quoted).toBe(p.before + p.seen + p.after)
+  })
+  it('the set-back species: extinct only if recorded, its two links and words, no Species Detail link', () => {
+    sentenceWith('An extinct species appears only if you have recorded it')
+    const s = sentenceWith('A grayed species carries its eBird and Birds of the World links')
+    expect(s).toContain(`"${NOT_ON_LIST_LABEL}"`)
+    expect(s).toContain('no Species Detail link')
+  })
+  it('the filters, Not placed and the empty list', () => {
+    const s = sentenceWith('the grayed birds are the ones not on the list those settings describe')
+    for (const w of [`a ${REGION_CONTROL_LABEL}`, `a ${YEAR_LABEL}`, `a ${MEDIA_LABEL} setting`, `${SWITCH_LABELS.escapees} off`]) expect(s).toContain(w)
+    expect(s).toContain(`**${NOT_PLACED_HEADING}**`)
+    expect(OFF_LIST_FILTER_NOTE).toContain('some may be birds you have recorded')
+    sentenceWith('When the settings leave no species on the list', 'stay')
+    expect(EMPTY_FILTERED.toLowerCase()).toContain('no species match')
+  })
+  it('Expand all, and the limit stated as a property, never a list of versions', () => {
+    sentenceWith(`**${EXPAND_ALL}** in the table opens every family of the whole classification`)
+    const s = sentenceWith('not new enough to skip laying out rows that are off the screen')
+    expect(s).toContain('a line under the toolbar says what it needs')
+    sentenceWith("The tree's Expand all works on every device")
+    expect(PASSAGE).not.toMatch(/iOS \d|macOS \d|Safari \d|Chrom\w+ \d/)
+    // The on-screen line is the one that names what is needed.
+    expect(expandAllLimit(false)).toContain(REST_OF_TREE_LABEL)
+  })
+  it('Find reaches set-back birds and branches only while the option is on', () => {
+    const s = sentenceWith(`With **${REST_OF_TREE_LABEL}** on it also finds the grayed birds and branches`)
+    expect(s).toContain('with it off it finds only what you have recorded')
+  })
+  it('no sentence calls a bird unseen or never recorded', () => {
+    expect(PASSAGE).not.toMatch(/\b(unseen|never recorded|not seen)\b/i)
+  })
+})
+
+describe('Show the rest of the tree, in ACCESSIBILITY.md (FR-43, QA-37)', () => {
+  const A11Y = readFileSync(new URL('../../../ACCESSIBILITY.md', import.meta.url), 'utf8').replace(/\s+/g, ' ')
+  const sentence = A11Y.split(/(?<=[.!?])\s+(?=[A-Z*])/).find(x => x.includes('On the Family Tree tab') && x.includes(`**${EXPAND_ALL}**`))
+  it('states the withheld Expand all as a property: in the tab order, aria-disabled, inert, its reason read in place', () => {
+    expect(sentence, 'ACCESSIBILITY.md has the Family Tree Expand all sentence').toBeTruthy()
+    expect(sentence).toContain(`**${REST_OF_TREE_LABEL}**`)
+    expect(sentence).toContain('stays in the tab order')
+    expect(sentence).toContain('`aria-disabled`')
+    expect(sentence).toContain('a click, Enter or Space does nothing')
+    expect(sentence).toContain('the one-line reason under the toolbar')
+    expect(sentence).not.toMatch(/iOS \d|macOS \d/)
+  })
+  it('the tab draws it so: aria-disabled and aria-describedby, never native disabled, on exactly the withheld state', () => {
+    const tab = readFileSync(new URL('../components/familyTree/FamilyTreeTab.tsx', import.meta.url), 'utf8')
+    expect(tab).toContain('aria-disabled={expandAllWithheld || undefined}')
+    expect(tab).toContain('aria-describedby={expandAllWithheld ? limitId : undefined}')
+    expect(tab).toContain('onClick={expandAllWithheld ? undefined : expandAll}')
+    expect(tab).toMatch(/const expandAllWithheld = model !== null && model\.offList === true && !tableSkipsOffscreenLayout\(\)/)
   })
 })

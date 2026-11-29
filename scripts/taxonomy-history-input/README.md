@@ -163,16 +163,20 @@ and eBird's announcement all exist; they do not always land on the same day.
    (`frontend/src/assets/ebird-taxonomy.json` and
    `backend/staticdata/ebird_taxonomy.json`), the countability asset, the
    species-code asset and the family asset (`frontend/src/assets/ebird-families.json`,
-   the Family Tree tab's orders, families, genera, world species counts and
-   order and genus common names), or nothing: it stops on a truncated fetch, a
+   the Family Tree tab's orders, families, genera, world species counts,
+   order and genus common names, and, since its version 3, each species'
+   common name as eBird spells it and its species code, which the tab's Show
+   the rest of the tree draws and links with no request), or nothing: it stops on a truncated fetch, a
    dangling `reportAs`, a species code outside the shape the app's code guards
    accept, or a failed check on the countability, four-letter-code or family
-   assets. The family checks (G1 to G7 and F1 to F11 in
+   assets. The family checks (G1 to G7 and F1 to F13 in
    `scripts/lib/ebirdFamiliesDerive.mjs`) stop it on a species with no order or
    family, a family under two orders or names, an extinct marker that is not a
    boolean, a scientific name that is not two words, a family, order or genus
    that is not contiguous, a family code outside the link guard's shape, a name
-   out of its bounds, or a tally that does not add up. **A new order eBird
+   out of its bounds, a species name not spelled as the snapshot spells it, a
+   species code that is not the snapshot's or appears twice, or a tally that
+   does not add up. **A new order eBird
    adds, or one it retires, stops the generator (G6) until
    `ORDER_COMMON_NAMES` in that file gains or loses its row**; the wording of a
    new order's common name is the user's to approve before it is written there.
@@ -305,7 +309,10 @@ and eBird's announcement all exist; they do not always land on the same day.
    the families, orders and genera, the extinct species, the wholly extinct
    families (one on eBird's 2026 taxonomy, Hawaiian Honeyeaters), the named
    genera and distinct genus names, the longest family, order, genus, epithet
-   and species name, and the gzipped size against `FAMILIES_GZIP_MAX_BYTES`;
+   and species name, and the gzipped size against `FAMILIES_GZIP_MAX_BYTES`
+   (watch this one: since version 3 carries every species' code the margin is
+   about a sixth of the budget, 172,849 of 204,800 bytes at `gzip -9` on the
+   2026 taxonomy, measured 2026-11-28, where version 2 read 135,036);
    their known sites are the name bounds, the floors and the comments in
    `scripts/lib/ebirdFamiliesDerive.mjs`. If `frivolousLists.test.ts` turns red, a listed
    species was renamed or split: change the list to eBird's current name. Check

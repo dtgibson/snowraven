@@ -369,6 +369,59 @@ describe('Find (QA-24 to QA-26)', () => {
     expect(active.getAttribute('href')).toContain(`/species/${INDEX.codes[seq]}`)
     expect(row.hasAttribute('tabindex')).toBe(false)
   })
+  it('under a non-taxonomic sort, a reveal into a closed empty family returns the sort to taxonomic, opens it and lands on the eBird mark', async () => {
+    await ready()
+    await turnOn()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'seen' } })
+    await settle()
+    fireEvent.change(find(), { target: { value: 'great tinamou' } })
+    const opt = within(screen.getByRole('listbox')).getAllByRole('option')[0]
+    expect(opt.textContent).toContain(NOT_ON_LIST_LABEL)
+    fireEvent.mouseDown(opt)
+    await settle()
+    await act(async () => { await new Promise(r => setTimeout(r, 60)) })
+    expect((screen.getByRole('combobox', { name: 'Sort' }) as HTMLSelectElement).value).toBe('taxonomic')
+    const active = document.activeElement as HTMLElement
+    const row = active.closest('.sr-ft-sp')!
+    expect(row.classList.contains('is-off')).toBe(true)
+    expect(row.querySelector('.sr-birdname-text')!.textContent).toBe('Great Tinamou')
+    expect(active.tagName).toBe('A')
+    expect(active.getAttribute('href')).toContain(`/species/${INDEX.codes[Number(row.getAttribute('data-ft-sp')!.slice(1))]}`)
+    // Its family was empty and is now open.
+    const fam = familyRow(/^Tinamous/)
+    expect(fam.classList.contains('is-off')).toBe(true)
+    expect(fam.getAttribute('aria-expanded')).toBe('true')
+  })
+  it('an on-list species still focuses its name link', async () => {
+    await ready()
+    await turnOn()
+    fireEvent.change(find(), { target: { value: 'snow goose' } })
+    fireEvent.mouseDown(within(screen.getByRole('listbox')).getAllByRole('option')[0])
+    await settle()
+    await act(async () => { await new Promise(r => setTimeout(r, 60)) })
+    const active = document.activeElement as HTMLElement
+    expect(active.classList.contains('sr-birdname-link')).toBe(true)
+    expect(active.textContent).toBe('Snow Goose')
+  })
+})
+
+describe('the capability and wording predicates are read in one place (QA-37, schema 6.6)', () => {
+  const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => (l.trimStart().startsWith('//') ? '' : l)).join('\n')
+  it("CSS.supports('content-visibility' appears only in platformGates.ts, and no feature file reads isIOS() or isAndroid()", async () => {
+    const { readdirSync } = await import('node:fs')
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(d =>
+      d.isDirectory() ? walk(resolvePath(dir, d.name)) : d.isFile() && /\.(ts|tsx)$/.test(d.name) && !/\.test\.tsx?$/.test(d.name) ? [resolvePath(dir, d.name)] : [])
+    const files = walk(resolvePath('src'))
+    expect(files.length).toBeGreaterThan(200)
+    const hits = files.filter(f => /CSS\.supports\(\s*['"]content-visibility/.test(strip(readFileSync(f, 'utf8'))))
+    expect(hits.map(f => f.slice(f.indexOf('src/')))).toEqual(['src/lib/platformGates.ts'])
+    const feature = files.filter(f => /\/(familyTree[^/]*\.ts|familyTree\/[^/]+\.tsx)$/.test(f))
+    expect(feature.length).toBeGreaterThan(10)
+    for (const f of feature) expect(/\bis(IOS|Android)\(\)/.test(strip(readFileSync(f, 'utf8'))), f).toBe(false)
+    // The strip is proven.
+    expect(/CSS\.supports\(\s*['"]content-visibility/.test(strip("// CSS.supports('content-visibility', 'auto')"))).toBe(false)
+    expect(/CSS\.supports\(\s*['"]content-visibility/.test(strip("CSS.supports('content-visibility', 'auto')"))).toBe(true)
+  })
 })
 
 describe('no announcement on the change (QA-42, NFR-08)', () => {
