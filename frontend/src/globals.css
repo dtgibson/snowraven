@@ -8490,8 +8490,9 @@ select:focus-visible {
    break-word here, so the flex line reads the longest word as the name's
    least width and decides whether it fits beside the chevron. */
 @container sr-ft-list (width < 15rem) {
-  /* The narrow form's estimate, fitted at 320px and 200% text (D-74). */
-  .sr-ft-open { --sr-ft-pitch: 5.83rem; --sr-ft-pitch-one: 4.32rem; --sr-ft-pitch-base: 0rem; }
+  /* The narrow form's estimate, fitted at 320px and 200% text and set midway
+     between Inter's wrapping and the system face's, which wraps less (D-74). */
+  .sr-ft-open { --sr-ft-pitch: 5.58rem; --sr-ft-pitch-one: 4.13rem; --sr-ft-pitch-base: 0rem; }
   .sr-ft-open { padding-left: 12px; }
 
   .sr-ft-tab[data-media="on"] .sr-ft-sp, .sr-ft-tab[data-media] .sr-ft-sp.is-off { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 1px; align-content: center; }
