@@ -19,9 +19,19 @@
 // settings document: read in the load effect, written only on a user choice.
 // Year, Media, Include Escapees, the sort and every open state are
 // session-only. The tab's own code installs no document or window listener.
+//
+// THE TABLE'S ROWS (family-tree-unseen-branches schema 6.4). The table's
+// species rows are mounted, re-rendered and removed only through the row plan
+// (`lib/familyTreeRows.ts`), one bounded step per commit, for every control:
+// a press on a family, Expand all and Collapse all, a Find reveal, a filter,
+// Names, the codes arriving, a Sort and a view switch. One runner, a timer
+// chain, applies a step per macrotask while the plan is not done; it is
+// started by an event or by a change of the rows' snapshot, never by an effect
+// that runs per render, and it continues while the tab is hidden. `open` is the
+// user's open families; the plan is what is mounted.
 
 import {
-  Suspense, lazy, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState,
+  Suspense, lazy, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties, type Dispatch, type SetStateAction,
 } from 'react'
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Loader2, Maximize2, Minimize2, Network, Rows3 } from 'lucide-react'
@@ -47,8 +57,12 @@ import { loadFamilyIndex, type FamilyIndex } from '../../lib/familyTreeAsset'
 import { deriveScope, deriveYearColumns, newYearCache, type ScopeBase, type YearCache } from '../../lib/familyTreeScope'
 import {
   EXPAND_CHUNK_SPECIES, NO_MEDIA_CONSTRAINTS, SORT_KEYS, buildFamilyModel, expandSteps, nextKindState, worldCounts,
-  type FamilyModel, type MediaConstraints, type SortKey, type WorldCounts,
+  type ExpandEntry, type FamilyModel, type MediaConstraints, type SortKey, type WorldCounts,
 } from '../../lib/familyTreeModel'
+import {
+  EMPTY_PLAN, NOT_PLACED_KEY, isComplete, nextRowStep, planGrouping, rowTotal,
+  type RowPlan, type RowSnapshot,
+} from '../../lib/familyTreeRows'
 import {
   FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING, defaultViewFor, parseStoredNames,
   parseStoredRegion, parseStoredView,
@@ -64,7 +78,7 @@ import {
   type KindKey,
 } from '../../lib/familyTreeCopy'
 import { FamilyTreeControls, type MlAvailability } from './FamilyTreeControls'
-import { FamilyTreeRollup, NOT_PLACED_KEY } from './FamilyTreeRollup'
+import { FamilyTreeRollup } from './FamilyTreeRollup'
 import { FamilyTreeFind } from './FamilyTreeFind'
 import type { DiagramApi, TreeSession } from './FamilyTreeDiagram'
 
@@ -101,10 +115,40 @@ interface CodeRequest {
 
 const EMPTY_OBS: readonly ObservationEntry[] = []
 const EMPTY_OPEN: ReadonlySet<number> = new Set()
-const EMPTY_PARTIAL: ReadonlyMap<number, number> = new Map()
-/** A running Expand all's rows mounted so far, per key, for the model it was planned on. */
-interface PartialState { readonly model: FamilyModel | null; readonly map: ReadonlyMap<number, number> }
-const NO_PARTIAL: PartialState = { model: null, map: EMPTY_PARTIAL }
+const NO_KEYS: readonly number[] = []
+
+/** The open keys the plan serves: the user's open families that the model
+ *  holds, while the table is the view shown; none while it is not. */
+function wantOpenOf(open: ReadonlySet<number>, model: FamilyModel, tableShown: boolean): ReadonlySet<number> {
+  if (!tableShown || open.size === 0) return EMPTY_OPEN
+  const out = new Set<number>()
+  for (const k of open) if (rowTotal(model, k) > 0) out.add(k)
+  return out
+}
+
+/**
+ * The open keys nearest the viewport first, then outward (schema 6.4's
+ * `want.first`): one read of the family blocks' rectangles, made in a handler
+ * or in the effect that starts a run, never in a render body. A block that
+ * meets the viewport is at distance 0, so equal distances keep taxonomic order.
+ */
+function viewportOrder(host: HTMLElement | null, open: ReadonlySet<number>): readonly number[] {
+  if (host === null || open.size === 0) return NO_KEYS
+  const h = window.innerHeight
+  const out: { k: number; d: number }[] = []
+  for (const block of host.querySelectorAll<HTMLElement>('.sr-ft-fblock')) {
+    const row = block.querySelector<HTMLElement>('[data-ft-family]')
+    if (row === null) continue
+    const k = Number(row.getAttribute('data-ft-family'))
+    if (!open.has(k)) continue
+    const r = block.getBoundingClientRect()
+    out.push({ k, d: r.bottom < 0 ? -r.bottom : r.top > h ? r.top - h : 0 })
+  }
+  return out.sort((a, b) => a.d - b.d).map(x => x.k)
+}
+
+/** A running Expand all: the plan's steps of families to open, and the next one. */
+interface ExpandQueue { readonly steps: readonly (readonly ExpandEntry[])[]; i: number }
 
 /** How long the load waits for a saved choice before reading the default. */
 const SAVED_READ_MS = 10_000
@@ -145,7 +189,7 @@ type AssetResult = { ok: true; index: FamilyIndex } | { ok: false }
 function useFamilyTreeLoad(
   filesEpoch: number,
   setPhase: Dispatch<SetStateAction<Phase>>,
-  /** Advances the Expand all run and clears its partial state (stable). */
+  /** Ends a running Expand all and empties the row plan (stable). */
   onLoaded: () => void,
   setCodeRequest: Dispatch<SetStateAction<CodeRequest | null>>,
   setYear: Dispatch<SetStateAction<number | null>>,
@@ -234,10 +278,11 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   const [sort, setSort] = useState<SortKey>('taxonomic')
   const [open, setOpen] = useState<ReadonlySet<number>>(EMPTY_OPEN)
   const [fresh, setFresh] = useState<ReadonlySet<number>>(EMPTY_OPEN)
-  // Expand all's families still being mounted (schema 9.2 as amended, D-43).
-  // Every change that advances expandRun clears it; a model change makes it
-  // read as empty by identity, so no effect has to clear it.
-  const [partialState, setPartialState] = useState<PartialState>(NO_PARTIAL)
+  // The row plan (schema 6.4): what the table has mounted, advanced in steps.
+  const [plan, setPlan] = useState<RowPlan>(EMPTY_PLAN)
+  // The sort the table draws: the requested one, except while the plan still
+  // holds rows mounted under the other grouping (the regroup rule).
+  const [shownSort, setShownSort] = useState<SortKey>('taxonomic')
   const [announceSeq, setAnnounceSeq] = useState(0)
   // FR-53, D-35: with nothing stored, the first view follows the window when
   // the tab opens and does not switch if the window later crosses the tier.
@@ -250,13 +295,24 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   const [toolsEl, setToolsEl] = useState<HTMLSpanElement | null>(null)
   const diagramApi = useRef<DiagramApi | null>(null)
   const hostRef = useRef<HTMLDivElement | null>(null)
-  // A reveal in the table: applied after the commit that opens its family.
-  const [tableReveal, setTableReveal] = useState<{ seq: number; selector: string; order: boolean } | null>(null)
+  // A reveal in the table: applied once its row is mounted (the plan advancing
+  // re-runs the effect until it is), then marked done.
+  const [tableReveal, setTableReveal] = useState<{ seq: number; selector: string; order: boolean; family: number | null } | null>(null)
+  const [revealDone, setRevealDone] = useState(0)
   // One write at a time per key, in press order (each best-effort).
   const regionWrite = useRef<Promise<void>>(Promise.resolve())
   const namesWrite = useRef<Promise<void>>(Promise.resolve())
-  // The table's Expand all run (schema 9.2): a token any superseding change advances.
-  const expandRun = useRef(0)
+  // The runner's state, read by its handlers and its timer, never in a render
+  // body: the plan and the open set as last set, the rows' snapshot and the
+  // view as last committed, the keys the current run serves first, a running
+  // Expand all and the pending timer.
+  const planRef = useRef<RowPlan>(EMPTY_PLAN)
+  const openRef = useRef<ReadonlySet<number>>(EMPTY_OPEN)
+  const snapRef = useRef<RowSnapshot | null>(null)
+  const tableShownRef = useRef(false)
+  const firstRef = useRef<readonly number[]>(NO_KEYS)
+  const queueRef = useRef<ExpandQueue | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const uid = useId()
   const sortId = `${uid}-sort`
 
@@ -264,8 +320,9 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   // Made once, in the first render (no file loaded yet), so the load holds no
   // later render's scope through it either.
   const onLoaded = useCallback(() => {
-    expandRun.current += 1
-    setPartialState(NO_PARTIAL)
+    queueRef.current = null
+    planRef.current = EMPTY_PLAN
+    setPlan(EMPTY_PLAN)
   }, [])
   useFamilyTreeLoad(filesEpoch, setPhase, onLoaded, setCodeRequest, setYear)
 
@@ -301,8 +358,6 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   const region = choice ? choice.region : null
   const effectiveYear = ready && year !== null && ready.base.columns.years.includes(year) ? year : null
   const names: FamilyTreeNames = sessionNames ?? (ready ? ready.rememberedNames : 'both')
-  // The control updates at once; the rows follow in a transition (schema 9.2).
-  const rowNames = useDeferredValue(names)
 
   // -- S1 per Region or Year change, A1 per control or snapshot change -----------
   // The selected year's own Life Lists passes, kept for that year only: a
@@ -335,8 +390,65 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   const { stillTier, still: fsStill, expanded: fsExpanded, open: fsOpen, toggle: fsToggle, registerToggle } = fs
   if (firstView === null) setFirstView(defaultViewFor(stillTier))
 
-  // Any change that rebuilds the model ends a running Expand all (schema 9.2).
-  useEffect(() => { expandRun.current += 1 }, [model])
+  // -- The row plan's runner (schema 6.4) ------------------------------------------
+  // What every mounted species row renders from: the model, the Names state,
+  // the codes as held and the grouping. A change of any is a refresh in steps.
+  const grouped = sort === 'taxonomic'
+  const rowSnap = useMemo<RowSnapshot | null>(
+    () => (model === null ? null : { model, names, codes: taxonMap, grouped }), [model, names, taxonMap, grouped])
+  const tableShown = view === 'rollup'
+
+  /** One step: a running Expand all's next families join the open set, then
+   *  the plan takes one bounded step toward what the table should show. */
+  const advance = useCallback((): boolean => {
+    const snap = snapRef.current
+    if (snap === null) return true
+    const q = queueRef.current
+    if (q !== null) {
+      if (q.i < q.steps.length) {
+        const next = new Set(openRef.current)
+        for (const [k] of q.steps[q.i]) next.add(k)
+        q.i += 1
+        openRef.current = next
+        setOpen(next)
+      }
+      if (q.i >= q.steps.length) queueRef.current = null
+    }
+    const step = nextRowStep(planRef.current, { snap, open: wantOpenOf(openRef.current, snap.model, tableShownRef.current), first: firstRef.current })
+    planRef.current = step.plan
+    setPlan(step.plan)
+    return step.done && queueRef.current === null
+  }, [])
+  const schedule = useCallback(() => {
+    if (timerRef.current !== null) return
+    const tick = () => {
+      timerRef.current = null
+      if (!advance()) timerRef.current = setTimeout(tick, 0)
+    }
+    timerRef.current = setTimeout(tick, 0)
+  }, [advance])
+  /** A press's own step, in the press's own commit, then the rest in steps. */
+  const stepNow = useCallback(() => { if (!advance()) schedule() }, [advance, schedule])
+  useEffect(() => () => { if (timerRef.current !== null) clearTimeout(timerRef.current) }, [])
+
+  // A change of the rows' snapshot or of the view starts a run, nearest the
+  // viewport first; a change of the model also ends a running Expand all.
+  const lastModel = useRef<FamilyModel | null>(null)
+  useLayoutEffect(() => {
+    snapRef.current = rowSnap
+    tableShownRef.current = tableShown
+  }, [rowSnap, tableShown])
+  useEffect(() => {
+    if (rowSnap === null) return
+    if (lastModel.current !== rowSnap.model) { lastModel.current = rowSnap.model; queueRef.current = null }
+    firstRef.current = viewportOrder(hostRef.current, wantOpenOf(openRef.current, rowSnap.model, tableShown))
+    schedule()
+  }, [rowSnap, tableShown, schedule])
+
+  // The table draws the requested sort unless the plan still holds rows of the
+  // other grouping (state adjusted while rendering, never in an effect).
+  const planGroupedNow = planGrouping(plan)
+  if (shownSort !== sort && (planGroupedNow === null || planGroupedNow === grouped)) setShownSort(sort)
 
   const codeFor = useCallback((name: string): string | undefined => {
     if (Object.hasOwn(taxonMap, name)) return taxonMap[name]
@@ -375,88 +487,91 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
     setMedia(m => ({ ...m, [k]: nextKindState(m[k]) }))
   }
 
-  const toggleOpen = useCallback((key: number) => {
-    expandRun.current += 1
-    setPartialState(NO_PARTIAL)
-    setOpen(prev => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
-    setFresh(new Set([key]))
+  /** The open set changed by a press: kept in the ref the runner reads and in state. */
+  const setOpenNow = useCallback((next: ReadonlySet<number>) => {
+    openRef.current = next
+    setOpen(next)
   }, [])
 
-  /** Expand all in steps of exactly EXPAND_CHUNK_SPECIES rows, a family split
-   *  across steps, with a yield between (schema 9.2 as amended, D-43): a timer
-   *  chain started by the press, ended by any change that supersedes it. The
-   *  entrance set is emptied once, at the start, never per step, so a family
-   *  mounted earlier in the run never re-renders for a later one. */
+  const toggleOpen = useCallback((key: number) => {
+    queueRef.current = null
+    const next = new Set(openRef.current)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    setOpenNow(next)
+    setFresh(new Set([key]))
+    // The pressed family first: its first step of rows arrives in this commit.
+    firstRef.current = [key]
+    stepNow()
+  }, [setOpenNow, stepNow])
+
+  /** Expand all (schema 6.4): families join the open set step by step, in
+   *  taxonomic order with the Not placed group last, and the plan mounts their
+   *  rows EXPAND_CHUNK_SPECIES a step, a family split across steps, so the
+   *  steps are `expandSteps`' own. Collapse all, a press on a family row, a
+   *  filter change, a Find reveal and a files epoch stop it: the families not
+   *  yet opened are dropped, and one part way mounted is completed by the plan
+   *  in bounded steps. The entrance set is emptied once, at the start. */
   const expandAll = () => {
-    if (model === null) return
-    const token = ++expandRun.current
-    const planned = model
-    const steps = expandSteps(planned, EXPAND_CHUNK_SPECIES, NOT_PLACED_KEY, open)
+    const snap = snapRef.current
+    if (model === null || snap === null) return
+    const complete = new Set<number>()
+    for (const k of openRef.current) if (isComplete(planRef.current.get(k), snap, k)) complete.add(k)
+    queueRef.current = { steps: expandSteps(model, EXPAND_CHUNK_SPECIES, NOT_PLACED_KEY, complete), i: 0 }
     setFresh(EMPTY_OPEN)
-    setPartialState(NO_PARTIAL)
-    let i = 0
-    const step = () => {
-      if (expandRun.current !== token || i >= steps.length) return
-      const entries = steps[i++]
-      setOpen(prev => {
-        const next = new Set(prev)
-        for (const [k] of entries) next.add(k)
-        return next
-      })
-      setPartialState(prev => {
-        const map = new Map(prev.model === planned ? prev.map : EMPTY_PARTIAL)
-        for (const [k, mounted, total] of entries) {
-          if (mounted >= total) map.delete(k)
-          else map.set(k, mounted)
-        }
-        return { model: planned, map }
-      })
-      if (i < steps.length) setTimeout(step, 0)
-    }
-    step()
+    firstRef.current = NO_KEYS
+    stepNow()
   }
   const collapseAll = () => {
-    expandRun.current += 1
-    setPartialState(NO_PARTIAL)
-    setOpen(EMPTY_OPEN)
+    queueRef.current = null
+    setOpenNow(EMPTY_OPEN)
     setFresh(EMPTY_OPEN)
+    stepNow()
   }
-  const partial = model !== null && partialState.model === model ? partialState.map : EMPTY_PARTIAL
 
-  // The table half of a find reveal (design-spec 8): after the commit that
-  // opened its family, the row scrolls to the middle and takes focus; an
-  // order's heading scrolls to the top and its first family row takes focus.
+  // The table half of a find reveal (design-spec 8; schema 6.4): once the
+  // target row is mounted (the effect re-runs as the plan advances), the row
+  // scrolls to the middle and takes focus; an order's heading scrolls to the
+  // top and its first family row takes focus. The target block is drawn in
+  // full for the reveal (`is-reveal`), so the scroll and the focus land on a
+  // laid-out row, and a second look one frame later corrects a landing that
+  // blocks above it moved as their real heights replaced their estimates.
+  const revealPending = tableReveal !== null && revealDone !== tableReveal.seq ? tableReveal : null
   useEffect(() => {
     const host = hostRef.current
-    if (tableReveal === null || host === null) return
-    const el = host.querySelector<HTMLElement>(tableReveal.selector)
+    if (revealPending === null || host === null) return
+    const el = host.querySelector<HTMLElement>(revealPending.selector)
     if (el === null) return
-    el.scrollIntoView({ block: tableReveal.order ? 'start' : 'center' })
-    const target = tableReveal.order
+    const block = revealPending.order ? 'start' : 'center'
+    el.scrollIntoView({ block })
+    const target = revealPending.order
       ? el.querySelector<HTMLElement>('[data-ft-family]')
       : el.matches('button') ? el : el.querySelector<HTMLElement>('.sr-birdname-link, button')
     target?.focus({ preventScroll: true })
-  }, [tableReveal])
+    const seq = revealPending.seq
+    const t = setTimeout(() => {
+      const r = el.getBoundingClientRect()
+      if (el.isConnected && (r.bottom < 0 || r.top > window.innerHeight)) el.scrollIntoView({ block })
+      setRevealDone(seq)
+    }, 32)
+    return () => clearTimeout(t)
+  }, [revealPending, plan])
 
   const revealInTable = (row: FindRow) => {
     if (!ready) return
     setSort('taxonomic')
     const seq = tableReveal === null ? 1 : tableReveal.seq + 1
-    if (row.level === 'order') { setTableReveal({ seq, selector: `[data-ft-order="${row.ref}"]`, order: true }); return }
+    if (row.level === 'order') { setTableReveal({ seq, selector: `[data-ft-order="${row.ref}"]`, order: true, family: null }); return }
     const family = row.unplaced ? NOT_PLACED_KEY
       : row.level === 'family' ? row.ref
         : row.level === 'genus' ? ready.index.genera[row.ref].family
           : ready.index.speciesFamily[row.ref]
-    expandRun.current += 1
-    setPartialState(NO_PARTIAL)
-    setOpen(prev => (prev.has(family) ? prev : new Set([...prev, family])))
+    queueRef.current = null
+    if (!openRef.current.has(family)) setOpenNow(new Set([...openRef.current, family]))
+    firstRef.current = [family]
+    stepNow()
     const selector = row.level === 'species' ? `[data-ft-sp="${row.unplaced ? 'u' : 's'}${row.ref}"]` : `[data-ft-family="${family}"]`
-    setTableReveal({ seq, selector, order: false })
+    setTableReveal({ seq, selector, order: false, family })
   }
   const chooseFound = (row: FindRow) => {
     if (view === 'diagram' && !row.unplaced) {
@@ -471,10 +586,10 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   }
   const showUnplaced = () => {
     selectView('rollup')
-    expandRun.current += 1
-    setPartialState(NO_PARTIAL)
-    setOpen(prev => (prev.has(NOT_PLACED_KEY) ? prev : new Set([...prev, NOT_PLACED_KEY])))
-    setTableReveal(r => ({ seq: (r?.seq ?? 0) + 1, selector: `[data-ft-family="${NOT_PLACED_KEY}"]`, order: false }))
+    queueRef.current = null
+    if (!openRef.current.has(NOT_PLACED_KEY)) setOpenNow(new Set([...openRef.current, NOT_PLACED_KEY]))
+    firstRef.current = [NOT_PLACED_KEY]
+    setTableReveal(r => ({ seq: (r?.seq ?? 0) + 1, selector: `[data-ft-family="${NOT_PLACED_KEY}"]`, order: false, family: NOT_PLACED_KEY }))
   }
 
   const header = (
@@ -491,7 +606,7 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
 
   // -- Phase gates (FR-13 to FR-15): the alert region is the first child of
   // every branch, so React keeps it as one DOM node across phases (ui.md v1.0.15).
-  if (!ready || model === null) {
+  if (!ready || model === null || rowSnap === null) {
     return (
       <div className="sr-ft-tab" data-media="off">
         <TabLoadErrorAlert
@@ -679,7 +794,9 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
           ) : null}
           {empty ? (
             <p className="sr-ft-empty">{model.filtered || includeEscapees ? EMPTY_FILTERED : EMPTY_UNFILTERED}</p>
-          ) : view === 'diagram' ? (
+          ) : (
+            <>
+            {view === 'diagram' ? (
             <Suspense fallback={<div className="sr-ft-treeview"><div className="sr-ft-boxwrap"><div className="sr-ft-box" /></div></div>}>
               <FamilyTreeDiagram
                 model={model}
@@ -698,19 +815,26 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
                 onOpenSpecies={onOpenSpecies}
               />
             </Suspense>
-          ) : (
+            ) : null}
+            {/* The table stays mounted, hidden, while its rows leave in steps
+                after a switch to the tree (schema 6.4). */}
+            {view === 'rollup' || plan.size > 0 ? (
             <FamilyTreeRollup
               model={model}
               index={ready.index}
-              names={rowNames}
-              sort={sort}
+              names={names}
+              sort={shownSort}
               open={open}
-              partial={partial}
               fresh={fresh}
+              plan={plan}
+              snap={rowSnap}
+              revealKey={revealPending !== null ? revealPending.family : null}
+              hidden={view !== 'rollup'}
               onToggle={toggleOpen}
-              codeFor={codeFor}
               onOpenSpecies={onOpenSpecies}
             />
+            ) : null}
+            </>
           )}
         </div>
         {/* The opener: directly after the host, outside the box that expands,

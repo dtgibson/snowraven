@@ -81,3 +81,25 @@ export function showLocationControls(): boolean {
 export function allowInlineMediaFrame(): boolean {
   return !isAndroid();
 }
+
+// family-tree-unseen-branches schema 6.6 (FR-28, FR-45, NFR-11): the Family
+// Tree table holds the tab's line at world size by a row plan over
+// `content-visibility: auto`, which lets the engine skip the layout of open
+// families that are off screen. This is a CAPABILITY read, not a platform
+// read: it asks the engine, once, whether it supports the property, and it is
+// the one place that question is asked. WebKit has it from 18, so it reads
+// false in the iPhone and iPad apps before iOS 18, in the Mac app where the
+// system's WebKit is older than 18, and in an older browser on the self-hosted
+// web version; Chromium has had it since 85, under ANDROID_WEBVIEW_FLOOR, so it
+// reads true in the Windows and Android apps. Where it reads false and Show the
+// rest of the tree is on, only the table's Expand all is withheld (present and
+// inert, its reason beside it); nothing else is. Reversal: a reading on such an
+// engine under the line with thousands of rows mounted, or the deployment floor
+// rising past WebKit 18 (pipeline/family-tree-unseen-branches/decisions.md D-34).
+let skipsOffscreenLayout: boolean | null = null;
+export function tableSkipsOffscreenLayout(): boolean {
+  if (skipsOffscreenLayout === null) {
+    skipsOffscreenLayout = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('content-visibility', 'auto');
+  }
+  return skipsOffscreenLayout;
+}

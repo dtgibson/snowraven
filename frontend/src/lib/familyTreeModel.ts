@@ -301,8 +301,18 @@ export function sortFamilies(model: FamilyModel, index: FamilyIndex, key: SortKe
 // -- Expand all in the table (FR-84, schema 9.2) -----------------------------
 
 /** One commit of the table's Expand all mounts exactly this many species rows
- *  (the last commit fewer; schema 9.2 as amended, D-43). */
+ *  (the last commit fewer; schema 9.2 as amended, D-43). Since
+ *  family-tree-unseen-branches it bounds every commit's species rows mounted
+ *  or re-rendered, for every control (`lib/familyTreeRows.ts`). */
 export const EXPAND_CHUNK_SPECIES = 75
+
+/** A family's species rows: the sum of its genera's leaves (schema 4.4). It
+ *  equals the family's species seen wherever every leaf is on the list. */
+export function rowCount(family: FamilyNode): number {
+  let n = 0
+  for (const g of family.genera) n += g.species.length
+  return n
+}
 
 /** One key's place after a step: [family key, rows mounted after it, its rows in all]. */
 export type ExpandEntry = readonly [key: number, mountedAfter: number, total: number]
@@ -332,7 +342,7 @@ export function expandSteps(
       if (room === 0) { out.push(cur); cur = []; room = size }
     }
   }
-  for (const o of model.orders) for (const f of o.families) add(f.family, f.seen)
+  for (const o of model.orders) for (const f of o.families) add(f.family, rowCount(f))
   if (model.unplaced.length > 0) add(unplacedKey, model.unplaced.length)
   if (cur.length > 0) out.push(cur)
   return out

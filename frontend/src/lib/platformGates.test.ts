@@ -173,3 +173,39 @@ describe('allowInlineMediaFrame (security M1)', () => {
     expect(allowInlineMediaFrame()).toBe(true)
   })
 })
+
+// family-tree-unseen-branches schema 6.6 (QA-37): a CAPABILITY read, made
+// once, through CSS.supports, and false wherever the engine cannot say yes.
+describe('tableSkipsOffscreenLayout', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules() })
+  async function fresh() {
+    vi.resetModules()
+    return import('./platformGates')
+  }
+  it('asks CSS.supports for content-visibility: auto, once, and answers what the engine says', async () => {
+    const yes = vi.fn(() => true)
+    vi.stubGlobal('CSS', { supports: yes })
+    const a = await fresh()
+    expect(a.tableSkipsOffscreenLayout()).toBe(true)
+    expect(a.tableSkipsOffscreenLayout()).toBe(true)
+    expect(yes).toHaveBeenCalledTimes(1)
+    expect(yes).toHaveBeenCalledWith('content-visibility', 'auto')
+    vi.stubGlobal('CSS', { supports: vi.fn(() => false) })
+    const b = await fresh()
+    expect(b.tableSkipsOffscreenLayout()).toBe(false)
+  })
+  it('reads false where CSS or CSS.supports is absent', async () => {
+    vi.stubGlobal('CSS', undefined)
+    expect((await fresh()).tableSkipsOffscreenLayout()).toBe(false)
+    vi.stubGlobal('CSS', {})
+    expect((await fresh()).tableSkipsOffscreenLayout()).toBe(false)
+  })
+  it('reads no platform: the same answer under every platform probe', async () => {
+    vi.stubGlobal('CSS', { supports: () => true })
+    for (const [ios, android] of [[true, false], [false, true], [false, false]]) {
+      vi.mocked(isIOS).mockReturnValue(ios)
+      vi.mocked(isAndroid).mockReturnValue(android)
+      expect((await fresh()).tableSkipsOffscreenLayout()).toBe(true)
+    }
+  })
+})

@@ -486,12 +486,15 @@ describe('the Names control (QA-88 to QA-91)', () => {
     expect(order()).toBe('Waterfowl Anseriformes')
     fireEvent.click(within(names()).getByRole('button', { name: 'Scientific' }))
     await waitFor(() => expect(order()).toBe('Anseriformes'))
-    expect(screen.getByRole('button', { name: 'Anser caerulescens' })).toBeTruthy()
+    // The open block's rows follow the row plan's next step (schema 6.4).
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Anser caerulescens' })).toBeTruthy())
     expect(familyRow('Anatidae').getAttribute('aria-expanded')).toBe('true')
     fireEvent.click(within(names()).getByRole('button', { name: 'Common' }))
     await waitFor(() => expect(order()).toBe('Waterfowl'))
-    // A genus with no common name shows its scientific name in Common.
-    expect([...document.querySelectorAll('.sr-ft-genus b')].map(b => b.textContent)).toEqual(['Geese', 'Branta'])
+    // A genus with no common name shows its scientific name in Common. The
+    // open block's lines follow the row plan's next step (schema 6.4), so the
+    // row waits for them.
+    await waitFor(() => expect([...document.querySelectorAll('.sr-ft-genus b')].map(b => b.textContent)).toEqual(['Geese', 'Branta']))
     expect(counts()).toEqual(before)
     // In Scientific the species still opens on its common name (QA-91).
     fireEvent.click(within(names()).getByRole('button', { name: 'Scientific' }))

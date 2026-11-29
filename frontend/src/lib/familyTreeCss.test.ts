@@ -55,7 +55,9 @@ describe('colours are tokens defined in both themes (QA-81)', () => {
     expect(used.size).toBeGreaterThan(10)
     // Layout variables the tab's own rules set, never colours.
     // and the Android app's bottom inset, which main.tsx sets on the root, never a colour.
-    const local = new Set(['--sr-label-ratio', '--sr-ctl-rem', '--sr-label-optical', '--sr-ctl-floor', '--sr-inset-bottom'])
+    // The table's size estimate (family-tree-unseen-branches schema 6.5): the row
+    // count each open block writes and the pitches the form's container query sets.
+    const local = new Set(['--sr-label-ratio', '--sr-ctl-rem', '--sr-label-optical', '--sr-ctl-floor', '--sr-inset-bottom', '--sr-ft-rows', '--sr-ft-pitch', '--sr-ft-pitch-base'])
     for (const t of used) {
       if (local.has(t)) continue
       expect(light.has(t), `${t} in :root`).toBe(true)

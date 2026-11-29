@@ -96,11 +96,21 @@ function canonicalIds(html: string): string {
   })
 }
 
-/** The card's markup, ids canonical. */
+/**
+ * The named differences the feature is allowed to make to this markup,
+ * normalized away and nothing else (schema 13 step 1), each removed only in
+ * its exact form: the `--sr-ft-rows` property an open block carries for its
+ * size estimate (schema 6.5); the option's own control joins at step 6.
+ */
+function normalizeOffMarkup(html: string): string {
+  return html.replace(/ style="--sr-ft-rows: \d+;"/g, '')
+}
+
+/** The card's markup, ids canonical, the two named differences normalized. */
 function cardMarkup(): string {
   const card = document.querySelector('.sr-ft-card')
   if (card === null) throw new Error('no card')
-  return canonicalIds(card.outerHTML)
+  return normalizeOffMarkup(canonicalIds(card.outerHTML))
 }
 
 beforeEach(() => {

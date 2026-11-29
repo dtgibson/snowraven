@@ -6983,8 +6983,20 @@ select:focus-visible {
    with everything mounted before it during Expand all (schema 9.2 as amended,
    D-43). Paint containment clips at the padding box, so it stands only because
    a focus ring on the first and the last species link was measured whole inside
-   it in both engines at 100% and 200% text (D-44). */
-.sr-ft-open { padding: 0 18px 12px calc(18px + 1rem + 16px); background: var(--sr-surface-faint); border-top: 1px solid var(--sr-border-subtle); contain: layout paint; }
+   it in both engines at 100% and 200% text (D-44).
+   `content-visibility: auto` (family-tree-unseen-branches schema 6.5) lets the
+   engine skip layout and paint for an open family that is off screen, with its
+   rows still in the DOM, the tab order and the accessibility tree; until it has
+   been drawn once its height is an estimate, its mounted row count
+   (`--sr-ft-rows`, written on the block) times one row's pitch for the form the
+   list is in (`--sr-ft-pitch`, set below by the container queries that choose
+   the form, in rem so it follows the in-app text scale), and `auto` keeps its
+   real height once drawn. A block a Find reveal is landing in is drawn in full
+   for the reveal. An engine without the property ignores both declarations and
+   lays every block out, as before (`tableSkipsOffscreenLayout()`). */
+.sr-ft-open { padding: 0 18px 12px calc(18px + 1rem + 16px); background: var(--sr-surface-faint); border-top: 1px solid var(--sr-border-subtle); contain: layout paint; content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--sr-ft-rows, 0) * var(--sr-ft-pitch) + var(--sr-ft-pitch-base)); }
+.sr-ft-open.is-reveal { content-visibility: visible; }
+.sr-ft-list { --sr-ft-pitch: 2.75rem; --sr-ft-pitch-base: 3rem; }
 .sr-ft-open.is-new { animation: sr-ft-row-in 180ms cubic-bezier(0.2, 0, 0, 1) both; }
 @keyframes sr-ft-row-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 /* `overflow-wrap: anywhere` on the line, so every name in it (the lead, the

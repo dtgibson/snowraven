@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 //
-// The table's Expand all, at the row level (family-rollups-and-tree schema 9.2
-// as amended, D-43; QA-94's work count). BirdName is counted through a module
-// mock that passes through, so a count is a species row that rendered. The
-// roster is every species in the committed asset, read when the test runs.
+// The table at the row level (family-rollups-and-tree schema 9.2 as amended,
+// D-43; QA-94's work count; family-tree-unseen-branches schema 6.3, 6.7).
+// BirdName is counted through a module mock that passes through, so a count is
+// a species row that rendered; removals are counted by a mutation observer.
+// The roster is every species in the committed asset, read when the test runs.
 //
-// The harness commits the plan's steps exactly as the tab does: each step's
-// keys join the open set and their mounted counts the partial map, with the
-// entrance set left empty. Two guards keep a family mounted earlier from
-// rendering again: SpeciesRow's memo (a split family's earlier rows) and the
-// open block's comparator, which leaves `isNew` out (a later entrance set).
-// The first is held by the work count below; the second by its own row.
+// The harness commits the row plan's steps exactly as the tab does: one
+// `nextRowStep` per commit toward what the table should show, Expand all's
+// families joining the open set step by step, the entrance set left empty.
+// Three guards keep a block the plan has not reached from rendering again:
+// SpeciesRow's memo, the runs' memo, and the open block's comparator on its
+// entry's identity, which leaves `isNew` out. The first two are held by the
+// work counts below; the third by its own row.
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { createElement, type ComponentProps } from 'react'
@@ -23,86 +25,269 @@ vi.mock('../BirdName', async importOriginal => {
 })
 
 // The open block reads each genus's names once per render, so counting the
-// reads counts the block's renders (SpeciesRow's memo would hide them).
+// reads counts the block's renders (the runs' memo would hide them).
 vi.mock('../../lib/familyTreeNames', async importOriginal => {
   const m = await importOriginal<typeof import('../../lib/familyTreeNames')>()
   return { ...m, genusNames: (...a: Parameters<typeof m.genusNames>) => { H.blocks++; return m.genusNames(...a) } }
 })
 
-import { FamilyTreeRollup, NOT_PLACED_KEY } from './FamilyTreeRollup'
-import { EXPAND_CHUNK_SPECIES, expandSteps, type FamilyModel } from '../../lib/familyTreeModel'
+import { FamilyTreeRollup } from './FamilyTreeRollup'
+import { EXPAND_CHUNK_SPECIES, expandSteps, rowCount, type FamilyModel, type SortKey } from '../../lib/familyTreeModel'
+import {
+  EMPTY_PLAN, NOT_PLACED_KEY, TEARDOWN_CHUNK_ROWS, nextRowStep, planGrouping, type RowPlan, type RowSnapshot,
+} from '../../lib/familyTreeRows'
+import type { NamesState } from '../../lib/familyTreeNames'
 import { fullRosterModel, readFamilyIndex } from '../../test/familyTreeCorpus'
 
 const INDEX = readFamilyIndex()
 const MODEL = fullRosterModel(INDEX)
 const NONE: ReadonlySet<number> = new Set()
-const codeFor = () => undefined
+const NO_CODES: Readonly<Record<string, string>> = {}
 
-function rollup(model: FamilyModel, open: ReadonlySet<number>, partial: ReadonlyMap<number, number>, fresh: ReadonlySet<number> = NONE) {
-  return createElement(FamilyTreeRollup, { model, index: INDEX, names: 'both', sort: 'taxonomic', open, fresh, partial, onToggle: () => {}, codeFor })
+const snapshots = new Map<string, RowSnapshot>()
+/** One snapshot object per (model, names, codes, grouping), as the tab's memo gives. */
+function snap(model: FamilyModel, names: NamesState, grouped: boolean, codes = NO_CODES): RowSnapshot {
+  const k = `${names}:${grouped}:${codes === NO_CODES ? 0 : 1}:${model === MODEL ? 0 : 1}`
+  let s = snapshots.get(k)
+  if (s === undefined || s.model !== model || s.codes !== codes) { s = { model, names, codes, grouped }; snapshots.set(k, s) }
+  return s
+}
+
+interface View { model: FamilyModel; names: NamesState; sort: SortKey; open: ReadonlySet<number>; shown: boolean; codes: Readonly<Record<string, string>> }
+
+/** The table, driven as the tab drives it, with each commit's renders and removals recorded. */
+function harness(start: View) {
+  let view = start
+  let plan: RowPlan = EMPTY_PLAN
+  let shownSort: SortKey = start.sort
+  const commits: { renders: number; removed: number }[] = []
+  let removedNow = 0
+  const el = () => {
+    const s = snap(view.model, view.names, view.sort === 'taxonomic', view.codes)
+    const pg = planGrouping(plan)
+    if (pg === null || pg === s.grouped) shownSort = view.sort
+    return createElement(FamilyTreeRollup, {
+      model: view.model, index: INDEX, names: view.names, sort: shownSort, open: view.open, fresh: NONE, plan, snap: s,
+      revealKey: null, hidden: !view.shown, onToggle: () => {},
+    })
+  }
+  const r = render(el())
+  // A removal is a species row that left the document in the commit; a block
+  // React only MOVED (a reorder) is reported removed and re-added, and stays
+  // connected, so it is not counted.
+  const gone = new Set<Element>()
+  const note = (list: MutationRecord[]) => {
+    for (const m of list) for (const n of m.removedNodes) if (n instanceof Element) gone.add(n)
+  }
+  const obs = new MutationObserver(note)
+  obs.observe(r.container, { childList: true, subtree: true })
+  const commit = () => {
+    H.renders = 0
+    gone.clear()
+    act(() => { r.rerender(el()) })
+    note(obs.takeRecords())
+    removedNow = 0
+    for (const n of gone) {
+      if (n.isConnected) continue
+      removedNow += (n.matches('.sr-ft-sp') ? 1 : 0) + n.querySelectorAll('.sr-ft-sp').length
+    }
+    commits.push({ renders: H.renders, removed: removedNow })
+  }
+  /** One step of the plan toward the view, committed. */
+  const step = (first: readonly number[] = []) => {
+    const s = snap(view.model, view.names, view.sort === 'taxonomic', view.codes)
+    const st = nextRowStep(plan, { snap: s, open: view.shown ? view.open : NONE, first })
+    plan = st.plan
+    commit()
+    return st
+  }
+  /** Steps until the plan is done, at most `cap` of them. */
+  const settle = (cap = 10_000) => {
+    let n = 0
+    for (; n < cap; n++) if (step().done) break
+    return n + 1
+  }
+  return {
+    set(next: Partial<View>) { view = { ...view, ...next } },
+    step, settle, commit,
+    get plan() { return plan },
+    get view() { return view },
+    commits,
+    rows: () => r.container.querySelectorAll('.sr-ft-sp').length,
+    visibleRows: () => [...r.container.querySelectorAll('.sr-ft-sp')].filter(e => e.closest('[hidden]') === null).length,
+  }
 }
 
 afterEach(() => cleanup())
 
-describe('Expand all renders each species row once (QA-94)', () => {
-  it('across a whole run at every species, no commit renders more than EXPAND_CHUNK_SPECIES rows', () => {
+const ALL_KEYS = MODEL.orders.flatMap(o => o.families.map(f => f.family))
+const TOTAL = ALL_KEYS.reduce((t, k) => t + rowCount(MODEL.orders.flatMap(o => o.families).find(f => f.family === k)!), 0)
+
+describe('Expand all renders each species row once (QA-94; schema 6.3)', () => {
+  it('across a whole run at every species, no commit renders more than EXPAND_CHUNK_SPECIES rows, and the plan\'s grow steps are expandSteps\' own', () => {
+    const h = harness({ model: MODEL, names: 'both', sort: 'taxonomic', open: NONE, shown: true, codes: NO_CODES })
+    expect(H.renders).toBe(0)
     const steps = expandSteps(MODEL)
     let open = new Set<number>()
-    let partial = new Map<number, number>()
-    H.renders = 0
-    const r = render(rollup(MODEL, open, partial))
-    expect(H.renders).toBe(0)
-    let most = 0
     let total = 0
-    for (const step of steps) {
+    const mountedSoFar = new Map<number, number>()
+    for (const s of steps) {
       open = new Set(open)
-      partial = new Map(partial)
-      for (const [k, mounted, all] of step) { open.add(k); if (mounted >= all) partial.delete(k); else partial.set(k, mounted) }
-      H.renders = 0
-      act(() => { r.rerender(rollup(MODEL, open, partial)) })
-      most = Math.max(most, H.renders)
-      total += H.renders
+      for (const [k] of s) open.add(k)
+      h.set({ open })
+      const st = h.step()
+      // The plan mounts exactly the rows expandSteps' step adds.
+      let added = 0
+      for (const [k, m] of s) { added += m - (mountedSoFar.get(k) ?? 0); mountedSoFar.set(k, m) }
+      expect(st.mounted).toBe(added)
+      total += h.commits[h.commits.length - 1].renders
     }
     expect(steps.length).toBeGreaterThan(100)
-    expect(most).toBeLessThanOrEqual(EXPAND_CHUNK_SPECIES)
+    expect(Math.max(...h.commits.map(c => c.renders))).toBeLessThanOrEqual(EXPAND_CHUNK_SPECIES)
     expect(total).toBe(MODEL.seen.species)
-    expect(document.querySelectorAll('.sr-ft-sp').length).toBe(MODEL.seen.species)
+    expect(h.rows()).toBe(MODEL.seen.species)
+    expect(h.commits.every(c => c.removed === 0)).toBe(true)
+  }, 120_000)
+
+  it('with nothing open and then every family open, nothing served first, the plan\'s steps equal expandSteps(model)', () => {
+    const h = harness({ model: MODEL, names: 'both', sort: 'taxonomic', open: new Set(ALL_KEYS), shown: true, codes: NO_CODES })
+    const steps = expandSteps(MODEL)
+    const mountedAfter = new Map<number, number>()
+    for (const s of steps) {
+      h.step()
+      for (const [k, m] of s) mountedAfter.set(k, m)
+      for (const [k, m] of mountedAfter) expect(h.plan.get(k)?.shown, `key ${k}`).toBe(m)
+    }
+    expect(h.step().done).toBe(true)
   }, 120_000)
 })
 
-describe('the open block (schema 9.2 as amended)', () => {
+describe('every control is bounded per commit (schema 6.7)', () => {
+  it('Collapse all, a Names change, a Sort change both ways, a view switch away and back: no commit over either budget, and each row once per snapshot', () => {
+    const h = harness({ model: MODEL, names: 'both', sort: 'taxonomic', open: new Set(ALL_KEYS), shown: true, codes: NO_CODES })
+    h.settle()
+    expect(h.rows()).toBe(TOTAL)
+    const check = (label: string) => {
+      const worst = h.commits.reduce((w, c) => ({ renders: Math.max(w.renders, c.renders), removed: Math.max(w.removed, c.removed) }), { renders: 0, removed: 0 })
+      expect(worst.renders, `${label}: rows rendered in one commit`).toBeLessThanOrEqual(EXPAND_CHUNK_SPECIES)
+      expect(worst.removed, `${label}: rows removed in one commit`).toBeLessThanOrEqual(TEARDOWN_CHUNK_ROWS)
+      h.commits.length = 0
+    }
+    check('Expand all')
+    // A Names change: every row refreshed in place, each rendered once.
+    h.set({ names: 'scientific' })
+    const before = h.commits.length
+    h.settle()
+    const renders = h.commits.slice(before).reduce((t, c) => t + c.renders, 0)
+    expect(renders).toBe(TOTAL)
+    expect(h.rows()).toBe(TOTAL)
+    check('Names')
+    // A Sort change to a flat order and back: torn down and grown in steps.
+    h.set({ sort: 'name' })
+    h.settle()
+    expect(h.rows()).toBe(TOTAL)
+    check('Sort to a flat order')
+    h.set({ sort: 'seen' })
+    h.settle()
+    check('Sort between two flat orders')
+    h.set({ sort: 'taxonomic' })
+    h.settle()
+    expect(h.rows()).toBe(TOTAL)
+    check('Sort back to taxonomic')
+    // A view switch away hides the table at once, and its rows leave in steps.
+    h.set({ shown: false })
+    h.step()
+    expect(h.visibleRows()).toBe(0)
+    h.settle()
+    expect(h.rows()).toBe(0)
+    check('view switch away')
+    h.set({ shown: true })
+    h.settle()
+    expect(h.rows()).toBe(TOTAL)
+    check('view switch back')
+    // Collapse all: every block hidden at once, then removed in steps.
+    h.set({ open: NONE })
+    h.step()
+    expect(h.visibleRows()).toBe(0)
+    h.settle()
+    expect(h.rows()).toBe(0)
+    check('Collapse all')
+  }, 240_000)
+
+  it('the largest family opened in one press mounts its first EXPAND_CHUNK_SPECIES rows in that commit, then the rest in steps, and closes the same way', () => {
+    const fams = MODEL.orders.flatMap(o => o.families)
+    const largest = fams.reduce((a, f) => (rowCount(f) > rowCount(a) ? f : a))
+    expect(rowCount(largest)).toBeGreaterThan(EXPAND_CHUNK_SPECIES * 2)
+    const h = harness({ model: MODEL, names: 'both', sort: 'taxonomic', open: NONE, shown: true, codes: NO_CODES })
+    h.set({ open: new Set([largest.family]) })
+    h.step([largest.family])
+    expect(h.rows()).toBe(EXPAND_CHUNK_SPECIES)
+    h.settle()
+    expect(h.rows()).toBe(rowCount(largest))
+    expect(Math.max(...h.commits.map(c => c.renders))).toBeLessThanOrEqual(EXPAND_CHUNK_SPECIES)
+    h.set({ open: NONE })
+    h.step()
+    expect(h.visibleRows()).toBe(0)
+    h.settle()
+    expect(h.rows()).toBe(0)
+  })
+
+  it('a block the plan has not reached renders nothing, whatever changed', () => {
+    const h = harness({ model: MODEL, names: 'both', sort: 'taxonomic', open: new Set(ALL_KEYS.slice(0, 40)), shown: true, codes: NO_CODES })
+    h.settle()
+    // A change of codes refreshes blocks one step at a time; the first step
+    // touches only the first block(s) it serves.
+    H.blocks = 0
+    h.set({ codes: { 'Common Ostrich': 'ostric2' } })
+    h.step()
+    const touched = H.blocks
+    const generaInFirst = MODEL.orders.flatMap(o => o.families).slice(0, 40).map(f => f.genera.length)
+    expect(touched).toBeLessThan(generaInFirst.reduce((a, b) => a + b, 0))
+  })
+})
+
+describe('the open block (schema 6.4)', () => {
   const fam = MODEL.orders.flatMap(o => o.families).find(f => f.seen > 40 && f.genera.length > 2)!
+  const s = snap(MODEL, 'both', true)
+  const el = (plan: RowPlan, fresh: ReadonlySet<number> = NONE) =>
+    createElement(FamilyTreeRollup, { model: MODEL, index: INDEX, names: 'both', sort: 'taxonomic', open: new Set([fam.family]), fresh, plan, snap: s, revealKey: null, onToggle: () => {} })
   it('a later change of the entrance set renders nothing again', () => {
-    const open = new Set([fam.family])
-    const r = render(rollup(MODEL, open, new Map(), new Set([fam.family])))
+    const plan: RowPlan = new Map([[fam.family, { snap: s, shown: rowCount(fam), behind: [] }]])
+    const r = render(el(plan, new Set([fam.family])))
     expect(document.querySelector('.sr-ft-open.is-new')).not.toBeNull()
     H.renders = 0
     H.blocks = 0
-    act(() => { r.rerender(rollup(MODEL, open, new Map(), NONE)) })
+    act(() => { r.rerender(el(plan, NONE)) })
     expect(H.renders).toBe(0)
     expect(H.blocks, 'the open block itself did not render again').toBe(0)
     // The entrance was latched at mount: it does not drop when the set changes.
     expect(document.querySelector('.sr-ft-open.is-new')).not.toBeNull()
   })
-  it('a limit of k mounts exactly the first k rows in genus order, and raising it mounts the rest', () => {
-    const order = fam.genera.flatMap(g => g.species.map(s => `s${s.seq}`))
+  it('an entry showing k rows mounts exactly the first k rows in genus order, aria-busy while short, and growing it mounts the rest', () => {
+    const order = fam.genera.flatMap(g => g.species.map(sp => `s${sp.seq}`))
     expect(order.length).toBe(fam.seen)
-    const open = new Set([fam.family])
     const k = 23
-    const r = render(rollup(MODEL, open, new Map([[fam.family, k]])))
+    const r = render(el(new Map([[fam.family, { snap: s, shown: k, behind: [] }]])))
     const names = () => [...document.querySelectorAll('.sr-ft-open .sr-ft-sp')].map(e => e.getAttribute('data-ft-sp'))
     expect(names()).toEqual(order.slice(0, k))
-    act(() => { r.rerender(rollup(MODEL, open, new Map())) })
+    expect(document.querySelector('.sr-ft-open')!.getAttribute('aria-busy')).toBe('true')
+    expect(document.querySelector('.sr-ft-open')!.getAttribute('style')).toBe(`--sr-ft-rows: ${k};`)
+    act(() => { r.rerender(el(new Map([[fam.family, { snap: s, shown: order.length, behind: [] }]]))) })
     expect(names()).toEqual(order)
+    expect(document.querySelector('.sr-ft-open')!.hasAttribute('aria-busy')).toBe(false)
   })
-  it('the Not placed group takes the same limit', () => {
+  it('the Not placed group renders from its entry the same way', () => {
     const leaves = Array.from({ length: 9 }, (_, i) => ({ name: `Unplaced bird ${i}`, sci: '', seq: -1, kinds: null }))
     const m: FamilyModel = { ...MODEL, unplaced: leaves }
-    const open = new Set([NOT_PLACED_KEY])
-    const r = render(rollup(m, open, new Map([[NOT_PLACED_KEY, 4]])))
+    const su = snap(m, 'both', true)
+    const elU = (shown: number) => createElement(FamilyTreeRollup, {
+      model: m, index: INDEX, names: 'both', sort: 'taxonomic', open: new Set([NOT_PLACED_KEY]), fresh: NONE,
+      plan: new Map([[NOT_PLACED_KEY, { snap: su, shown, behind: [] }]]), snap: su, revealKey: null, onToggle: () => {},
+    })
+    const r = render(elU(4))
     const rows = () => document.querySelectorAll('.sr-ft-unplaced .sr-ft-sp').length
     expect(rows()).toBe(4)
-    act(() => { r.rerender(rollup(m, open, new Map())) })
+    act(() => { r.rerender(elU(9)) })
     expect(rows()).toBe(9)
   })
 })

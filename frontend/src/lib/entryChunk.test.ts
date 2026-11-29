@@ -1205,6 +1205,8 @@ describe('entry-chunk exclusion (NFR-03 / QA-30)', () => {
     'lib/familyTreeNames.ts',
     'lib/familyTreeSettings.ts',
     'lib/familyTreeCopy.ts',
+    // The table's row plan (family-tree-unseen-branches schema 6.3).
+    'lib/familyTreeRows.ts',
   ]
   const FAMILY_TREE_ASSET = 'assets/ebird-families.json'
 

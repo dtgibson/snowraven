@@ -33,6 +33,7 @@ paths:
   - "frontend/src/test/cssSpecificity.ts"
   - "frontend/src/lib/familyTreeCopy.ts"
   - "frontend/src/lib/familyTreeLayout.ts"
+  - "frontend/src/lib/familyTreeRows.ts"
 ---
 
 # SnowRaven UI construction conventions (colors, responsive layout, accessibility, display copy)
