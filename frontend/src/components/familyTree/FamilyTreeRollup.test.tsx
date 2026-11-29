@@ -114,6 +114,7 @@ function harness(start: View) {
     get view() { return view },
     commits,
     rows: () => r.container.querySelectorAll('.sr-ft-sp').length,
+    els: () => [...r.container.querySelectorAll('.sr-ft-sp')],
     visibleRows: () => [...r.container.querySelectorAll('.sr-ft-sp')].filter(e => e.closest('[hidden]') === null).length,
   }
 }
@@ -212,6 +213,31 @@ describe('every control is bounded per commit (schema 6.7)', () => {
     h.settle()
     expect(h.rows()).toBe(0)
     check('Collapse all')
+  }, 240_000)
+
+  it('a Names change and the codes arriving update every species row in place: no row leaves the document and each keeps its element (D-85)', () => {
+    // WebKit froze for a second or more on the second Names change with every
+    // family open while each refresh remounted every row; a refresh that keeps
+    // the model now moves each row from the older snapshot to the newer one
+    // inside the same run, so the row is updated where it stands.
+    const h = harness({ model: MODEL, names: 'both', sort: 'taxonomic', open: new Set(ALL_KEYS), shown: true, codes: NO_CODES })
+    h.settle()
+    const before = h.els()
+    expect(before).toHaveLength(TOTAL)
+    for (const names of ['scientific', 'both', 'common', 'both'] as const) {
+      h.commits.length = 0
+      h.set({ names })
+      h.settle()
+      expect(h.commits.reduce((t, c) => t + c.removed, 0), `${names}: rows removed`).toBe(0)
+      expect(h.commits.reduce((t, c) => t + c.renders, 0), `${names}: rows rendered`).toBe(TOTAL)
+      const after = h.els()
+      expect(after.filter((e, i) => e !== before[i]).length, `${names}: rows with a new element`).toBe(0)
+    }
+    h.commits.length = 0
+    h.set({ codes: { 'Common Ostrich': 'ostric2' } })
+    h.settle()
+    expect(h.commits.reduce((t, c) => t + c.removed, 0), 'codes: rows removed').toBe(0)
+    expect(h.els().filter((e, i) => e !== before[i]).length, 'codes: rows with a new element').toBe(0)
   }, 240_000)
 
   it('the largest family opened in one press mounts its first EXPAND_CHUNK_SPECIES rows in that commit, then the rest in steps, and closes the same way', () => {

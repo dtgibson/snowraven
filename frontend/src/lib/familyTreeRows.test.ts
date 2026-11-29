@@ -215,6 +215,34 @@ describe('a refresh in place (schema 6.3)', () => {
     expect(checked).toBeGreaterThan(200)
   }, 240_000)
 
+  it('a refresh that keeps the model draws each row\'s newer version in the step that passes the older one, and a step leaves a key it spends nothing on as it was (D-85)', () => {
+    // The table updates a row in place only when its two versions meet in one
+    // commit, so a Names change must never end a step between them; and a key
+    // the step reaches with no budget left must keep its entry, or every open
+    // block is drawn again for nothing on the first step.
+    const open = new Set(keysOf(ALL).filter(k => rowTotal(ALL, k) > 0))
+    let plan = settle(EMPTY_PLAN, { snap: snap(ALL, 'both'), open, first: [] }).plan
+    const want: RowWant = { snap: snap(ALL, 'scientific'), open, first: [] }
+    const newer = (e: RowEntry) => (e.snap === want.snap ? e.shown : 0)
+    let steps = 0
+    let behindSeen = 0
+    for (;;) {
+      const st = nextRowStep(plan, want)
+      for (const [k, e] of st.plan) {
+        if (e.behind.length > 0) { behindSeen += 1; expect(e.behind[0].from, `key ${k}: a row between the two versions`).toBe(e.shown) }
+        const before = plan.get(k)!
+        if (e === before) continue
+        const progressed = newer(e) > newer(before) || shownRows(e) - newer(e) < shownRows(before) - newer(before)
+        expect(progressed, `key ${k}: changed with nothing passed or drawn`).toBe(true)
+      }
+      plan = st.plan
+      steps += 1
+      if (st.done) break
+    }
+    expect(behindSeen).toBeGreaterThan(0)
+    expect(steps).toBeGreaterThan(100)
+  }, 120_000)
+
   it('a change of snapshot never empties a block on the way, and its rows in both snapshots keep increasing positions', () => {
     const open = new Set(keysOf(EVERY_9TH).filter(k => rowTotal(EVERY_9TH, k) > 0 && rowTotal(EVERY_4TH, k) > 0).slice(0, 30))
     let plan = settle(EMPTY_PLAN, { snap: snap(EVERY_9TH), open, first: [] }).plan

@@ -41,7 +41,7 @@
 // snapshot its block renders from, so a block still catching up words itself
 // by what it shows.
 
-import { Fragment, memo, useMemo, useState, type CSSProperties } from 'react'
+import { memo, useMemo, useState, type CSSProperties } from 'react'
 import { Camera, ChevronRight, ExternalLink, Mic, Video } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { BirdName } from '../BirdName'
@@ -149,76 +149,123 @@ const SpeciesRow = memo(function SpeciesRow({ leaf, spKey, names, taxonCode, onO
   )
 })
 
-/** A run of at most EXPAND_CHUNK_SPECIES rows of one snapshot, `[start, end)`
- *  of the key's rows: a fragment, so it adds no element. */
-const RowRun = memo(function RowRun({ rows, start, end, unplaced, names, codes, assetCodes, mediaShown, onOpenSpecies }: {
-  rows: FamilyRows; start: number; end: number; unplaced: boolean; names: NamesState
-  codes: Readonly<Record<string, string>>
+/** Rows `[a, b)` of a run drawn from one snapshot's names and codes. */
+interface RunCut { readonly a: number; readonly b: number; readonly snap: RowSnapshot }
+
+/** Two runs draw the same rows the same way: the cuts' ranges, names and codes
+ *  agree (a new snapshot with the same names and codes renders nothing again). */
+function sameRun(x: RowRunProps, y: RowRunProps): boolean {
+  if (x.rows !== y.rows || x.start !== y.start || x.end !== y.end || x.unplaced !== y.unplaced || x.assetCodes !== y.assetCodes
+    || x.mediaShown !== y.mediaShown || x.onOpenSpecies !== y.onOpenSpecies || x.cuts.length !== y.cuts.length) return false
+  for (let k = 0; k < x.cuts.length; k++) {
+    const c = x.cuts[k], d = y.cuts[k]
+    if (c.a !== d.a || c.b !== d.b || c.snap.names !== d.snap.names || c.snap.codes !== d.snap.codes) return false
+  }
+  return true
+}
+
+interface RowRunProps {
+  rows: FamilyRows; start: number; end: number; unplaced: boolean
+  /** The run's rows by the snapshot each is drawn from, in order, covering `[start, end)`. */
+  cuts: readonly RunCut[]
   /** The bundled asset's codes by sequence, for off-list rows (FR-36). */
   assetCodes: readonly string[]
   mediaShown: boolean; onOpenSpecies?: (n: string) => void
-}) {
+}
+
+/** A run of at most EXPAND_CHUNK_SPECIES rows of one model, `[start, end)` of
+ *  the key's rows, each row drawn from the snapshot its cut names: a fragment,
+ *  so it adds no element. A refresh that keeps the model (a Names change, the
+ *  codes arriving) moves a row from an older cut to a newer one inside the same
+ *  run, so the row keeps its element and is updated in place (D-85). */
+const RowRun = memo(function RowRun({ rows, unplaced, cuts, assetCodes, mediaShown, onOpenSpecies }: RowRunProps) {
   const out = []
-  for (let i = start; i < end; i++) {
-    const leaf = rows.leaves[i]
-    // Keyed on the row's position, so a row keeps its element across steps.
-    out.push(
-      <SpeciesRow
-        key={rows.pos[i]}
-        leaf={leaf}
-        spKey={unplaced ? `u${i}` : `s${leaf.seq}`}
-        names={names}
-        taxonCode={leaf.off === true ? assetCodes[leaf.seq] : codeIn(codes, leaf.name)}
-        onOpenSpecies={onOpenSpecies}
-        mediaShown={mediaShown}
-      />,
-    )
+  for (const c of cuts) {
+    for (let i = c.a; i < c.b; i++) {
+      const leaf = rows.leaves[i]
+      // Keyed on the row's position, so a row keeps its element across steps.
+      out.push(
+        <SpeciesRow
+          key={rows.pos[i]}
+          leaf={leaf}
+          spKey={unplaced ? `u${i}` : `s${leaf.seq}`}
+          names={c.snap.names}
+          taxonCode={leaf.off === true ? assetCodes[leaf.seq] : codeIn(c.snap.codes, leaf.name)}
+          onOpenSpecies={onOpenSpecies}
+          mediaShown={mediaShown}
+        />,
+      )
+    }
   }
   return <>{out}</>
-})
+}, sameRun)
 
-/** A number per snapshot, stable for the session, for the runs' keys. */
-const snapIds = new WeakMap<RowSnapshot, number>()
-let nextSnapId = 0
-function snapId(s: RowSnapshot): number {
-  let id = snapIds.get(s)
-  if (id === undefined) { id = nextSnapId++; snapIds.set(s, id) }
+/** A number per model, stable for the session, for the runs' keys. */
+const modelIds = new WeakMap<FamilyModel, number>()
+let nextModelId = 0
+function modelId(m: FamilyModel): number {
+  let id = modelIds.get(m)
+  if (id === undefined) { id = nextModelId++; modelIds.set(m, id) }
   return id
 }
 
-/** The runs of one snapshot's rows `[lo, hi)`, each cut at a multiple of
+/** A block's rows by model: its segments (the newest snapshot's prefix, then
+ *  any older rows, in increasing position) with consecutive segments of one
+ *  model joined, since they share one row list (the plan passes a row only in
+ *  the step that draws its newer version, so such segments always meet).
+ *  `head` is the newest snapshot in the stratum. */
+interface Stratum { readonly model: FamilyModel; readonly head: RowSnapshot; a: number; b: number; readonly cuts: RunCut[] }
+function strataOf(entry: RowEntry): Stratum[] {
+  const segs = [{ snap: entry.snap, a: 0, b: entry.shown }]
+  for (const s of entry.behind) segs.push({ snap: s.snap, a: s.from, b: s.to })
+  const out: Stratum[] = []
+  for (const { snap, a, b } of segs) {
+    if (a >= b) continue
+    const last = out[out.length - 1]
+    if (last !== undefined && last.model === snap.model && last.b === a) { last.cuts.push({ a, b, snap }); last.b = b }
+    else out.push({ model: snap.model, head: snap, a, b, cuts: [{ a, b, snap }] })
+  }
+  return out
+}
+
+/** The runs of one stratum's rows `[lo, hi)`, each cut at a multiple of
  *  EXPAND_CHUNK_SPECIES of the key's rows, so earlier runs keep their props
- *  as a block grows and a step re-renders one run at its growing end. */
-function runs(snap: RowSnapshot, rows: FamilyRows, lo: number, hi: number, unplaced: boolean, assetCodes: readonly string[], onOpenSpecies: ((n: string) => void) | undefined) {
+ *  as a block grows and a step re-renders one run at its growing end. A run is
+ *  keyed on its model and its place, never its snapshot, so a refresh that
+ *  keeps the model updates its rows in place (D-85). Keys need only be unique
+ *  under one parent (a genus block, or the Not placed block), so `taken`
+ *  counts by `parent` and keeps a key unique where one model's rows appear in
+ *  two strata under it; it never counts across parents, or a run split over two
+ *  genera would take another key when the first genus empties. */
+function runs(st: Stratum, rows: FamilyRows, lo: number, hi: number, unplaced: boolean, assetCodes: readonly string[], onOpenSpecies: ((n: string) => void) | undefined, taken: Map<string, number>, parent: number) {
   const out = []
-  const id = snapId(snap)
+  const id = modelId(st.model)
   for (let j = Math.floor(lo / EXPAND_CHUNK_SPECIES); j * EXPAND_CHUNK_SPECIES < hi; j++) {
     const start = Math.max(lo, j * EXPAND_CHUNK_SPECIES)
     const end = Math.min(hi, (j + 1) * EXPAND_CHUNK_SPECIES)
     if (start >= end) continue
+    const cuts: RunCut[] = []
+    for (const c of st.cuts) if (c.b > start && c.a < end) cuts.push({ a: Math.max(c.a, start), b: Math.min(c.b, end), snap: c.snap })
+    if (cuts.length === 0) continue
+    const base = `${id}:${j}`
+    const slot = `${parent}|${base}`
+    const seen = taken.get(slot) ?? 0
+    taken.set(slot, seen + 1)
     out.push(
       <RowRun
-        key={`${id}:${j}`}
+        key={seen === 0 ? base : `${base}:${seen}`}
         rows={rows}
         start={start}
         end={end}
         unplaced={unplaced}
-        names={snap.names}
-        codes={snap.codes}
+        cuts={cuts}
         assetCodes={assetCodes}
-        mediaShown={snap.model.mediaShown}
+        mediaShown={st.model.mediaShown}
         onOpenSpecies={onOpenSpecies}
       />,
     )
   }
   return out
-}
-
-/** A block's segments: the newest snapshot's prefix, then any older rows. */
-function segmentsOf(entry: RowEntry): { snap: RowSnapshot; a: number; b: number }[] {
-  const segs = [{ snap: entry.snap, a: 0, b: entry.shown }]
-  for (const s of entry.behind) segs.push({ snap: s.snap, a: s.from, b: s.to })
-  return segs
 }
 
 /** The element an open block draws itself as: the entrance once, the reveal,
@@ -260,16 +307,18 @@ const FamilyOpen = memo(function FamilyOpen({ entry, familyKey, index, onOpenSpe
     const href = bowFamilyHref(index.families[familyKey].code)
     // Each genus once, in sequence, holding the parts of every segment in it.
     const genera: { genus: number; snap: RowSnapshot; node: GenusNode; parts: ReturnType<typeof runs> }[] = []
-    for (const { snap, a, b } of segmentsOf(entry)) {
-      const rows = familyRows(snap.model, familyKey)
+    const taken = new Map<string, number>()
+    for (const st of strataOf(entry)) {
+      const rows = familyRows(st.model, familyKey)
       const fam = rows.family
-      if (fam === null || a >= b) continue
+      const snap = st.head
+      if (fam === null) continue
       for (let gi = 0; gi < fam.genera.length; gi++) {
-        const lo = Math.max(a, rows.genusStart[gi])
-        const hi = Math.min(b, rows.genusStart[gi + 1])
+        const lo = Math.max(st.a, rows.genusStart[gi])
+        const hi = Math.min(st.b, rows.genusStart[gi + 1])
         if (lo >= hi) continue
         const g = fam.genera[gi]
-        const parts = runs(snap, rows, lo, hi, false, index.codes, onOpenSpecies)
+        const parts = runs(st, rows, lo, hi, false, index.codes, onOpenSpecies, taken, g.genus)
         const last = genera[genera.length - 1]
         if (last !== undefined && last.genus === g.genus) last.parts.push(...parts)
         else genera.push({ genus: g.genus, snap, node: g, parts })
@@ -320,9 +369,10 @@ interface UnplacedOpenProps {
 /** The Not placed group's block, from its entry, as a family's is. */
 const UnplacedOpen = memo(function UnplacedOpen({ entry, onOpenSpecies, isNew, busy, closed, reveal, count }: UnplacedOpenProps) {
   const [entering] = useState(isNew)
-  const rows = useMemo(() => segmentsOf(entry).map(({ snap, a, b }) => (a < b
-    ? <Fragment key={snapId(snap)}>{runs(snap, familyRows(snap.model, NOT_PLACED_KEY), a, b, true, [], onOpenSpecies)}</Fragment>
-    : null)), [entry, onOpenSpecies])
+  const rows = useMemo(() => {
+    const taken = new Map<string, number>()
+    return strataOf(entry).map(st => runs(st, familyRows(st.model, NOT_PLACED_KEY), st.a, st.b, true, [], onOpenSpecies, taken, NOT_PLACED_KEY))
+  }, [entry, onOpenSpecies])
   return (
     <div {...blockProps(entering, busy, closed, reveal, shownRows(entry), entry.snap.names)}>
       <p className="sr-ft-reason">{notPlacedReason(count)}</p>

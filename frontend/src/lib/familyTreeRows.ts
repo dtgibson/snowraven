@@ -237,6 +237,7 @@ function serve(e0: RowEntry | undefined, key: number, snap: RowSnapshot, b: Budg
     return { snap, shown: take, behind: [] }
   }
   if (isComplete(e0, snap, key)) return e0
+  const spent = b.mounted + b.removed
   let e = e0
   // A change of snapshot starts a refresh: what the block shows becomes older rows.
   if (e.snap !== snap) e = { snap, shown: 0, behind: e.shown > 0 ? [{ snap: e.snap, from: 0, to: e.shown }, ...e.behind] : e.behind }
@@ -269,6 +270,10 @@ function serve(e0: RowEntry | undefined, key: number, snap: RowSnapshot, b: Budg
         // Never empty the block: its last older row stays until a newer row
         // can take its place in the same step.
         if (shown === 0 && shown < total && behind.length === 1 && seg.to - seg.from === 1 && b.mount <= 0) break
+        // A row whose newer version sits at the same position is passed only in
+        // a step that can draw that version, so the two meet in one commit and
+        // the table can update the row in place (D-85).
+        if (shown < total && oldPos === rows.pos[shown] && b.mount <= 0) break
         b.remove -= 1; b.removed += 1
         if (seg.from + 1 >= seg.to) behind.shift()
         else behind[0] = { snap: seg.snap, from: seg.from + 1, to: seg.to }
@@ -286,6 +291,9 @@ function serve(e0: RowEntry | undefined, key: number, snap: RowSnapshot, b: Budg
     b.mount -= take; b.mounted += take
     e = { snap, shown: e.shown + take, behind: [] }
   }
+  // A step that could neither pass nor draw a row here leaves the entry as it
+  // was, so the block is not drawn again for nothing.
+  if (b.mounted + b.removed === spent) return e0
   return e.shown === 0 && e.behind.length === 0 ? undefined : e
 }
 
