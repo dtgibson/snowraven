@@ -162,15 +162,17 @@ const FALLBACK_SHIPPED = process.platform === 'darwin'
 function roster(every = 8) {
   const A = join(ROOT, 'frontend/src/assets/')
   const fam = JSON.parse(readFileSync(A + 'ebird-families.json', 'utf8'))
-  const snap = JSON.parse(readFileSync(A + 'ebird-taxonomy.json', 'utf8'))
+  // Version 3 holds each species' common name as eBird spells it
+  // (family-tree-unseen-branches schema 2.2; familiesAsset.test.ts holds it to
+  // the snapshot), so the roster reads the asset alone.
+  if (fam.v !== 3) throw new Error(`the family asset is version ${fam.v}; this harness reads version 3`)
   const out = []
   let n = 0
   for (const [, , families] of fam.orders) {
     for (const [, , , , genera] of families) {
       for (const [genus, list] of genera) {
         for (let i = 0; i < list.length; i += 2) {
-          const code = snap.byCom[list[i]]
-          const name = code ? snap.byCode[code] : null
+          const name = list[i]
           if (typeof name === 'string' && n++ % every === 0) out.push([name, `${genus} ${list[i + 1]}`])
         }
       }

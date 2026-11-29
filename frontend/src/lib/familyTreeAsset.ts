@@ -15,7 +15,9 @@
 // malformed import is NOT memoized: the shared promise is released on failure,
 // so the next call imports again (FR-14).
 
-/** The asset's tuples, as the generator writes them (schema 2.2). */
+/** The asset's tuples, as the generator writes them (prior schema 2.2; version
+ *  3, family-tree-unseen-branches schema 2.2: each species' common name as eBird
+ *  spells it, and one species code per species in `codes`). */
 type GenusTuple = [string, string[]] | [string, string[], string]
 type FamilyTuple = [string, string, string, number, GenusTuple[]]
 type OrderTuple = [string, string, FamilyTuple[]]
@@ -24,6 +26,7 @@ export interface FamiliesAssetJson {
   readonly version: string
   readonly orders: readonly OrderTuple[]
   readonly extinct: readonly string[]
+  readonly codes: readonly string[]
 }
 
 export interface FamilyIndex {
@@ -55,9 +58,14 @@ export interface FamilyIndex {
   readonly speciesGenus: Uint16Array
   readonly speciesFamily: Uint16Array
   readonly epithets: readonly string[]
+  /** Per species: its common name exactly as eBird spells it (the bundled
+   *  build-time data, never a casing rule; FR-10). */
+  readonly names: readonly string[]
+  /** Per species: its eBird species code, read by sequence (FR-36). */
+  readonly codes: readonly string[]
   /** 1 where eBird marks the species extinct. */
   readonly extinct: Uint8Array
-  /** Lowercase common name -> taxonomic sequence. */
+  /** The lowercase of each common name -> taxonomic sequence, built here. */
   readonly bySpecies: ReadonlyMap<string, number>
 }
 
@@ -72,7 +80,7 @@ export const PLACE_KEY_MAX = 128
  * contiguous run described by its first index and its count. Pure.
  */
 export function buildFamilyIndex(raw: FamiliesAssetJson): FamilyIndex {
-  if (!raw || raw.v !== 2 || !Array.isArray(raw.orders) || !Array.isArray(raw.extinct) || typeof raw.version !== 'string') {
+  if (!raw || raw.v !== 3 || !Array.isArray(raw.orders) || !Array.isArray(raw.extinct) || !Array.isArray(raw.codes) || typeof raw.version !== 'string') {
     throw new TypeError('family asset has an unexpected shape')
   }
   const orders: FamilyIndex['orders'][number][] = []
@@ -104,11 +112,14 @@ export function buildFamilyIndex(raw: FamiliesAssetJson): FamilyIndex {
     }
     orders.push({ name: oName, common: oCommon, firstFamily, familyCount: families.length - firstFamily })
   }
+  if (raw.codes.length !== names.length) throw new TypeError('family asset has an unexpected shape')
+  // The lookup key is the lowercase form, computed once here; every name is
+  // within the generator's bound, which is at or under PLACE_KEY_MAX.
   const bySpecies = new Map<string, number>()
-  for (let i = 0; i < names.length; i++) bySpecies.set(names[i], i)
+  for (let i = 0; i < names.length; i++) bySpecies.set(names[i].toLowerCase(), i)
   const extinct = new Uint8Array(names.length)
   for (const e of raw.extinct) {
-    const i = bySpecies.get(e)
+    const i = bySpecies.get(e.toLowerCase())
     if (i !== undefined) extinct[i] = 1
   }
   return {
@@ -117,6 +128,8 @@ export function buildFamilyIndex(raw: FamiliesAssetJson): FamilyIndex {
     speciesGenus: Uint16Array.from(speciesGenus),
     speciesFamily: Uint16Array.from(speciesFamily),
     epithets,
+    names,
+    codes: raw.codes,
     extinct,
     bySpecies,
   }

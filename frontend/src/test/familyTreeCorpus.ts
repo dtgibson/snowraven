@@ -32,14 +32,11 @@ export function readFamilyIndex(): FamilyIndex {
   return buildFamilyIndex(raw)
 }
 
-interface Snapshot { byCode: Record<string, string>; byCom: Record<string, string> }
-let snapshot: Snapshot | null = null
-/** Every species name of the snapshot, spelled as eBird spells it, in taxonomic order of the asset. */
+/** Every species name of the asset, spelled as eBird spells it, in taxonomic
+ *  order (version 3 holds the spelling; familiesAsset.test.ts holds it to the
+ *  snapshot). */
 export function speciesNames(index: FamilyIndex): string[] {
-  if (snapshot === null) snapshot = JSON.parse(readFileSync(asPath('../assets/ebird-taxonomy.json'), 'utf8')) as Snapshot
-  const byLower = new Array<string>(index.epithets.length)
-  for (const [lc, seq] of index.bySpecies) byLower[seq] = snapshot.byCode[snapshot.byCom[lc]]
-  return byLower
+  return [...index.names]
 }
 
 /** mulberry32: a small seeded generator. */
