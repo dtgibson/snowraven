@@ -4,7 +4,8 @@
 
 import type { SnapshotBundle, TaxonLike } from './ebirdTaxonomyDerive.mjs'
 
-/** [genusName, [lcName, epithet, ...]] or [genusName, [...], genusCommonName]. */
+/** [genusName, [commonName, epithet, ...]] or [genusName, [...], genusCommonName]; each
+ *  common name as eBird spells it (version 3). */
 export type GenusTuple = [string, string[]] | [string, string[], string]
 /** [familyCode, familyComName, familySciName, living, genera]. */
 export type FamilyTuple = [string, string, string, number, GenusTuple[]]
@@ -16,6 +17,8 @@ export interface FamiliesAsset {
   version: string
   orders: OrderTuple[]
   extinct: string[]
+  /** One species code per species, in the flattened taxonomic sequence. */
+  codes: string[]
 }
 
 export interface FamilyFloors { families: number; orders: number; genera: number }
@@ -32,7 +35,7 @@ export type FamilyPlan =
   | { violations: string[]; asset?: undefined; json?: undefined }
   | { violations: []; asset: FamiliesAsset; json: string }
 
-export const FAMILIES_ASSET_VERSION: 2
+export const FAMILIES_ASSET_VERSION: 3
 export const FAMILIES_GZIP_MAX_BYTES: number
 export const FAMILY_CODE_SHAPE_RE: RegExp
 export const FAMILY_COM_MAX: number

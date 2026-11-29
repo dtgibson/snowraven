@@ -96,9 +96,11 @@ describe('the derived asset (QA-02)', () => {
     ])
     const anat = asset.orders[0][2][0]
     expect(anat.slice(0, 4)).toEqual(['anatid1', 'Ducks, Geese, and Waterfowl', 'Anatidae', 3])
+    // Version 3: each name as the response spells it (family-tree-unseen-branches
+    // schema 2.2; this row read the lowercase keys of version 2, D-64).
     expect(anat[4]).toEqual([
-      ['Anser', ['snow goose', 'caerulescens', "ross's goose", 'rossii'], 'Geese'],
-      ['Branta', ['canada goose', 'canadensis']],
+      ['Anser', ['Snow Goose', 'caerulescens', "Ross's Goose", 'rossii'], 'Geese'],
+      ['Branta', ['Canada Goose', 'canadensis']],
     ])
     const passer = asset.orders[3][2]
     expect(passer.map(f => f[0])).toEqual(['mohoid1', 'vireon1'])
@@ -108,7 +110,7 @@ describe('the derived asset (QA-02)', () => {
     const asset = p.asset as FamiliesAsset
     const moho = asset.orders[3][2][0]
     expect(moho[3]).toBe(0)
-    expect(asset.extinct).toEqual(['kauai oo', 'oahu oo'])
+    expect(asset.extinct).toEqual(['Kauai Oo', 'Oahu Oo'])
   })
 
   it('reads no hybrid, spuh or other non-species row', () => {
@@ -121,6 +123,15 @@ describe('the derived asset (QA-02)', () => {
 
   it('derives the same bytes from the same response, twice', () => {
     expect(plan(fixture()).json).toBe(plan(fixture()).json)
+  })
+
+  it('carries one code per species, in the flattened sequence, and no casing rule (schema 2.2)', () => {
+    const asset = p.asset as FamiliesAsset
+    const flat = asset.orders.flatMap(o => o[2].flatMap(f => f[4].flatMap(g => g[1].filter((_, i) => i % 2 === 0))))
+    const rows = live.filter(r => r.category === 'species')
+    expect(asset.codes).toEqual(rows.map(r => r.speciesCode))
+    expect(flat).toEqual(rows.map(r => r.comName))
+    expect(asset.codes.length).toBe(flat.length)
   })
 })
 
@@ -146,6 +157,8 @@ describe('the generator fails closed (QA-03)', () => {
     ['F5: a family code failing the shape', /^F5:/, rows => { for (const r of rows) if (r.familyCode === 'strigi1') r.familyCode = 'strigi/1' }],
     ['F5: an over-long family name', /^F5:/, rows => { for (const r of rows) if (r.familyCode === 'strigi1') r.familyComName = 'O'.repeat(81) }],
     ['F5: an empty epithet', /^G4:|^F5:/, rows => { bySpecies(rows, 'cangoo').sciName = 'Branta ' }],
+    ['G1: a species with no common name', /^G1:/, rows => { bySpecies(rows, 'cangoo').comName = '' }],
+    ['G1: a species with no species code', /^G1:/, rows => { delete bySpecies(rows, 'cangoo').speciesCode }],
   ]
   for (const [label, re, fn] of cases) {
     it(`${label} stops the run`, () => {
@@ -178,6 +191,23 @@ describe('the generator fails closed (QA-03)', () => {
     expect(p.violations.some(v => /^F2:.*phantom bird/.test(v))).toBe(true)
   })
 
+  it('F12: a spelling the snapshot does not give stops the run', () => {
+    const live = fixture()
+    const snap = snapshotFor(live)
+    const p = planFamilies(live, { ...snap, byCode: { ...snap.byCode, snogoo: 'Snow goose' } }, OPTIONS)
+    expect(p.violations.some(v => /^F12:.*Snow Goose/.test(v)), p.violations.join('\n')).toBe(true)
+    expect(p.asset).toBeUndefined()
+    expect(p.json).toBeUndefined()
+  })
+
+  it('F13: a code the snapshot does not give that species stops the run', () => {
+    const live = fixture()
+    const snap = snapshotFor(live)
+    const p = planFamilies(live, { ...snap, byCom: { ...snap.byCom, 'canada goose': 'rosgoo' } }, OPTIONS)
+    expect(p.violations.some(v => /^F13:/.test(v)), p.violations.join('\n')).toBe(true)
+    expect(p.asset).toBeUndefined()
+  })
+
   it('G5: a family whose derived tally differs from the response count', async () => {
     const { familyTallyViolations } = await import('../../../scripts/lib/ebirdFamiliesDerive.mjs')
     const live = fixture()
@@ -185,6 +215,15 @@ describe('the generator fails closed (QA-03)', () => {
     const genus = asset.orders[0][2][0][4][0]
     genus[1] = genus[1].slice(2)
     expect(familyTallyViolations(live, asset).some(v => /^G5:/.test(v))).toBe(true)
+  })
+
+  it('the whole snapshot run stops on a species with no code, so nothing is written', () => {
+    const live = mutate(rows => { bySpecies(rows, 'cangoo').comName = '' })
+    const run = planTaxonomyRun({
+      live, committed: null, version: VERSION, generated: '2026-11-21', minEntries: 1,
+      families: (l, bundle) => planFamilies(l, bundle, OPTIONS),
+    })
+    expect(run.mode).toBe('stop')
   })
 
   it('the whole snapshot run stops on a family violation, so nothing is written', () => {
@@ -206,6 +245,40 @@ describe('the generator fails closed (QA-03)', () => {
     expect(run.mode).toBe('all')
     if (run.mode !== 'stop') expect(JSON.parse(run.familiesJson).v).toBe(FAMILIES_ASSET_VERSION)
   })
+})
+
+// -- The version 3 checks, over a derived asset (family-tree-unseen-branches
+// schema 2.3): each mutation of a copy is refused by the shared checker ---------
+
+describe('the version 3 checks refuse a mutated asset (schema 2.3)', () => {
+  const live = fixture()
+  const snap = snapshotFor(live)
+  const sound = plan(live).asset as FamiliesAsset
+  const copy = () => JSON.parse(JSON.stringify(sound)) as FamiliesAsset
+  const cases: [string, RegExp, (a: FamiliesAsset) => void][] = [
+    ['F1: version 2', /^F1:/, a => { (a as { v: number }).v = 2 }],
+    ['F12: one name\'s case changed', /^F12:/, a => { a.orders[0][2][0][4][0][1][0] = 'Snow goose' }],
+    ['F12: one name\'s hyphen changed', /^F12:|^F2:/, a => { a.orders[2][2][0][4][0][1][0] = 'Western Screech Owl' }],
+    ['F2: two names that differ by case alone', /^F2:/, a => { a.orders[0][2][0][4][0][1][2] = 'SNOW GOOSE' }],
+    ['F6: an extinct member spelled in lowercase', /^F6:/, a => { a.extinct[0] = a.extinct[0].toLowerCase() }],
+    ['F11: a genus name the asset\'s own names do not give', /^F11:/, a => { a.orders[0][2][0][4][0][2] = 'Goose' }],
+    ['F13: codes absent', /^F13:/, a => { delete (a as Partial<FamiliesAsset>).codes }],
+    ['F13: codes shortened by one', /^F13:/, a => { a.codes.pop() }],
+    ['F13: one code swapped with its neighbor', /^F13:/, a => { [a.codes[0], a.codes[1]] = [a.codes[1], a.codes[0]] }],
+    ['F13: one code given twice', /^F13:/, a => { a.codes[1] = a.codes[0] }],
+    ['F13: a code that is not a string', /^F13:/, a => { (a.codes as unknown[])[2] = 7 }],
+  ]
+  it('the sound asset passes', () => {
+    expect(checkFamilies(sound, snap, OPTIONS)).toEqual([])
+  })
+  for (const [label, re, fn] of cases) {
+    it(label, () => {
+      const a = copy()
+      fn(a)
+      const v = checkFamilies(a, snap, OPTIONS)
+      expect(v.some(x => re.test(x)), v.join('\n')).toBe(true)
+    })
+  }
 })
 
 // -- QA-92 (generator half): the order table, both directions -----------------

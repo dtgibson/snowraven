@@ -12,15 +12,21 @@
 // the response classifies, in eBird's taxonomic sequence, so a taxon's position
 // IS its index and contiguity is structural:
 //
-//   { v: 2, version, orders: [order, ...], extinct: [lowercaseCommonName, ...] }
+//   { v: 3, version, orders: [order, ...], extinct: [commonName, ...], codes: [speciesCode, ...] }
 //   order  = [orderName, orderCommonName, [family, ...]]
 //   family = [familyCode, familyComName, familySciName, living, [genus, ...]]
-//   genus  = [genusName, [lcName, epithet, lcName, epithet, ...]]
+//   genus  = [genusName, [commonName, epithet, commonName, epithet, ...]]
 //         or [genusName, [...], genusCommonName]   where the rule of 3.5 names it
 //
-// It is keyed by lowercase common name and is self-sufficient: the app loads it
-// alone and never the 1.8 MB snapshot (schema 2.2, D-04). It carries no
-// `generated` date, so the same taxonomy derives the same bytes.
+// Since version 3 (family-tree-unseen-branches schema 2) each species' common
+// name is the response's `comName` byte for byte, eBird's own capitals, hyphens
+// and marks, and `codes[i]` is the species code of the i-th species in the
+// flattened taxonomic sequence, a parallel array (it compresses better than a
+// third element per species). The app lowercases a name only to form its
+// lookup key; no casing rule exists here or at run time. It is self-sufficient:
+// the app loads it alone and never the 1.8 MB snapshot (prior schema 2.2,
+// D-04). It carries no `generated` date, so the same taxonomy derives the same
+// bytes.
 //
 // THE NAMES (schema 3.5, FR-82, FR-83). An order's common name comes from ONE
 // authored table, `ORDER_COMMON_NAMES`, the wording the user approved at the
@@ -34,8 +40,10 @@
 
 import { gzipSync } from 'node:zlib'
 
-/** Asset schema version. Version 1 never shipped. */
-export const FAMILIES_ASSET_VERSION = 2
+/** Asset schema version. Version 1 never shipped; version 2 shipped at 1.0.77
+ *  with lowercase names and no codes; version 3 carries eBird's spelling and
+ *  each species' code (family-tree-unseen-branches schema 2.2). */
+export const FAMILIES_ASSET_VERSION = 3
 
 /** The size bound, 200 KiB gzipped: the alpha-code asset's budget. */
 export const FAMILIES_GZIP_MAX_BYTES = 204_800
@@ -272,6 +280,10 @@ export function liveFamilyViolations(taxonomy, { orderNames = ORDER_COMMON_NAMES
       out.push(`G1: species ${who} lacks an order or a family field`)
       continue
     }
+    if (!nonEmpty(t.comName) || !nonEmpty(t.speciesCode)) {
+      out.push(`G1: species ${who} lacks a common name or a species code`)
+      continue
+    }
     // G3
     if (Object.hasOwn(t, 'extinct') && t.extinct !== true && t.extinct !== false) {
       out.push(`G3: species ${who} carries extinct = ${JSON.stringify(t.extinct)}, neither true nor false`)
@@ -314,6 +326,7 @@ export function liveFamilyViolations(taxonomy, { orderNames = ORDER_COMMON_NAMES
 export function deriveFamilies(taxonomy, { version, orderNames = ORDER_COMMON_NAMES, leftUnnamed = GENUS_LEFT_UNNAMED }) {
   const orders = new Map()
   const extinct = []
+  const codes = []
   for (const t of taxonomy) {
     if (!isSpecies(t)) continue
     let order = orders.get(t.order)
@@ -329,13 +342,14 @@ export function deriveFamilies(taxonomy, { version, orderNames = ORDER_COMMON_NA
     const [genusName, epithet] = String(t.sciName).trim().split(WHITESPACE_RE)
     let genus = family.genera.get(genusName)
     if (genus === undefined) {
-      genus = { name: genusName, species: [], names: [] }
+      genus = { name: genusName, species: [], names: [], codes: [] }
       family.genera.set(genusName, genus)
     }
-    const lc = String(t.comName).toLowerCase()
-    genus.species.push(lc, epithet ?? '')
+    // The name as the response spells it (schema 2.2): no casing rule.
+    genus.species.push(t.comName, epithet ?? '')
     genus.names.push(t.comName)
-    if (t.extinct === true) extinct.push(lc)
+    genus.codes.push(t.speciesCode)
+    if (t.extinct === true) extinct.push(t.comName)
     else family.living += 1
   }
   const out = []
@@ -346,16 +360,19 @@ export function deriveFamilies(taxonomy, { version, orderNames = ORDER_COMMON_NA
       for (const g of f.genera.values()) {
         const common = genusCommonName(g.name, g.names, leftUnnamed)
         gens.push(common === '' ? [g.name, g.species] : [g.name, g.species, common])
+        // The codes in the order the asset flattens its species: by order,
+        // family and genus as written, which F13 holds to the snapshot.
+        for (const c of g.codes) codes.push(c)
       }
       fams.push([f.code, f.com, f.sci, f.living, gens])
     }
     const common = Object.hasOwn(orderNames, order.name) ? orderNames[order.name] : ''
     out.push([order.name, common, fams])
   }
-  return { v: FAMILIES_ASSET_VERSION, version, orders: out, extinct }
+  return { v: FAMILIES_ASSET_VERSION, version, orders: out, extinct, codes }
 }
 
-// -- The shared checker (F1 to F11) ------------------------------------------
+// -- The shared checker (F1 to F13) ------------------------------------------
 
 const isArr = Array.isArray
 
@@ -386,7 +403,9 @@ export function checkFamilies(asset, snapshot, { orderNames = ORDER_COMMON_NAMES
     if (extinctSet.has(e)) out.push(`F6: "${e}" is listed extinct twice`)
     extinctSet.add(e)
   }
+  // Names as written, and their lowercase forms (the snapshot's keys).
   const speciesSeen = new Set()
+  const speciesLower = new Set()
 
   for (const order of asset.orders) {
     if (!isArr(order) || order.length !== 3 || !isArr(order[2])) { out.push('an order tuple is malformed'); continue }
@@ -421,21 +440,30 @@ export function checkFamilies(asset, snapshot, { orderNames = ORDER_COMMON_NAMES
           const epithet = list[i + 1]
           if (!okName(name, SPECIES_NAME_MAX)) { out.push(`F5: species name ${JSON.stringify(name)} out of bounds`); continue }
           if (!okName(epithet, EPITHET_MAX)) out.push(`F5: epithet ${JSON.stringify(epithet)} of "${name}" out of bounds`)
-          if (name !== name.toLowerCase()) out.push(`F2: species key "${name}" is not lowercase`)
+          // F2: no name twice as written, and none twice once lowercased (the
+          // app's lookup key is the lowercase form).
+          const lc = name.toLowerCase()
           if (speciesSeen.has(name)) out.push(`F2: species "${name}" appears twice`)
+          else if (speciesLower.has(lc)) out.push(`F2: species "${name}" differs from another species by case alone`)
           speciesSeen.add(name)
+          speciesLower.add(lc)
           flat.push(name)
           famSpecies += 1
           if (extinctSet.has(name)) famExtinct += 1
-          // F7: the scientific name the asset builds equals the snapshot's for this species.
-          const code7 = Object.hasOwn(snapshot.byCom, name) ? snapshot.byCom[name] : undefined
+          // F7: the scientific name the asset builds equals the snapshot's for
+          // this species, read through the name's lowercase form.
+          const code7 = Object.hasOwn(snapshot.byCom, lc) ? snapshot.byCom[lc] : undefined
           const sciKey = `${gName} ${epithet}`.toLowerCase()
           if (code7 === undefined || !Object.hasOwn(snapshot.bySci, sciKey) || snapshot.bySci[sciKey] !== code7) {
             out.push(`F7: "${name}" builds scientific name "${gName} ${epithet}", which the snapshot does not give that species`)
           }
-          spelled.push(code7 !== undefined && Object.hasOwn(snapshot.byCode, code7) ? snapshot.byCode[code7] : name)
+          // F12: the spelling is the snapshot's, character for character.
+          const eBirdSpelling = code7 !== undefined && Object.hasOwn(snapshot.byCode, code7) ? snapshot.byCode[code7] : undefined
+          if (eBirdSpelling !== name) out.push(`F12: "${name}" is not spelled as the snapshot spells that species (${JSON.stringify(eBirdSpelling)})`)
+          spelled.push(name)
         }
-        // F11
+        // F11, over the genus's names as the asset holds them (F12 holds those
+        // to the snapshot).
         const expected = genusCommonName(gName, spelled, [])
         if (gen.length === 3) {
           if (!okName(gCommon, GENUS_COMMON_MAX)) out.push(`F11: genus ${gName} common name ${JSON.stringify(gCommon)} out of bounds`)
@@ -450,19 +478,37 @@ export function checkFamilies(asset, snapshot, { orderNames = ORDER_COMMON_NAMES
       if (living !== famSpecies - famExtinct) out.push(`F6: family ${code} stores living ${String(living)}, its species less its extinct members are ${famSpecies - famExtinct}`)
     }
   }
-  // F6: every extinct member is a species of the asset; the totals agree.
-  for (const e of extinctSet) if (!speciesSeen.has(e)) out.push(`F6: extinct member "${e}" is not a species of the asset`)
+  // F6: every extinct member is, exactly as spelled, a species of the asset; the totals agree.
+  for (const e of extinctSet) if (!speciesSeen.has(e)) out.push(`F6: extinct member "${e}" is not a species name of the asset`)
   let livingSum = 0
   for (const order of asset.orders) if (isArr(order) && isArr(order[2])) for (const f of order[2]) if (isArr(f) && typeof f[3] === 'number') livingSum += f[3]
   if (livingSum + extinctSet.size !== flat.length) out.push(`F6: living ${livingSum} plus extinct ${extinctSet.size} is not the ${flat.length} species`)
-  // F2: the species set equals the snapshot's byCom keys, both directions.
+  // F2: the species names, each lowercased, equal the snapshot's byCom keys, both directions.
   const byCom = snapshot.byCom ?? {}
-  for (const n of speciesSeen) if (!Object.hasOwn(byCom, n)) out.push(`F2: "${n}" is not a species name of the snapshot`)
-  for (const n of Object.keys(byCom)) if (!speciesSeen.has(n)) out.push(`F2: snapshot species "${n}" is missing from the asset`)
+  for (const n of speciesLower) if (!Object.hasOwn(byCom, n)) out.push(`F2: "${n}" is not a species name of the snapshot`)
+  for (const n of Object.keys(byCom)) if (!speciesLower.has(n)) out.push(`F2: snapshot species "${n}" is missing from the asset`)
+  // F13: one code per species, in the flattened sequence, each the
+  // snapshot's code for that species, none twice.
+  if (!isArr(asset.codes)) out.push('F13: codes is not an array')
+  else {
+    if (asset.codes.length !== flat.length) out.push(`F13: ${asset.codes.length} codes for ${flat.length} species`)
+    const codeSeen = new Set()
+    for (let i = 0; i < asset.codes.length; i++) {
+      const c = asset.codes[i]
+      if (typeof c !== 'string') { out.push(`F13: code ${i} is not a string`); continue }
+      if (codeSeen.has(c)) out.push(`F13: code "${c}" appears twice`)
+      codeSeen.add(c)
+      if (i >= flat.length) continue
+      const lc = flat[i].toLowerCase()
+      const want = Object.hasOwn(byCom, lc) ? byCom[lc] : undefined
+      if (c !== want) out.push(`F13: code ${i} "${c}" is not the snapshot's code for "${flat[i]}" (${JSON.stringify(want)})`)
+    }
+  }
   // F3: flattened, the snapshot's taxonomic order is strictly increasing.
   let prev = -Infinity
   for (const n of flat) {
-    const o = Object.hasOwn(snapshot.byOrder ?? {}, n) ? snapshot.byOrder[n] : undefined
+    const lcn = n.toLowerCase()
+    const o = Object.hasOwn(snapshot.byOrder ?? {}, lcn) ? snapshot.byOrder[lcn] : undefined
     if (typeof o !== 'number') continue
     if (!(o > prev)) { out.push(`F3: "${n}" (taxonomic order ${o}) does not follow the species before it (${prev}); a family, order or genus is not contiguous`); }
     prev = o

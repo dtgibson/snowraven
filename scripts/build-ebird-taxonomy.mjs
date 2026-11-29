@@ -17,6 +17,8 @@
 //   - frontend/src/assets/ebird-families.json     (family-rollups-and-tree: every
 //       order, family and genus with each species' place in them, the world
 //       species counts, the authored order names and the derived genus names;
+//       since family-tree-unseen-branches, each species' common name as eBird
+//       spells it and its species code;
 //       its pure core is scripts/lib/ebirdFamiliesDerive.mjs, and it is written
 //       in BOTH modes, behind the same revision check, or not at all)
 //
