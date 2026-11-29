@@ -75,6 +75,19 @@
 //      Then a family row under a real pointer, in the column and the stacked
 //      form, collapsed and expanded, light and dark: every piece of text on it
 //      reads 4.5:1 or more on what is behind it (D-83, D-85, D-86).
+//  11 to 16. SHOW THE REST OF THE TREE (family-tree-unseen-branches schema 6.7,
+//      7 and 15.2), over a roster of six species with the option on, so the
+//      whole classification is in the table and the tree: 11 each control's
+//      longest frame gap at world size against FRAME_LINE_MS; 12 the network
+//      in the browser (a toggle makes only its one setting write; favicons
+//      counted apart); 13 the withheld Expand all with the capability predicate
+//      forced false (its reason line, contrast as drawn, the description) and
+//      the switch's reflow, 320px and 1024px at 100% and 200% in both themes;
+//      14 the set-back look as drawn in both themes, with color taken away;
+//      15 the estimated page height against ESTIMATE_TOLERANCE in each form
+//      and the Find reveal of the last species; 16 the tree's mounted marks,
+//      its place across the toggle, its reveal and the phone still's name.
+//      Each has its forced defect under --expect-broken, listed with the legs.
 //
 // Lines starting `MEASURE` are the readings recorded in the run's evidence. The
 // run declares how many configurations each leg measures and fails on a short
@@ -136,6 +149,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { loadavg } from 'node:os'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const VERIFY = existsSync(join(HERE, 'serveDist.mjs')) ? HERE : resolve(HERE, '../../../website/tools/verify')
@@ -147,8 +161,8 @@ const { dismissWelcome } = await import(pathToFileURL(join(VERIFY, 'dismissWelco
 const { chromium, webkit } = requirePlaywright()
 const DIST = resolve(process.argv.slice(2).find(a => !a.startsWith('--')) ?? process.env.SR_VERIFY_DIST ?? join(ROOT, 'frontend/dist'))
 const MODE = process.argv.includes('--expect-broken') ? 'broken' : 'fixed'
-// `--legs=1,3` runs only those legs (a development aid; the gate runs all ten).
-const LEGS_RUN = (process.argv.find(a => a.startsWith('--legs=')) ?? '--legs=1,2,3,4,5,6,7,8,9,10').slice(7).split(',').map(Number)
+// `--legs=1,3` runs only those legs (a development aid; the gate runs all sixteen).
+const LEGS_RUN = (process.argv.find(a => a.startsWith('--legs=')) ?? '--legs=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16').slice(7).split(',').map(Number)
 /** Asked to measure in the stack's first face: a page that draws another fails. */
 const ASK_FIRST = process.env.CI === 'true' || Boolean(process.env.SR_VERIFY_FACE_DIR) || process.argv.includes('--face=first')
 /** The stack without its first family resolves to a shipped platform's face here (macOS: SF). */
@@ -303,8 +317,8 @@ const BREAK_FAMILY = '.sr-ft-fname { max-width: 48px !important; } .sr-ft-fname 
 // -- Measurement ---------------------------------------------------------------
 
 const failures = []
-const legFailures = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-const legMeasured = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const legFailures = Array(16).fill(0)
+const legMeasured = Array(16).fill(0)
 function check(leg, name, ok, detail = '') {
   legMeasured[leg - 1]++
   if (!ok) legFailures[leg - 1]++
@@ -314,7 +328,9 @@ function check(leg, name, ok, detail = '') {
 }
 
 const SCALES = [1, 1.25, 1.5, 2]
-const ENGINES = [['chromium', chromium], ['webkit', webkit]]
+// `--engine=webkit` runs one engine only (a development aid; the gate runs both).
+const ENGINE_ONLY = (process.argv.find(a => a.startsWith('--engine=')) ?? '').slice(9)
+const ENGINES = [['chromium', chromium], ['webkit', webkit]].filter(([n]) => ENGINE_ONLY === '' || n === ENGINE_ONLY)
 
 async function open(browser, base, viewport, { scale = 1, css = '', script = '', routes = null, tab = true } = {}) {
   const ctx = await browser.newContext({ viewport, hasTouch: viewport.width <= 640 })
@@ -1285,6 +1301,602 @@ async function hoverContrast(name, page, pass) {
   await page.evaluate(t => (t === null ? document.documentElement.removeAttribute('data-theme') : document.documentElement.setAttribute('data-theme', t)), theme0)
 }
 
+// == Show the rest of the tree (family-tree-unseen-branches schema 6.7, 7 and
+// 15.2's last row) ==============================================================
+// Legs 11 to 16 run over a roster of a handful of species with the option on,
+// which puts the whole classification in the table and the tree: the world-size
+// table every birder who turns the option on gets. Each reads its strings and
+// bounds from the source it checks, never retyped.
+
+/** NFR-01's line: a control's longest frame gap, in ms (leg 11, QA-38). */
+const FRAME_LINE_MS = 150
+/** QA-46 (schema 6.5): at every step of a scroll sweep, the page's scroll height
+ *  stays within this fraction of its height once every block has been laid out. */
+const ESTIMATE_TOLERANCE = 0.05
+const csvOf = list => [HEADER, ...list.map(([cn, sci], i) => [
+  `S9${String(800000000 + i).padStart(9, '0')}`, cn, sci, String(i), '1', 'US-NY', 'Kings', 'L100001', 'Prospect Park', '40.66', '-73.97',
+  '2024-01-03', '07:15 AM', 'Traveling', '60', '1', '1.2', '', '1', '', '', '', '',
+].map(q).join(','))].join('\n') + '\n'
+/** Six species, far apart in sequence: most of the classification is off the list. */
+const HANDFUL = roster(2000)
+const HANDFUL_CSV = csvOf(HANDFUL)
+const HANDFUL_ML = [ML_LINES[0], ...HANDFUL.map(([cn, sci], i) =>
+  [String(614000000 + i), 'Photo', q(cn), q(sci), ML_TEMPLATE_REST.replace('S9000000000', `S9${String(800000000 + i).padStart(9, '0')}`)].join(','))].join('\n') + '\n'
+const COPY_SRC = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeCopy.ts'), 'utf8')
+const REST_LABEL = /export const REST_OF_TREE_LABEL = '([^']+)'/.exec(COPY_SRC)[1]
+const OFF_WORD = `N${/const PHRASE_TAIL = '([^']+)'/.exec(COPY_SRC)[1]}`
+const STILL_SUFFIX = /\$\{offList \? '([^']+)' : ''\}/.exec(COPY_SRC)[1]
+const LIMIT_TEXT = `Expand all needs ${/const needs = namesIos \? '[^']+' : '([^']+)'/.exec(COPY_SRC)[1]} while ${REST_LABEL} is on. Open one family at a time, or use Find.`
+const MOUNTED_MAX = Number(/export const DIAGRAM_MOUNTED_MAX = (\d+)/.exec(readFileSync(join(ROOT, 'frontend/src/lib/familyTreeLayout.ts'), 'utf8'))[1])
+/** The two favicon images the link marks load, read from the component. */
+const FAVICONS = [...readFileSync(join(ROOT, 'frontend/src/components/SpeciesLinks.tsx'), 'utf8').matchAll(/faviconSrc="([^"]+)"/g)].map(m => m[1])
+/** The last species in taxonomic sequence, off the handful's list. */
+const LAST_SPECIES = FIVE_DIGIT[FIVE_DIGIT.length - 1][0]
+if (!REST_LABEL || !OFF_WORD || !STILL_SUFFIX || !(MOUNTED_MAX > 0) || FAVICONS.length !== 2 || HANDFUL.length < 4) throw new Error('a string or bound the option legs read from the source was not found')
+const loadNow = () => loadavg().map(x => x.toFixed(2)).join(' ')
+
+// The forced defects of --expect-broken, one per leg.
+const BREAK_WORLD = '.sr-ft-open { content-visibility: visible !important; contain-intrinsic-block-size: none !important; }'
+const BREAK_NETWORK = `document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('[role="switch"]')) fetch('/taxonomy/codes', { method: 'POST', headers: { 'content-type': 'application/json', 'X-SnowRaven-Request': '1' }, body: '{"species":[]}' }) }, true)`
+const BREAK_LIMIT_CSS = '.sr-ft-limit { white-space: nowrap !important; color: var(--sr-border-subtle) !important; } .sr-ft-resttoggle { min-width: 26rem !important; }'
+const BREAK_LIMIT_SCRIPT = `new MutationObserver(() => { for (const b of document.querySelectorAll('[aria-describedby]')) if (b.textContent === 'Expand all') b.removeAttribute('aria-describedby') }).observe(document.documentElement, { subtree: true, childList: true, attributes: true })`
+const BREAK_LOOK = '.sr-ft-sp.is-off .sr-birdname-text, .sr-ft-node.is-off .sr-ft-nm { color: var(--sr-text) !important; } .sr-ft-edges .e-line-off, .sr-ft-edges .e-path-off { stroke-dasharray: none !important; } .sr-ft-offword { display: none !important; }'
+const BREAK_ESTIMATE = '.sr-ft-open { contain-intrinsic-block-size: auto 40px !important; }'
+const BREAK_PLACE = `document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('[role="switch"]')) setTimeout(() => { const b = document.querySelector('.sr-ft-box'); if (b) b.scrollTop += 240 }, 400) }, true)`
+/** The capability predicate forced false (QA-37): the engine says it has no `content-visibility`. */
+const NO_CONTAINMENT = `(() => { const s = CSS.supports.bind(CSS); CSS.supports = (a, b) => (String(a).trim().startsWith('content-visibility') ? false : (b === undefined ? s(a) : s(a, b))) })()`
+
+/** A frame-gap recorder and a mutation count, installed once per page. */
+const RECORDER = () => {
+  if (window.__ftRec) return
+  const s = window.__ftRec = { on: false, max: 0, last: 0, muts: 0 }
+  const loop = t => { if (s.on && s.last > 0) s.max = Math.max(s.max, t - s.last); s.last = t; requestAnimationFrame(loop) }
+  requestAnimationFrame(loop)
+  new MutationObserver(l => { s.muts += l.length }).observe(document.body, { subtree: true, childList: true, attributes: true })
+}
+/** Settled: nothing in the table busy and no DOM change for 400 ms. */
+async function quietTable(page) {
+  await page.waitForFunction(() => !document.querySelector('.sr-ft-list [aria-busy="true"]'), null, { polling: 100, timeout: 600_000 })
+  let last = -1
+  for (;;) {
+    const m = await page.evaluate(() => window.__ftRec.muts)
+    if (m === last) return
+    last = m
+    await page.waitForTimeout(400)
+  }
+}
+/** The longest frame gap from an action until the table has settled. */
+async function gapOf(page, action) {
+  await quietTable(page)
+  await page.evaluate(() => { const s = window.__ftRec; s.on = true; s.max = 0; s.last = 0 })
+  await action()
+  await quietTable(page)
+  return page.evaluate(() => { const s = window.__ftRec; s.on = false; return Math.round(s.max * 10) / 10 })
+}
+/** The option leg's page: the handful roster, the table, the recorder, and the option on unless asked not to. */
+async function openRest(browser, base, viewport, { scale = 1, css = '', script = '', ml = null, on = true, view = 'Table', theme = null, csv = HANDFUL_CSV } = {}) {
+  servedCsv = csv
+  servedMl = ml
+  servedCodes = true
+  const opened = await open(browser, base, viewport, { scale, css, script })
+  const { page } = opened
+  if (theme !== null) await page.evaluate(t => document.documentElement.setAttribute('data-theme', t), theme)
+  await showView(page, view === 'Tree' ? 'Table' : view)
+  await page.evaluate(RECORDER)
+  if (on) {
+    await page.getByRole('switch', { name: REST_LABEL }).click()
+    await quietTable(page)
+  }
+  if (view === 'Tree') await showView(page, 'Tree')
+  return opened
+}
+const toolbarButton = (page, name) => page.locator('.sr-ft-toolbar').getByRole('button', { name, exact: true })
+async function expandAllRows(page) {
+  await toolbarButton(page, 'Expand all').click()
+  await quietTable(page)
+}
+
+/** Contrast and color as drawn: each element's resolved text color against the
+ *  first opaque background behind it. */
+const DRAWN = ({ sel }) => {
+  const rgb = c => (c.match(/[\d.]+/g) ?? []).map(Number)
+  const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+  const bgOf = el => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) return c } return [255, 255, 255] }
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+  const probe = document.createElement('span'); probe.style.color = 'var(--sr-text-muted)'; document.querySelector('.sr-ft-tab').appendChild(probe)
+  const muted = getComputedStyle(probe).color; probe.style.color = 'var(--sr-text)'; const text = getComputedStyle(probe).color; probe.remove()
+  const els = [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length > 0)
+  let worst = Infinity
+  const colors = new Set(), weights = new Set()
+  for (const e of els) {
+    const cs = getComputedStyle(e)
+    colors.add(cs.color); weights.add(cs.fontWeight)
+    worst = Math.min(worst, ratio(rgb(cs.color), bgOf(e)))
+  }
+  return { n: els.length, worst: Math.round(worst * 100) / 100, colors: [...colors], weights: [...weights], muted, text, textVsMuted: Math.round(ratio(rgb(text), rgb(muted)) * 100) / 100 }
+}
+
+// Leg 11 -------------------------------------------------------------------------
+// THE TABLE AT WORLD SIZE (schema 6.7, QA-38's real-engine half): each control's
+// longest frame gap, from the press until the table has settled, at or under
+// FRAME_LINE_MS, at 1440 by 900 and 100% text. One complete execution per
+// control. Broken: the containment rule removed, the control leg QA-38 names.
+const WORLD_CONTROLS = ['option on', 'Expand all', 'Names: Scientific', 'Names: Both', 'Sort: Family name', 'Sort: Taxonomic', 'view: the tree', 'view: the table', 'Collapse all', 'option off']
+async function worldLeg(name, browser, base) {
+  const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { css: MODE === 'broken' ? BREAK_WORLD : '', on: false })
+  try {
+    // Every face the page can draw is loaded before the first reading, so no
+    // reading includes a face's first use: a served face loads on first use
+    // and the engine lays out its text again. Twenty alternating runs did not
+    // tie the rare 1.2 s Names gap to it (family-tree-unseen-branches D-75),
+    // and a timing reading should not carry that cost either way.
+    await page.evaluate(async () => {
+      await Promise.all([100, 200, 300, 400, 500, 600, 700, 800, 900].flatMap(w => ['normal', 'italic'].map(st => document.fonts.load(`${st} ${w} 16px ${getComputedStyle(document.body).fontFamily}`))))
+      await document.fonts.ready
+    })
+    const sw = page.getByRole('switch', { name: REST_LABEL })
+    const act = {
+      'option on': () => sw.click(), 'option off': () => sw.click(),
+      'Expand all': () => toolbarButton(page, 'Expand all').click(),
+      'Collapse all': () => toolbarButton(page, 'Collapse all').click(),
+      'Names: Scientific': () => page.locator('.sr-ft-namesseg').getByRole('button', { name: 'Scientific', exact: true }).click(),
+      'Names: Both': () => page.locator('.sr-ft-namesseg').getByRole('button', { name: 'Both', exact: true }).click(),
+      'Sort: Family name': () => page.locator('select[id$="-sort"]').selectOption('name'),
+      'Sort: Taxonomic': () => page.locator('select[id$="-sort"]').selectOption('taxonomic'),
+      'view: the tree': () => page.locator('.sr-ft-viewseg').getByRole('button', { name: 'Tree', exact: true }).click(),
+      'view: the table': () => page.locator('.sr-ft-viewseg').getByRole('button', { name: 'Table', exact: true }).click(),
+    }
+    // The press that undoes each control, so a control over the line can be
+    // read once more as a complete execution (testing.md v0.5.72: sample
+    // complete executions, never move the line); both readings are printed.
+    const undo = {
+      'option on': 'option off', 'option off': 'option on', 'Expand all': 'Collapse all', 'Collapse all': 'Expand all',
+      'Names: Scientific': 'Names: Both', 'Names: Both': 'Names: Scientific', 'Sort: Family name': 'Sort: Taxonomic',
+      'Sort: Taxonomic': 'Sort: Family name', 'view: the tree': 'view: the table', 'view: the table': 'view: the tree',
+    }
+    const load0 = loadNow()
+    const rows = []
+    let firstOver = 0
+    for (const c of WORLD_CONTROLS) {
+      const first = await gapOf(page, act[c])
+      let gap = first
+      if (first > FRAME_LINE_MS) {
+        firstOver++
+        await gapOf(page, act[undo[c]])
+        gap = Math.min(first, await gapOf(page, act[c]))
+      }
+      rows.push(first === gap ? `${c} ${gap}` : `${c} ${first}, again ${gap}`)
+      check(11, `${name} world table: ${c}`, gap <= FRAME_LINE_MS, `${gap} ms against ${FRAME_LINE_MS}${first !== gap ? ` (first reading ${first} ms)` : ''}`)
+    }
+    console.log(`MEASURE ${name} world table, longest frame gap (ms), load ${load0} to ${loadNow()}, ${firstOver} first readings over the line: ${rows.join('; ')}`)
+  } finally { await ctx.close() }
+}
+
+// Leg 12 -------------------------------------------------------------------------
+// THE NETWORK, IN THE BROWSER (QA-32's browser half): every request the page
+// makes is recorded; turning the option on or off, from arrival and with
+// families open, makes exactly the option's one setting write and nothing else,
+// opening an empty family and a Find reveal of an off-list species make none,
+// no `/taxonomy` request follows arrival, and image loads are counted apart and
+// held to the two favicon addresses. Broken: a toggle also posts a codes batch.
+async function networkLeg(name, browser, base) {
+  const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { script: MODE === 'broken' ? BREAK_NETWORK : '', on: false })
+  try {
+    const seen = []
+    page.on('request', r => seen.push({ url: r.url(), method: r.method(), type: r.resourceType() }))
+    await quietTable(page)
+    const sw = page.getByRole('switch', { name: REST_LABEL })
+    const rows = []
+    const during = async (label, action, wantWrites) => {
+      await quietTable(page)
+      seen.length = 0
+      await action()
+      await quietTable(page)
+      await page.waitForTimeout(300)
+      const own = seen.filter(r => new URL(r.url).origin === base)
+      const writes = own.filter(r => r.method !== 'GET' && new URL(r.url).pathname === '/settings/familyTreeOffList')
+      const codes = own.filter(r => new URL(r.url).pathname.startsWith('/taxonomy'))
+      const other = own.filter(r => !writes.includes(r) && r.type !== 'image')
+      const images = seen.filter(r => r.type === 'image')
+      const strange = images.filter(r => new URL(r.url).origin !== base && !FAVICONS.includes(r.url))
+      rows.push(`${label}: ${writes.length} write, ${other.length} other, ${images.length} images`)
+      check(12, `${name} network: ${label}`, writes.length === wantWrites && codes.length === 0 && other.length === 0 && strange.length === 0,
+        `${writes.length} option writes (want ${wantWrites}), ${codes.length} /taxonomy, ${other.length} other (${other.slice(0, 3).map(r => `${r.method} ${new URL(r.url).pathname}`).join(', ')}), ${images.length} image loads, ${strange.length} not a favicon`)
+    }
+    await during('option on from arrival', () => sw.click(), 1)
+    await during('option off from arrival', () => sw.click(), 1)
+    await during('open a family', () => page.locator('.sr-ft-frow[data-ft-family]:not(.is-off)').first().click(), 0)
+    await during('option on with a family open', () => sw.click(), 1)
+    await during('open an empty family', () => page.locator('.sr-ft-frow.is-off').first().click(), 0)
+    await during('a Find reveal of an off-list species', async () => {
+      await page.getByRole('combobox', { name: 'Find a species, genus, family, or order' }).fill(LAST_SPECIES)
+      await page.getByRole('listbox').getByRole('option').first().click()
+    }, 0)
+    await during('option off with families open', () => sw.click(), 1)
+    console.log(`MEASURE ${name} network: ${rows.join('; ')}`)
+  } finally { await ctx.close() }
+}
+
+// Leg 13 -------------------------------------------------------------------------
+// THE WITHHELD EXPAND ALL AND THE SWITCH'S REFLOW (QA-37's real-engine half,
+// QA-41's page half): the capability predicate forced false, the option on. At
+// 320px and 1024px, 100% and 200% text, light and dark: the reason line is
+// fully visible, its text at 4.5:1 or better as drawn, the page has no sideways
+// scroll, and the switch sits inside the window, its label inside its own box,
+// overlapping neither neighbour. Once: Expand all is focusable, aria-disabled,
+// and a click, Enter and Space open nothing; its description is the reason line,
+// read from Chromium's accessibility tree, and in WebKit (whose tree Playwright
+// cannot reach) from the DOM it names. Once at 320px and 200% with the largest
+// family open: no page scroll sideways, and every figure of an empty family row
+// visible. Broken: the line held to one line and faint, the switch held wide,
+// the description removed.
+const LIMIT_CONFIGS = [[320, 1], [320, 2], [1024, 1], [1024, 2]]
+const REFLOW = () => {
+  const vw = document.documentElement.clientWidth
+  const box = e => e.getBoundingClientRect()
+  const ink = e => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()] }
+  const lim = document.querySelector('.sr-ft-limit')
+  const sw = document.querySelector('.sr-ft-resttoggle')
+  const out = { pageOver: Math.round(document.documentElement.scrollWidth - vw), limit: null, switch: null }
+  if (lim) {
+    const b = box(lim)
+    const over = Math.max(0, ...ink(lim).map(r => Math.max(b.left - r.left, r.right - b.right)), -b.left, b.right - vw)
+    out.limit = { over: Math.round(over * 100) / 100, underToolbar: lim.previousElementSibling?.classList.contains('sr-ft-toolbar') === true }
+  }
+  if (sw) {
+    const b = box(sw)
+    const hit = n => { const o = document.querySelector(n); if (!o) return 0; const r = box(o); return Math.max(0, Math.min(b.right, r.right) - Math.max(b.left, r.left)) * Math.max(0, Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top)) }
+    const over = Math.max(0, ...ink(sw).map(r => Math.max(b.left - r.left, r.right - b.right)), -b.left, b.right - vw)
+    out.switch = { over: Math.round(over * 100) / 100, overlap: Math.round(hit('.sr-ft-namesseg') + hit('.sr-ft-viewseg')) }
+  }
+  return out
+}
+async function limitLeg(name, browser, base, pass) {
+  const script = NO_CONTAINMENT + (MODE === 'broken' ? `;${BREAK_LIMIT_SCRIPT}` : '')
+  const css = (MODE === 'broken' ? BREAK_LIMIT_CSS : '') + pass.css
+  const rows = []
+  for (const theme of ['light', 'dark']) {
+    const { ctx, page } = await openRest(browser, base, { width: 320, height: 844 }, { script, css, theme })
+    try {
+      await assertFace(13, page, name, 'withheld Expand all', pass, '#panel-family-tree .sr-ft-limit')
+      for (const [w, s] of LIMIT_CONFIGS) {
+        await page.setViewportSize({ width: w, height: 844 })
+        await setScale(page, s)
+        await page.waitForTimeout(150)
+        const r = await page.evaluate(REFLOW)
+        const c = await page.evaluate(DRAWN, { sel: '#panel-family-tree .sr-ft-limit' })
+        rows.push(`${theme} ${w}px/${s * 100}%: line ${r.limit?.over}px, switch ${r.switch?.over}px, overlap ${r.switch?.overlap}, page ${r.pageOver}px, contrast ${c.worst}`)
+        check(13, `${name} [${pass.id}] withheld Expand all ${theme} ${w}px ${s * 100}%: the reason line`, r.limit !== null && r.limit.over <= 0.5 && r.limit.underToolbar && r.pageOver <= 0 && c.n === 1 && c.worst >= 4.5,
+          `line ${r.limit === null ? 'absent' : `${r.limit.over}px out, under the toolbar ${r.limit.underToolbar}`}, page ${r.pageOver}px over, contrast ${c.worst}`)
+        check(13, `${name} [${pass.id}] the switch ${theme} ${w}px ${s * 100}%`, r.switch !== null && r.switch.over <= 0.5 && r.switch.overlap === 0 && r.pageOver <= 0,
+          `switch ${r.switch === null ? 'absent' : `${r.switch.over}px out, ${r.switch.overlap}px2 over a neighbour`}, page ${r.pageOver}px over`)
+      }
+      if (theme === 'light') {
+        // The control itself, and its description.
+        const btn = toolbarButton(page, 'Expand all')
+        await btn.focus()
+        // Playwright counts aria-disabled as not enabled, so the press is forced:
+        // what is measured is that the tab does nothing with it.
+        await btn.click({ force: true })
+        await page.keyboard.press('Enter')
+        await page.keyboard.press(' ')
+        await page.waitForTimeout(300)
+        const st = await page.evaluate(() => {
+          const b = [...document.querySelectorAll('.sr-ft-toolbar button')].find(x => x.textContent === 'Expand all')
+          const id = b?.getAttribute('aria-describedby')
+          const d = id ? document.getElementById(id) : null
+          return { disabled: b?.getAttribute('aria-disabled'), native: b?.disabled, focused: document.activeElement === b, open: document.querySelectorAll('.sr-ft-frow[aria-expanded="true"]').length, dom: d && d.getClientRects().length > 0 && !d.closest('[aria-hidden="true"]') ? d.textContent : null }
+        })
+        let ax = null
+        if (name === 'chromium') {
+          const cdp = await ctx.newCDPSession(page)
+          const { nodes } = await cdp.send('Accessibility.getFullAXTree')
+          const n = nodes.find(x => x.role?.value === 'button' && x.name?.value === 'Expand all' && !x.ignored)
+          ax = n?.description?.value ?? null
+        }
+        const desc = name === 'chromium' ? ax : st.dom
+        check(13, `${name} [${pass.id}] withheld Expand all: inert, focusable, described by its reason${name === 'chromium' ? ' (accessibility tree)' : ' (DOM; WebKit\'s tree is not reachable from Playwright)'}`,
+          st.disabled === 'true' && st.native === false && st.focused && st.open === 0 && desc === LIMIT_TEXT,
+          `aria-disabled ${st.disabled}, native disabled ${st.native}, focus kept ${st.focused}, ${st.open} families opened, description ${JSON.stringify(desc)}`)
+        // QA-41's page half: the largest family open at 320px and 200%.
+        await page.setViewportSize({ width: 320, height: 844 })
+        await setScale(page, 2)
+        const key = await page.evaluate(() => {
+          let best = null, most = -1
+          for (const b of document.querySelectorAll('.sr-ft-frow[data-ft-family]')) {
+            const w = Number((/of ([\d,]+)/.exec(b.querySelector('.sr-ft-seen-figs')?.textContent ?? '') ?? [0, '0'])[1].replace(/,/g, ''))
+            if (w > most) { most = w; best = b.getAttribute('data-ft-family') }
+          }
+          return best
+        })
+        await page.locator(`.sr-ft-frow[data-ft-family="${key}"]`).click()
+        await quietTable(page)
+        const t = await page.evaluate(() => {
+          const vw = document.documentElement.clientWidth
+          const empty = document.querySelector('.sr-ft-frow.is-off')
+          const figs = empty ? [...empty.querySelectorAll('.sr-ft-seen-figs, .sr-ft-seen-figs *')].filter(e => e.getClientRects().length > 0) : []
+          const eb = empty?.getBoundingClientRect()
+          const outside = figs.filter(f => { const r = f.getBoundingClientRect(); return r.left < eb.left - 0.5 || r.right > eb.right + 0.5 }).length
+          return { pageOver: Math.round(document.documentElement.scrollWidth - vw), figs: figs.length, outside, label: empty?.getAttribute('aria-label') ?? '' }
+        })
+        check(13, `${name} [${pass.id}] 320px 200%, the largest family open: no sideways scroll, an empty family's figures visible and labeled`,
+          t.pageOver <= 0 && t.figs > 0 && t.outside === 0 && t.label.includes(OFF_WORD.toLowerCase()),
+          `page ${t.pageOver}px over, ${t.figs} figures, ${t.outside} outside their row, label ${JSON.stringify(t.label.slice(0, 90))}`)
+      }
+    } finally { await ctx.close() }
+  }
+  console.log(`MEASURE ${name} [${pass.id}] withheld Expand all and the switch: ${rows.join('; ')}`)
+}
+
+// Leg 14 -------------------------------------------------------------------------
+// THE SET-BACK LOOK AS DRAWN (QA-11's look and grayscale halves, QA-12), light
+// and dark, in the table (a recorded family and an empty one open, a set-back
+// name at rest and under a real pointer) and in the tree at arrival: a set-back
+// name's color is the resolved `--sr-text-muted` and its weight regular; every
+// set-back text reads 4.5:1 or better on what is behind it; with color taken
+// away a set-back species is still told apart from an on-list one (its row says
+// so in words, and the two names' luminance differs), and the tree's set-back
+// branches are dashed where on-list ones are not. Broken: set-back names in the
+// on-list color, the dashes and the words removed.
+async function lookLeg(name, browser, base) {
+  const css = MODE === 'broken' ? BREAK_LOOK : ''
+  for (const theme of ['light', 'dark']) {
+    const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { css, theme })
+    try {
+      await page.locator('.sr-ft-frow[data-ft-family]:not(.is-off)').first().click()
+      await page.locator('.sr-ft-frow.is-off').first().click()
+      await quietTable(page)
+      const names = await page.evaluate(DRAWN, { sel: '#panel-family-tree .sr-ft-sp.is-off .sr-birdname-text' })
+      const texts = await page.evaluate(DRAWN, { sel: '#panel-family-tree :is(.sr-ft-sp.is-off .sr-birdname-text, .sr-ft-offword, .sr-ft-frow.is-off .sr-ft-fname .n, .sr-ft-genus.is-off b, .sr-ft-oband.is-off h3)' })
+      const words = await page.evaluate(w => {
+        const off = [...document.querySelectorAll('#panel-family-tree .sr-ft-sp.is-off')]
+        const on = [...document.querySelectorAll('#panel-family-tree .sr-ft-sp:not(.is-off)')]
+        return { off: off.length, offWith: off.filter(r => r.textContent.includes(w)).length, on: on.length, onWith: on.filter(r => r.textContent.includes(w)).length }
+      }, OFF_WORD)
+      check(14, `${name} set-back look, table, ${theme}`,
+        names.n > 0 && names.colors.length === 1 && names.colors[0] === names.muted && names.weights.every(x => Number(x) <= 400) && texts.worst >= 4.5
+          && words.off > 0 && words.offWith === words.off && words.on > 0 && words.onWith === 0 && names.textVsMuted >= 1.3,
+        `${names.n} set-back names in ${names.colors.join(', ')} (muted ${names.muted}), weight ${names.weights.join('/')}, worst text ${texts.worst} over ${texts.n}, words on ${words.offWith} of ${words.off} set-back rows and ${words.onWith} of ${words.on} on-list, luminance on-list against set-back ${names.textVsMuted}`)
+      // Under a real pointer.
+      const target = page.locator('#panel-family-tree .sr-ft-frow.is-off').nth(1)
+      await target.hover()
+      await page.waitForTimeout(200)
+      const hov = await page.evaluate(DRAWN, { sel: '#panel-family-tree .sr-ft-frow.is-off:hover :is(.sr-ft-fname .n, .sr-ft-fname .s, .sr-ft-seen-figs)' })
+      await page.mouse.move(1, 1)
+      check(14, `${name} set-back look, hovered family row, ${theme}`, hov.n > 0 && hov.worst >= 4.5, `${hov.n} texts, worst ${hov.worst}`)
+      // The tree at arrival.
+      await showView(page, 'Tree')
+      await page.waitForTimeout(300)
+      const tree = await page.evaluate(DRAWN, { sel: '#panel-family-tree .sr-ft-node.is-off .sr-ft-nm' })
+      const dash = await page.evaluate(() => {
+        const of = sel => [...document.querySelectorAll(sel)].filter(p => (p.getAttribute('d') ?? '') !== '').map(p => getComputedStyle(p).strokeDasharray)
+        return { off: of('#panel-family-tree .sr-ft-edges .e-line-off, #panel-family-tree .sr-ft-edges .e-path-off'), on: of('#panel-family-tree .sr-ft-edges .e-line, #panel-family-tree .sr-ft-edges .e-path') }
+      })
+      check(14, `${name} set-back look, tree at arrival, ${theme}`,
+        tree.n > 0 && tree.colors.every(c => c === tree.muted) && tree.worst >= 4.5 && dash.off.length > 0 && dash.off.every(d => d !== 'none' && d !== '') && dash.on.length > 0 && dash.on.every(d => d === 'none' || d === ''),
+        `${tree.n} set-back labels in ${tree.colors.join(', ')}, worst ${tree.worst}; set-back edges ${[...new Set(dash.off)].join('/')}, on-list ${[...new Set(dash.on)].join('/')}`)
+    } finally { await ctx.close() }
+  }
+}
+
+// Leg 15 -------------------------------------------------------------------------
+// THE ESTIMATED HEIGHT AND THE REVEAL (QA-46, schema 6.5): with every family
+// open, a sweep from the top of the page to the bottom in steps (standing in
+// for a scrollbar drag) sees the tab issue no scroll of its own, and the page's
+// scroll height at every step within ESTIMATE_TOLERANCE of its height once
+// every block is laid out, in each form the estimate serves: Names on Both
+// (the fitted form), Common and Scientific, with media marks, and the narrow
+// form at 320px and 200%. Then, on a fresh page with the lower blocks never
+// drawn, a Find reveal of the last species in sequence ends with focus inside
+// its row and the row in the window; the largest single shift while scrolling
+// back up is recorded per engine. The same sweep with the option off issues no
+// scroll. Broken: the estimate held to a constant.
+const SPY = `(() => {
+  window.__ftSpy = 0
+  const wrap = (o, k) => { const f = o[k]; if (typeof f !== 'function') return; o[k] = function (...a) { if (!window.__ftSweeping) window.__ftSpy++; return f.apply(this, a) } }
+  for (const k of ['scrollIntoView', 'scrollTo', 'scrollBy']) wrap(Element.prototype, k)
+  for (const k of ['scrollTo', 'scrollBy', 'scroll']) wrap(window, k)
+})()`
+const SWEEP = async () => {
+  const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+  const se = document.scrollingElement
+  window.__ftSweeping = true
+  window.scrollTo(0, 0)
+  window.__ftSweeping = false
+  await frame()
+  window.__ftSpy = 0
+  const heights = []
+  for (let i = 0; i <= 40; i++) {
+    window.__ftSweeping = true
+    window.scrollTo(0, (se.scrollHeight - innerHeight) * i / 40)
+    window.__ftSweeping = false
+    await frame()
+    heights.push(se.scrollHeight)
+  }
+  const spy = window.__ftSpy
+  const style = document.createElement('style')
+  style.textContent = '.sr-ft-open { content-visibility: visible !important; }'
+  document.head.appendChild(style)
+  await frame()
+  const full = se.scrollHeight
+  style.remove()
+  await frame()
+  const dev = Math.max(...heights.map(h => Math.abs(h - full) / full))
+  return { spy, full, dev: Math.round(dev * 10000) / 10000, first: heights[0] }
+}
+const ESTIMATE_FORMS = [
+  { id: 'Both, wide', names: 'Both', ml: false, w: 1440, s: 1 },
+  { id: 'Common, wide', names: 'Common', ml: false, w: 1440, s: 1 },
+  { id: 'Scientific, wide', names: 'Scientific', ml: false, w: 1440, s: 1 },
+  { id: 'Both, media marks', names: 'Both', ml: true, w: 1440, s: 1 },
+  { id: 'Both, narrow (320px, 200%)', names: 'Both', ml: false, w: 320, s: 2 },
+]
+async function estimateLeg(name, browser, base) {
+  const css = MODE === 'broken' ? BREAK_ESTIMATE : ''
+  const rows = []
+  for (const f of ESTIMATE_FORMS) {
+    const { ctx, page } = await openRest(browser, base, { width: f.w, height: 900 }, { css, script: SPY, ml: f.ml ? HANDFUL_ML : null, scale: f.s })
+    try {
+      if (f.names !== 'Both') { await page.locator('.sr-ft-namesseg').getByRole('button', { name: f.names, exact: true }).click(); await quietTable(page) }
+      await expandAllRows(page)
+      const r = await page.evaluate(SWEEP)
+      rows.push(`${f.id}: ${(r.dev * 100).toFixed(2)}% (${r.first} at the top against ${r.full} laid out), ${r.spy} tab scrolls`)
+      check(15, `${name} estimated height, ${f.id}`, r.dev <= ESTIMATE_TOLERANCE && r.spy === 0, `${(r.dev * 100).toFixed(2)}% against ${ESTIMATE_TOLERANCE * 100}%, ${r.spy} scrolls the tab issued`)
+    } finally { await ctx.close() }
+  }
+  // The option off: the same sweep, no scroll of the tab's own.
+  {
+    const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { css, script: SPY, on: false })
+    try {
+      await expandAllRows(page)
+      const r = await page.evaluate(SWEEP)
+      check(15, `${name} option off: the sweep issues no scroll`, r.spy === 0, `${r.spy} scrolls`)
+    } finally { await ctx.close() }
+  }
+  // The reveal of the last species from the top, then back up.
+  {
+    const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { css, script: SPY })
+    try {
+      await expandAllRows(page)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.waitForTimeout(200)
+      await page.getByRole('combobox', { name: 'Find a species, genus, family, or order' }).fill(LAST_SPECIES)
+      await page.getByRole('listbox').getByRole('option').first().click()
+      await page.waitForFunction(n => {
+        const row = document.activeElement?.closest('.sr-ft-sp')
+        return row?.querySelector('.sr-birdname-text')?.textContent === n
+      }, LAST_SPECIES, { timeout: 30_000 }).catch(() => null)
+      await page.waitForTimeout(300)
+      const at = await page.evaluate(n => {
+        const row = document.activeElement?.closest('.sr-ft-sp')
+        const r = row?.getBoundingClientRect()
+        return { inRow: row?.querySelector('.sr-birdname-text')?.textContent === n, inView: r ? r.top >= 0 && r.bottom <= innerHeight : false, tag: document.activeElement?.tagName, rowTab: row?.hasAttribute('tabindex') ?? null }
+      }, LAST_SPECIES)
+      const shift = await page.evaluate(async () => {
+        const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+        let most = 0
+        for (let i = 0; i < 20; i++) {
+          const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2)
+          if (!el) break
+          const before = el.getBoundingClientRect().top
+          window.__ftSweeping = true
+          window.scrollBy(0, -600)
+          window.__ftSweeping = false
+          await frame()
+          if (!el.isConnected) continue
+          most = Math.max(most, Math.abs(el.getBoundingClientRect().top - (before + 600)))
+        }
+        return Math.round(most)
+      })
+      rows.push(`reveal of ${LAST_SPECIES}: focus in its row ${at.inRow}, in the window ${at.inView}; largest shift scrolling back up ${shift}px`)
+      check(15, `${name} a Find reveal of the last species from the top`, at.inRow && at.inView && at.tag === 'A' && at.rowTab === false,
+        `focus in its row ${at.inRow} on ${at.tag}, in the window ${at.inView}, row tabindex ${at.rowTab}`)
+    } finally { await ctx.close() }
+  }
+  console.log(`MEASURE ${name} estimate (tolerance ${ESTIMATE_TOLERANCE * 100}%): ${rows.join('; ')}`)
+}
+
+// Leg 16 -------------------------------------------------------------------------
+// THE TREE WITH THE OPTION (QA-39, QA-16, QA-17, QA-26): the mounted marks never
+// exceed the layout's own clamp at arrival, after the tree's Expand all, across
+// a zoom-and-scroll sweep and across the toggle both ways, at the handful and
+// at every species; an on-list leaf made active keeps its offset in the box
+// within one pixel across the toggle on and off; a Find reveal of an off-list
+// species in the tree makes it the active node, in view; on the phone tier the
+// still's name gains the copy module's suffix with the option on and not off.
+// Broken: the box scrolled after each toggle.
+const MOUNTED = () => document.querySelectorAll('#panel-family-tree .sr-ft-box :is(.sr-ft-node, .sr-ft-bundle)').length
+const ACTIVE = () => {
+  const box = document.querySelector('#panel-family-tree .sr-ft-box')
+  const id = box?.getAttribute('aria-activedescendant')
+  const el = id ? document.getElementById(id) : null
+  if (!el) return null
+  const b = box.getBoundingClientRect(), r = el.getBoundingClientRect()
+  return { name: el.querySelector('.sr-ft-nm')?.textContent ?? el.textContent, top: Math.round((r.top - b.top) * 100) / 100, inBox: r.bottom > b.top && r.top < b.bottom }
+}
+async function treeLeg(name, browser, base) {
+  const script = MODE === 'broken' ? BREAK_PLACE : ''
+  const rows = []
+  for (const [label, csv] of [['a handful', HANDFUL_CSV], ['every species', FIVE_CSV]]) {
+    const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { script, view: 'Tree', csv })
+    try {
+      rows.push(`${label}: ${await mountedSweep(name, label, page)}`)
+      if (csv !== HANDFUL_CSV) continue
+      const find = page.getByRole('combobox', { name: 'Find a species, genus, family, or order' })
+      // QA-26 in the tree: an off-list species found, made active and in view.
+      await find.fill(LAST_SPECIES)
+      await page.getByRole('listbox').getByRole('option').first().click()
+      const a3 = await steadyActive(page)
+      check(16, `${name} a Find reveal of an off-list species in the tree`, a3 !== null && a3.name.includes(LAST_SPECIES) && a3.inBox, `${a3?.name}, in the box ${a3?.inBox}`)
+    } finally { await ctx.close() }
+  }
+  // QA-16: an on-list leaf made active keeps its offset in the box across the
+  // toggle. On the default roster of every eighth species, so the tree is
+  // taller than its box in both option states and the place is a scroll the
+  // tab sets, not where a short tree happens to lie.
+  {
+    const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { script, view: 'Tree', csv: CSV })
+    try {
+      const find = page.getByRole('combobox', { name: 'Find a species, genus, family, or order' })
+      await find.fill(SPECIES[Math.floor(SPECIES.length / 2)][0])
+      await page.getByRole('listbox').getByRole('option').first().click()
+      const sw = page.getByRole('switch', { name: REST_LABEL })
+      const a0 = await steadyActive(page)
+      await sw.click()
+      const a1 = await steadyActive(page)
+      await sw.click()
+      const a2 = await steadyActive(page)
+      check(16, `${name} the tree keeps its place across the toggle, off then on`, a0 !== null && a0.inBox && a1?.name === a0.name && a2?.name === a0.name && Math.abs(a1.top - a0.top) <= 1 && Math.abs(a2.top - a0.top) <= 1,
+        `${a0?.name} at ${a0?.top}px, then ${a1?.name} at ${a1?.top}px, then ${a2?.name} at ${a2?.top}px`)
+    } finally { await ctx.close() }
+  }
+  // QA-17: the phone still's name.
+  {
+    const { ctx, page } = await openRest(browser, base, { width: 390, height: 844 }, { on: false, view: 'Tree' })
+    try {
+      const nameOf = () => page.evaluate(() => {
+        const s = document.querySelector('#panel-family-tree .sr-ft-boxwrap.is-still')
+        return s?.getAttribute('aria-label') ?? s?.querySelector('[role="img"]')?.getAttribute('aria-label') ?? null
+      })
+      const steady = async want => { for (let i = 0; i < 40; i++) { const n = await nameOf(); if (n !== null && want(n)) return n; await page.waitForTimeout(150) } return nameOf() }
+      const off = await steady(() => true)
+      await page.getByRole('switch', { name: REST_LABEL }).click()
+      const on = await steady(n => n !== off)
+      check(16, `${name} the phone still's name with the option off and on`, off !== null && on === off + STILL_SUFFIX, `off ${JSON.stringify(off)}, on ${JSON.stringify(on)}`)
+    } finally { await ctx.close() }
+  }
+  console.log(`MEASURE ${name} tree, most marks mounted against ${MOUNTED_MAX}: ${rows.join('; ')}`)
+}
+/** The active node once it has stopped moving: two reads 300 ms apart agree (a reveal scrolls in steps). */
+async function steadyActive(page) {
+  let prev = null
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(300)
+    const a = await page.evaluate(ACTIVE)
+    if (a !== null && prev !== null && a.name === prev.name && Math.abs(a.top - prev.top) < 0.5) return a
+    prev = a
+  }
+  return prev
+}
+async function mountedSweep(name, label, page) {
+  const reads = [await page.evaluate(MOUNTED)]
+  await page.locator('.sr-ft-tools').getByRole('button', { name: 'Expand all', exact: true }).click()
+  await page.waitForTimeout(600)
+  reads.push(await page.evaluate(MOUNTED))
+  for (let i = 0; i < 6; i++) {
+    await page.locator('.sr-ft-tools').getByRole('button', { name: 'Zoom in', exact: true }).click()
+    await page.evaluate(k => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); b.scrollTop = b.scrollHeight * k / 6 }, i)
+    await page.waitForTimeout(200)
+    reads.push(await page.evaluate(MOUNTED))
+  }
+  const sw = page.getByRole('switch', { name: REST_LABEL })
+  await sw.click(); await page.waitForTimeout(600); reads.push(await page.evaluate(MOUNTED))
+  await sw.click(); await page.waitForTimeout(600); reads.push(await page.evaluate(MOUNTED))
+  const most = Math.max(...reads)
+  check(16, `${name} the tree's mounted marks stay under the clamp, ${label}`, most <= MOUNTED_MAX && Math.min(...reads) > 0, `most ${most} of ${MOUNTED_MAX} across ${reads.length} states`)
+  return `${most} (${reads.join(', ')})`
+}
+
 // -- The run --------------------------------------------------------------------
 
 const threshold = await captionThreshold()
@@ -1311,8 +1923,14 @@ let passCount = 0
 // widths and four scales per face, leg 7 two widths and four scales plus its
 // four box floors per face, leg 8 two widths and four scales per face. The text legs' counts are
 // set once the faces each engine offers are known (below).
+// Legs 11 to 16 (Show the rest of the tree): one reading per world-table
+// control; seven network moments; per face, two checks at each of four
+// settings in two themes and two once; three looks in two themes; five
+// estimate forms, the option off and a reveal; two mounted sweeps, the place,
+// the tree's reveal and the still's name.
 const PER_ENGINE = [8, 8, 26, 8, 8, 2 * HEADLINE_WIDTHS.length * 4, 12, 8,
-  NAMES_STATES.length * (NARROW_WIDTHS.length * 4 + 1), NAMES_STATES.length * TABLET_WIDTHS.length + HOVER_CHECKS]
+  NAMES_STATES.length * (NARROW_WIDTHS.length * 4 + 1), NAMES_STATES.length * TABLET_WIDTHS.length + HOVER_CHECKS,
+  WORLD_CONTROLS.length, 7, 2 * LIMIT_CONFIGS.length * 2 + 2, 3 * 2, ESTIMATE_FORMS.length + 2, 5]
 const EXPECTED = PER_ENGINE.map(() => 0)
 try {
   for (const [name, engine] of ENGINES) {
@@ -1325,7 +1943,7 @@ try {
       if (has && !FALLBACK_SHIPPED) console.log(`MEASURE ${name} face: the fallback here is not a face a shipped platform draws, so the text legs measured ${STACK.first} only`)
       passCount += passes.length
       PER_ENGINE.forEach((n, i) => {
-        if (LEGS_RUN.includes(i + 1)) EXPECTED[i] += n * ([1, 3, 5, 6, 7, 8, 9].includes(i) ? passes.length : 1)
+        if (LEGS_RUN.includes(i + 1)) EXPECTED[i] += n * ([1, 3, 5, 6, 7, 8, 9, 12].includes(i) ? passes.length : 1)
       })
       if (LEGS_RUN.includes(1)) await focusLeg(name, browser, base)
       for (const pass of passes) {
@@ -1342,7 +1960,17 @@ try {
         if (LEGS_RUN.includes(8)) await stillLeg(name, browser, base, pass)
         if (LEGS_RUN.includes(9)) await narrowLeg(name, browser, base, pass)
         if (LEGS_RUN.includes(10)) await familyNamesLeg(name, browser, base, pass)
+        if (LEGS_RUN.includes(13)) await limitLeg(name, browser, base, pass)
       }
+      if (LEGS_RUN.includes(11)) await worldLeg(name, browser, base)
+      if (LEGS_RUN.includes(12)) await networkLeg(name, browser, base)
+      if (LEGS_RUN.includes(14)) await lookLeg(name, browser, base)
+      if (LEGS_RUN.includes(15)) await estimateLeg(name, browser, base)
+      if (LEGS_RUN.includes(16)) await treeLeg(name, browser, base)
+      // The option legs serve their own rosters; the next engine's legs 1 to 10 read the default.
+      servedCsv = CSV
+      servedMl = null
+      servedCodes = false
     } finally {
       await browser.close()
     }
@@ -1353,7 +1981,8 @@ try {
 
 const seconds = Math.round((Date.now() - started) / 1000)
 const LEGS = ['focus at a limit', 'tools row captions', 'still and round trip', 'table at phone widths', 'a failed family asset',
-  'headline tile against tile', 'Find beside Exit', 'the still\'s figures whole', 'the table\'s narrow form', 'family names whole at 100%, and the hovered row']
+  'headline tile against tile', 'Find beside Exit', 'the still\'s figures whole', 'the table\'s narrow form', 'family names whole at 100%, and the hovered row',
+  'the table at world size', 'the network in the browser', 'the withheld Expand all and the switch', 'the set-back look as drawn', 'the estimated height and the reveal', 'the tree with the option']
 for (let i = 0; i < LEGS.length; i++) {
   if (!LEGS_RUN.includes(i + 1)) continue
   const full = legMeasured[i] === EXPECTED[i]
@@ -1363,6 +1992,7 @@ for (let i = 0; i < LEGS.length; i++) {
 console.log(`MEASURE faces: ${passCount} engine-face passes, ${facesChecked} face assertions`)
 const hermetic = thirdParty.length === 0
 console.log(`${hermetic ? 'PASS' : 'FAIL'}  no request left the page for a third party  ${thirdParty.length} backend-forwarded third-party paths answered by the stub (${[...new Set(thirdParty)].slice(0, 5).join(', ')}); ${refusedHosts} requests to other hosts refused in the browser`)
+console.log(`MEASURE the run took ${seconds} s against run.mjs's budget for this file; the line ${FRAME_LINE_MS} ms, the estimate's tolerance ${ESTIMATE_TOLERANCE * 100}%`)
 console.log(`MEASURE the tab's codes batch: ${taxonomyCalls.length} /taxonomy requests answered by the stub with a 404 (legs 1 to 8), ${codesAnswered} codes batches answered from the bundled taxonomy (legs 9 and 10)`)
 if (!hermetic) failures.push('a backend-forwarded third-party path was asked for')
 if (MODE === 'fixed') {
