@@ -1512,7 +1512,7 @@ async function worldLeg(name, browser, base) {
     }
     /** A control read several times: its median gated, every reading and the count over printed. */
     const gateMedian = (label, gaps, why) => {
-      const median = medianOf(gaps)
+      const median = Math.round(medianOf(gaps) * 100) / 100
       const over = gaps.filter(g => g > FRAME_LINE_MS).length
       rows.push(`${label} ${gaps.join(', ')} (median ${median}, ${over} of ${gaps.length} over)`)
       if (LINE_GATES) check(11, `${name} world table: ${label}, the median of ${gaps.length} under the line (${why}: ${over} of ${gaps.length} over)`, median <= FRAME_LINE_MS, `median ${median} ms against ${FRAME_LINE_MS}; readings ${gaps.join(', ')}`)
