@@ -78,9 +78,11 @@
 //  11 to 16. SHOW THE REST OF THE TREE (family-tree-unseen-branches schema 6.7,
 //      7 and 15.2), over a roster of six species with the option on, so the
 //      whole classification is in the table and the tree: 11 each control's
-//      longest frame gap at world size against FRAME_LINE_MS (for Names, the
-//      switch to the tree, back to the table and Collapse all, the median of
-//      six readings); 12 the network
+//      longest frame gap at world size against FRAME_LINE_MS (Names and the
+//      switch to the tree on every one of six readings; back to the table and
+//      Collapse all on the median of six, and Collapse all on every reading
+//      at QA-38's ceiling), and each control's completion against the run's
+//      own Expand all; 12 the network
 //      in the browser (a toggle makes only its one setting write; favicons
 //      counted apart); 13 the withheld Expand all with the capability predicate
 //      forced false (its reason line, contrast as drawn, the description) and
@@ -93,8 +95,9 @@
 //      Each has its forced defect under --expect-broken, listed with the legs.
 //      GITHUB DOES NOT TIME LEG 11: its 150 ms line gates locally only; with
 //      `CI` true or SR_SKIP_LOCAL_ONLY_TIMING set it prints every frame gap
-//      and asserts only that each control completes and the table settles
-//      (testing.md v1.0.75, D-78).
+//      and asserts only that each control completes and the table settles,
+//      and each control's completion bound, a same-run quotient rather than a
+//      wall-clock line (testing.md v1.0.75, D-78, D-91).
 //      It is the only leg of the file that reads a wall clock, so under CI its
 //      forced defect (containment removed) is not seen; CI runs no
 //      --expect-broken. Checks a leg's one defect does not reach, and so were
@@ -1355,6 +1358,16 @@ const loadNow = () => loadavg().map(x => x.toFixed(2)).join(' ')
 
 // The forced defects of --expect-broken, one per leg.
 const BREAK_WORLD = '.sr-ft-open { content-visibility: visible !important; contain-intrinsic-block-size: none !important; }'
+/** Leg 11's second defect, for its completion bound: the first removal of
+ *  species rows after a two-second quiet holds the page for 5 s, a teardown
+ *  that stalls as one run of D-85 did. Mounting is untouched. */
+const BREAK_TEARDOWN = `new MutationObserver(l => {
+  let gone = false
+  for (const m of l) for (const n of m.removedNodes) if (n.nodeType === 1 && (n.matches('.sr-ft-sp') || n.querySelector('.sr-ft-sp'))) gone = true
+  if (!gone || performance.now() - (window.__ftStall ?? -1e9) < 2000) return
+  const t = performance.now(); while (performance.now() - t < 5000) { /* held */ }
+  window.__ftStall = performance.now()
+}).observe(document, { subtree: true, childList: true })`
 const BREAK_NETWORK = `document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('[role="switch"]')) fetch('/taxonomy/codes', { method: 'POST', headers: { 'content-type': 'application/json', 'X-SnowRaven-Request': '1' }, body: '{"species":[]}' }) }, true)`
 const BREAK_LIMIT_CSS = '.sr-ft-limit { white-space: nowrap !important; color: var(--sr-border-subtle) !important; } .sr-ft-resttoggle { min-width: 26rem !important; }'
 const BREAK_LIMIT_SCRIPT = `new MutationObserver(() => { for (const b of document.querySelectorAll('[aria-describedby]')) if (b.textContent === 'Expand all') b.removeAttribute('aria-describedby') }).observe(document.documentElement, { subtree: true, childList: true, attributes: true })`
@@ -1375,13 +1388,14 @@ const NO_CONTAINMENT = `(() => { const s = CSS.supports.bind(CSS); CSS.supports 
 /** A frame-gap recorder and a mutation count, installed once per page. */
 const RECORDER = () => {
   if (window.__ftRec) return
-  const s = window.__ftRec = { on: false, max: 0, last: 0, muts: 0 }
+  const s = window.__ftRec = { on: false, max: 0, last: 0, muts: 0, t0: 0, lastMut: 0 }
   const loop = t => { if (s.on && s.last > 0) s.max = Math.max(s.max, t - s.last); s.last = t; requestAnimationFrame(loop) }
   requestAnimationFrame(loop)
-  // Only a count of mutation records, for the settle wait: counting the rows
-  // in each batch ran inside the frames being timed and added to them (about
-  // 17 ms on the median switch back to the table in WebKit, D-82).
-  new MutationObserver(l => { s.muts += l.length }).observe(document.body, { subtree: true, childList: true, attributes: true })
+  // Only a count of mutation records, for the settle wait, and the time of the
+  // last one, for the control's completion: counting the rows in each batch
+  // ran inside the frames being timed and added to them (about 17 ms on the
+  // median switch back to the table in WebKit, D-82).
+  new MutationObserver(l => { s.muts += l.length; if (s.on) s.lastMut = performance.now() }).observe(document.body, { subtree: true, childList: true, attributes: true })
 }
 /** Settled: nothing in the table busy and no DOM change for 400 ms. */
 async function quietTable(page) {
@@ -1398,13 +1412,14 @@ async function quietTable(page) {
 async function gapOf(page, action) {
   return (await stepOf(page, action)).gap
 }
-/** The longest frame gap from an action until the table has settled. */
+/** The longest frame gap from an action until the table has settled, and the
+ *  time from the action to the last DOM change it made (its completion). */
 async function stepOf(page, action) {
   await quietTable(page)
-  await page.evaluate(() => { const s = window.__ftRec; s.on = true; s.max = 0; s.last = 0 })
+  await page.evaluate(() => { const s = window.__ftRec; s.on = true; s.max = 0; s.last = 0; s.t0 = performance.now(); s.lastMut = s.t0 })
   await action()
   await quietTable(page)
-  return page.evaluate(() => { const s = window.__ftRec; s.on = false; return { gap: Math.round(s.max * 10) / 10 } })
+  return page.evaluate(() => { const s = window.__ftRec; s.on = false; return { gap: Math.round(s.max * 10) / 10, done: Math.round(s.lastMut - s.t0) } })
 }
 /** The option leg's page: the handful roster, the table, the recorder, and the option on unless asked not to. */
 async function openRest(browser, base, viewport, { scale = 1, css = '', script = '', ml = null, on = true, view = 'Table', theme = null, csv = HANDFUL_CSV } = {}) {
@@ -1451,13 +1466,19 @@ const DRAWN = ({ sel }) => {
 
 // Leg 11 -------------------------------------------------------------------------
 // THE TABLE AT WORLD SIZE (schema 6.7, QA-38's real-engine half), at 1440 by
-// 900 and 100% text, every face loaded first. Two kinds of check:
+// 900 and 100% text, every face loaded first. Three kinds of check:
 //  - STRUCTURAL, gated everywhere: each control completes and the table
 //    settles (nothing busy, no DOM change for 400 ms) within its timeout. The
 //    row plan's per-commit budgets are held by `familyTreeRows.test.ts` and
 //    `FamilyTreeRollup.test.tsx`: a mutation batch is not a commit (D-78), and
 //    counting the rows in each batch ran inside the frames being timed and
 //    lengthened them (D-82), so the leg counts none.
+//  - THE COMPLETION BOUND, gated everywhere: each control's completion (from
+//    the press to its last DOM change) at or under a share of the same run's
+//    first Expand all (COMPLETION_SHARE), a same-run quotient, so a slower
+//    machine moves both sides; it is not the frame line. A teardown that
+//    stalls for seconds (one run of D-85 read 5 to 22 s from the second sort
+//    on) fails it on any machine (D-91). Its own defect: BREAK_TEARDOWN.
 //  - THE LINE, gated locally only: each control's longest frame gap at or under
 //    FRAME_LINE_MS. GitHub's shared two-core runner does not read a frame gap
 //    steadily, and a wall-clock row blocks GitHub only in a form that reads
@@ -1470,11 +1491,15 @@ const DRAWN = ({ sel }) => {
 // second or more fell on one reading at a fixed place in the sequence, which a
 // median cannot see (D-85, D-86). The switch to the tree, back to the table
 // and Collapse all are read CYCLE_READINGS times each (a cycle of the three
-// with an untimed Expand all between) and gate locally on the median of their
-// readings (D-82), so their rare long frame is recorded at its real rate; for
-// those three "every reading" is not met, by D-82's stated residual. Every
-// reading and the count over the line are printed, and nothing is read again.
-// Broken: containment removed (QA-38's control leg).
+// with an untimed Expand all between): the switch to the tree gates on every
+// reading, since the PRD's limit does not cover it (QA-38 as amended); back
+// to the table and Collapse all gate on the median of their readings at the
+// line (D-82), and Collapse all on every reading at or under CEILING_MS, the
+// ceiling QA-38 ratifies. Back to the table's readings past that ceiling are
+// printed and not gated: a WebKit collection that can fall on its remount of
+// every row is a known limit (D-90). Every reading, the count over the line
+// and the count past the ceiling are printed, and nothing is read again.
+// Broken: containment removed (QA-38's control leg) and the slowed teardown.
 const LINE_GATES = process.env.CI !== 'true' && !process.env.SR_SKIP_LOCAL_ONLY_TIMING
 const SRC_MODEL = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeModel.ts'), 'utf8')
 const SRC_ROWS = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeRows.ts'), 'utf8')
@@ -1485,9 +1510,24 @@ const NAMES_CYCLE = ['Scientific', 'Both', 'Common', 'Both', 'Scientific', 'Both
 const NAMES_READINGS = NAMES_CYCLE.length
 const CYCLE = ['view: the tree', 'view: the table', 'Collapse all']
 const CYCLE_READINGS = 6
+/** QA-38's ceiling for the two controls its limit covers: three times the line. */
+const CEILING_MS = 3 * FRAME_LINE_MS
+const MEDIAN_GATED = ['view: the table', 'Collapse all']
+/** The median-gated controls whose every reading also gates at CEILING_MS;
+ *  back to the table's are printed (D-90's known limit). */
+const CEILING_GATED = ['Collapse all']
+/** A control's completion against the same run's first Expand all, at most
+ *  (D-91). Read in WebKit over six runs: the switch back to the table mounts
+ *  every row again (0.96 to 2.07 of it), a sort tears down and mounts them
+ *  all (1.19 to 1.36), a Names change updates them all (0.73 to 0.87), and
+ *  every other control does far less (the switch to the tree and Collapse all
+ *  0.10 to 0.25, the option 0.01 to 0.04). A teardown held for 5 s exceeds
+ *  its share at that Expand all's length of 4 to 6 s. */
+const COMPLETION_SHARE = { mount: 3, sort: 2, names: 1.5, other: 0.5 }
+const shareOf = label => (label === 'view: the table' ? COMPLETION_SHARE.mount : label.startsWith('Sort') ? COMPLETION_SHARE.sort : label.startsWith('Names') ? COMPLETION_SHARE.names : COMPLETION_SHARE.other)
 const medianOf = gaps => { const s = [...gaps].sort((a, b) => a - b); return (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 }
 async function worldLeg(name, browser, base) {
-  const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { css: MODE === 'broken' ? BREAK_WORLD : '', on: false })
+  const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { css: MODE === 'broken' ? BREAK_WORLD : '', script: MODE === 'broken' ? BREAK_TEARDOWN : '', on: false })
   try {
     // Every face the page can draw is loaded before the first reading, so no
     // reading includes a face's first use (D-75).
@@ -1507,10 +1547,12 @@ async function worldLeg(name, browser, base) {
     }
     const load0 = loadNow()
     const rows = []
+    const done = []
     const one = async (label, action) => {
-      const r = await stepOf(page, action).then(x => ({ ...x, settled: true }), e => ({ gap: NaN, settled: false, error: String(e).slice(0, 120) }))
+      const r = await stepOf(page, action).then(x => ({ ...x, settled: true }), e => ({ gap: NaN, done: NaN, settled: false, error: String(e).slice(0, 120) }))
       check(11, `${name} world table: ${label} completes and the table settles`, r.settled,
-        r.settled ? `longest frame gap ${r.gap} ms (the plan's per-commit budgets, ${MOUNT_BUDGET} rows mounted and ${TEARDOWN_BUDGET} removed, are held by the unit suites)` : r.error)
+        r.settled ? `longest frame gap ${r.gap} ms, done in ${r.done} ms (the plan's per-commit budgets, ${MOUNT_BUDGET} rows mounted and ${TEARDOWN_BUDGET} removed, are held by the unit suites)` : r.error)
+      done.push({ label, ms: r.done })
       return r
     }
     /** A control read several times: every reading gated (Names, D-86), every reading and the count over printed. */
@@ -1519,12 +1561,17 @@ async function worldLeg(name, browser, base) {
       rows.push(`${label} ${gaps.join(', ')} (longest ${Math.max(...gaps)}, ${over} of ${gaps.length} over)`)
       if (LINE_GATES) check(11, `${name} world table: ${label}, every one of ${gaps.length} readings under the line (${why}: ${over} of ${gaps.length} over)`, over === 0 && gaps.every(Number.isFinite), `longest ${Math.max(...gaps)} ms against ${FRAME_LINE_MS}; readings ${gaps.join(', ')}`)
     }
-    /** A control read several times: its median gated, every reading and the count over printed. */
+    /** A control read several times: its median gated at the line and every
+     *  reading at the ceiling, every reading and the count over printed. */
     const gateMedian = (label, gaps, why) => {
       const median = Math.round(medianOf(gaps) * 100) / 100
       const over = gaps.filter(g => g > FRAME_LINE_MS).length
-      rows.push(`${label} ${gaps.join(', ')} (median ${median}, ${over} of ${gaps.length} over)`)
-      if (LINE_GATES) check(11, `${name} world table: ${label}, the median of ${gaps.length} under the line (${why}: ${over} of ${gaps.length} over)`, median <= FRAME_LINE_MS, `median ${median} ms against ${FRAME_LINE_MS}; readings ${gaps.join(', ')}`)
+      const past = gaps.filter(g => !(g <= CEILING_MS)).length
+      rows.push(`${label} ${gaps.join(', ')} (median ${median}, ${over} of ${gaps.length} over, ${past} past ${CEILING_MS})`)
+      if (LINE_GATES) {
+        check(11, `${name} world table: ${label}, the median of ${gaps.length} under the line (${why}: ${over} of ${gaps.length} over)`, median <= FRAME_LINE_MS, `median ${median} ms against ${FRAME_LINE_MS}; readings ${gaps.join(', ')}`)
+        if (CEILING_GATED.includes(label)) check(11, `${name} world table: ${label}, every one of ${gaps.length} readings at or under ${CEILING_MS} ms (QA-38's ceiling: ${past} past it)`, past === 0, `longest ${Math.max(...gaps)} ms against ${CEILING_MS}; readings ${gaps.join(', ')}`)
+      }
     }
     for (const c of WORLD_CONTROLS) {
       if (c === 'option off') {
@@ -1535,7 +1582,10 @@ async function worldLeg(name, browser, base) {
           for (const k of CYCLE) gaps[k].push((await one(k, act[k])).gap)
           if (i < CYCLE_READINGS - 1) { await act['Expand all'](); await quietTable(page) }
         }
-        for (const k of CYCLE) gateMedian(k, gaps[k], 'D-82')
+        for (const k of CYCLE) {
+          if (MEDIAN_GATED.includes(k)) gateMedian(k, gaps[k], 'D-82')
+          else gateEvery(k, gaps[k], 'QA-38')
+        }
       }
       const r = await one(c, act[c])
       rows.push(`${c} ${r.gap}`)
@@ -1547,7 +1597,16 @@ async function worldLeg(name, browser, base) {
         gateEvery(`Names (${NAMES_CYCLE.join(', ')})`, gaps, 'D-86')
       }
     }
+    // The completion bound, gated in every mode (D-91), on every reading but
+    // the first Expand all, the reference.
+    const ref = done.find(d => d.label === 'Expand all')?.ms ?? NaN
+    for (const d of done.filter(x => x !== done.find(y => y.label === 'Expand all'))) {
+      const limit = shareOf(d.label) * ref
+      check(11, `${name} world table: ${d.label} done within ${shareOf(d.label)} of the run's Expand all`, Number.isFinite(ref) && ref > 0 && d.ms <= limit,
+        `${d.ms} ms against ${Math.round(limit)} (${shareOf(d.label)} of ${ref})`)
+    }
     console.log(`MEASURE ${name} world table, longest frame gap (ms), load ${load0} to ${loadNow()}${LINE_GATES ? '' : ', the line printed and not asserted (CI or SR_SKIP_LOCAL_ONLY_TIMING: a frame gap does not read steady on a shared runner)'}: ${rows.join('; ')}`)
+    console.log(`MEASURE ${name} world table, done (ms from the press to the last DOM change; the bound is a share of Expand all's ${ref}): ${done.map(d => `${d.label} ${d.ms}`).join('; ')}`)
   } finally { await ctx.close() }
 }
 
@@ -2172,15 +2231,16 @@ let passCount = 0
 // four box floors per face, leg 8 two widths and four scales per face. The text legs' counts are
 // set once the faces each engine offers are known (below).
 // Legs 11 to 16 (Show the rest of the tree): one reading per world-table
-// control, six of Names and of each control in the tree-and-back cycle, and
-// the local line gates; seven network moments; per face, two checks at each of four
+// control, six of Names and of each control in the tree-and-back cycle, each
+// with its completion bound, and the local line gates and Collapse all's
+// ceiling; seven network moments; per face, two checks at each of four
 // settings in two themes and two once; three looks in two themes; five
 // estimate forms, the option off and a reveal; two mounted sweeps, the
 // tree-against-table set, the tree's reveal, the place both ways, two phone
 // reveals and the still's name.
 const PER_ENGINE = [8, 8, 26, 8, 8, 2 * HEADLINE_WIDTHS.length * 4, 12, 8,
   NAMES_STATES.length * (NARROW_WIDTHS.length * 4 + 1), NAMES_STATES.length * TABLET_WIDTHS.length + HOVER_CHECKS,
-  (WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS) + (LINE_GATES ? WORLD_CONTROLS.length + 1 + CYCLE.length : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 9]
+  2 * (WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS) - 1 + (LINE_GATES ? WORLD_CONTROLS.length + 1 + CYCLE.length + CEILING_GATED.length : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 9]
 const EXPECTED = PER_ENGINE.map(() => 0)
 try {
   for (const [name, engine] of ENGINES) {
