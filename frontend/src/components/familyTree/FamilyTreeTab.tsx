@@ -315,6 +315,18 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   const [treeSession, setTreeSession] = useState<TreeSession>(NEW_TREE_SESSION)
   const [toolsEl, setToolsEl] = useState<HTMLSpanElement | null>(null)
   const diagramApi = useRef<DiagramApi | null>(null)
+  // A Find result chosen while the tree's chunk is still loading (D-81, QA-26):
+  // held here and handed to the tree as it mounts. A newer choice replaces it;
+  // a close of full screen or a switch to the table drops it, and the tree
+  // drops one made for another model.
+  const heldFind = useRef<{ level: 0 | 1 | 2 | 3; ref: number; model: FamilyModel } | null>(null)
+  const attachDiagram = useCallback((api: DiagramApi | null) => {
+    diagramApi.current = api
+    const h = heldFind.current
+    if (api === null || h === null) return
+    heldFind.current = null
+    api.reveal(h.level, h.ref, h.model)
+  }, [])
   const hostRef = useRef<HTMLDivElement | null>(null)
   // A reveal in the table: applied once its row is mounted (the plan advancing
   // re-runs the effect until it is), then marked done.
@@ -417,6 +429,9 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   const fsActive = ready !== null && model !== null && view === 'diagram' && (model.seen.species > 0 || model.orders.length > 0)
   const fs = useMapFullscreen({ containerRef: hostRef, baseClass: 'sr-ft-host', active: fsActive })
   const { stillTier, still: fsStill, expanded: fsExpanded, open: fsOpen, toggle: fsToggle, registerToggle } = fs
+  // A held Find result is dropped when full screen closes (the still again) or
+  // the view leaves the tree (D-81).
+  useEffect(() => { if (fsStill || view !== 'diagram') heldFind.current = null }, [fsStill, view])
   if (firstView === null) setFirstView(defaultViewFor(stillTier))
 
   // -- The row plan's runner (schema 6.4) ------------------------------------------
@@ -654,7 +669,11 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
       const level = row.level === 'order' ? 0 : row.level === 'family' ? 1 : row.level === 'genus' ? 2 : 3
       // On the still, a result opens full screen and is revealed there (schema 12).
       if (fsStill) fsOpen()
-      diagramApi.current?.reveal(level, row.ref)
+      heldFind.current = null
+      if (model === null) return
+      const api = diagramApi.current
+      if (api !== null) api.reveal(level, row.ref, model)
+      else heldFind.current = { level, ref: row.ref, model }
       return
     }
     if (view === 'diagram') selectView('rollup')
@@ -909,7 +928,7 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
                 onOpen={fsOpen}
                 stillLabel={stillName(model.seen.species, model.seen.families, model.seen.orders, model.offList === true)}
                 toolsEl={toolsEl}
-                apiRef={diagramApi}
+                apiRef={attachDiagram}
                 codeFor={codeFor}
                 onOpenSpecies={onOpenSpecies}
               />

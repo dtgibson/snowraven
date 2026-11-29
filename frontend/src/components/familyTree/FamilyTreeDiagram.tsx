@@ -40,7 +40,7 @@
 // top of the tree too. Both are computed while rendering from state alone (the
 // old layout is derived again from the previous tree), never from a ref.
 
-import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink, Focus, RotateCcw, Scan, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../ui/Button'
@@ -78,8 +78,9 @@ export interface TreeSession {
 }
 
 export interface DiagramApi {
-  /** A find reveal (FR-66): open the ancestors, make it active, zoom to a line per leaf, center it, focus the tree. */
-  reveal(level: TreeLevel, ref: number): void
+  /** A find reveal (FR-66): open the ancestors, make it active, zoom to a line per leaf, center it, focus the tree.
+   *  `madeFor` is the model the result was found in; a request for another model is dropped. */
+  reveal(level: TreeLevel, ref: number, madeFor: FamilyModel): void
 }
 
 export interface FamilyTreeDiagramProps {
@@ -100,7 +101,7 @@ export interface FamilyTreeDiagramProps {
   stillLabel: string
   /** The tab toolbar's tools group, where the tree tools render. */
   toolsEl: HTMLElement | null
-  apiRef: RefObject<DiagramApi | null>
+  apiRef: Ref<DiagramApi>
   codeFor: (name: string) => string | undefined
   onOpenSpecies?: (commonName: string) => void
 }
@@ -167,8 +168,15 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
   const [fresh, setFresh] = useState<ReadonlySet<number>>(() => new Set())
   const [dragging, setDragging] = useState(false)
   const live = useRef<Live | null>(null)
-  // A reveal asked for while the tree is a still waits for the panel's box.
-  const pendingCenter = useRef<number | null>(null)
+  // A Find reveal asked for before the tree has a layout that can show it
+  // (D-81): before its first measurement, while it is the still, or before the
+  // box is re-measured at its full-screen size. It is shown at the first layout
+  // that can, and shown again, once, if the box then settles at another size
+  // (the readout that a selection adds takes height from the box in full
+  // screen), so the result is still in view. A newer request replaces it, and
+  // a close of full screen, a change of model or an unmount drops it. `at` is
+  // the box size it was last shown at, null before it has been.
+  const held = useRef<{ level: TreeLevel; ref: number; model: FamilyModel; at: Size | null } | null>(null)
 
   const tree = useMemo(() => buildDrawnTree(model), [model])
   const famOf = useMemo(() => {
@@ -221,21 +229,6 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
       if (w <= 0 || h <= 0) return
       const rem = readRem()
       setSize(s => (s !== null && s.w === w && s.h === h && s.rem === rem ? s : { w, h, rem }))
-      // A find result chosen on the still is centered once the panel's box has
-      // its size (schema 12: choosing a result on the still opens full screen).
-      const L = live.current
-      const pend = pendingCenter.current
-      if (pend === null || L === null || L.still) return
-      pendingCenter.current = null
-      const i = L.tree.byKey.get(pend)
-      if (i === undefined) return
-      const m2 = metricsFor({ rem, boxW: w, boxH: h, both: L.both, stillTier: L.stillTier })
-      const s2 = assignSlots(L.tree, L.exp, m2.form)
-      if (s2.first[i] < 0) return
-      const lo2 = kFit(m2, s2.total)
-      const k2 = Math.min(m2.kMax, Math.max(lo2, kOf(L.view, m2, s2.total), m2.line))
-      setView(viewOf(L.tree, s2, { k: k2, scrollTop: centeredScroll(s2.first[i], s2.count[i], k2, m2, s2.total), atFit: k2 === lo2 }, m2))
-      boxRef.current?.focus({ preventScroll: true })
     }
     const ro = new ResizeObserver(measure)
     ro.observe(box)
@@ -352,16 +345,15 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     const k2 = focusK(span, L.m, L.slots.total)
     place(L.slots, { k: k2, scrollTop: centeredScroll(a, span, k2, L.m, L.slots.total), atFit: k2 === kFit(L.m, L.slots.total) })
   }
-  const reveal = (level: TreeLevel, ref: number) => {
-    const L = live.current
-    if (L === null) return
+  /** The box is laid out at the size the metrics were measured at. */
+  const measured = (el: HTMLElement) => size !== null && el.clientWidth === size.w && el.clientHeight === size.h
+  const show = (L: Live, level: TreeLevel, ref: number) => {
     const i = L.tree.byKey.get(nodeKey(level, ref))
     if (i === undefined) return
     const next = withAncestorsOpen(L.tree, L.exp, i)
     L.exp = next
     setExp(next)
     setActive(nodeKey(level, ref))
-    if (L.still) { pendingCenter.current = nodeKey(level, ref); return }
     const s2 = assignSlots(L.tree, next, L.m.form)
     const lo2 = kFit(L.m, s2.total)
     const k2 = Math.min(L.m.kMax, Math.max(lo2, L.k, L.m.line))
@@ -369,9 +361,36 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     nudgeX(i)
     boxRef.current?.focus({ preventScroll: true })
   }
+  const reveal = (level: TreeLevel, ref: number, madeFor: FamilyModel) => {
+    held.current = null
+    if (madeFor !== model) return
+    const L = live.current
+    const el = boxRef.current
+    if (L === null || L.still || el === null || size === null || !measured(el)) { held.current = { level, ref, model, at: null }; return }
+    show(L, level, ref)
+    held.current = { level, ref, model, at: size }
+  }
   const revealRef = useRef(reveal)
   useLayoutEffect(() => { revealRef.current = reveal })
-  useImperativeHandle(apiRef, () => ({ reveal: (lv, r) => revealRef.current(lv, r) }), [])
+  useImperativeHandle(apiRef, () => ({ reveal: (lv, r, mf) => revealRef.current(lv, r, mf) }), [])
+  // A held request is shown at the first layout that can show it: the tree
+  // live (not the still) and its box re-measured at the size it now has; then
+  // it is done once a layout finds the box at the size it was shown at. A
+  // request made for another model never fires into this one (D-81).
+  useLayoutEffect(() => {
+    const h = held.current
+    const L = live.current
+    const el = boxRef.current
+    if (h === null) return
+    if (h.model !== model) { held.current = null; return }
+    if (L === null || L.still || el === null || size === null || !measured(el)) return
+    if (h.at !== null && h.at.w === size.w && h.at.h === size.h) { held.current = null; return }
+    held.current = { ...h, at: size }
+    show(L, h.level, h.ref)
+  })
+  // A close of full screen drops a held request: the result was asked for
+  // in full screen, and the still never shows a selection.
+  useEffect(() => { if (still) held.current = null }, [still])
 
   /** A press resolved by the box from the pressed element's index attribute. */
   const act = (target: EventTarget | null) => {

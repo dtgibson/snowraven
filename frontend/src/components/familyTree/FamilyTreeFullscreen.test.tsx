@@ -18,9 +18,7 @@ import { createRef } from 'react'
 import type { ObservationEntry } from '../../types'
 
 const H = vi.hoisted(() => {
-  let release: () => void = () => {}
-  const gate = new Promise<void>(r => { release = r })
-  return {
+  const h = {
     files: { ebird: { filename: 'MyEBirdData.csv' }, ml: null } as { ebird: unknown; ml: unknown },
     observations: [] as unknown[],
     ebirdNull: false,
@@ -29,9 +27,13 @@ const H = vi.hoisted(() => {
     setSetting: vi.fn<(key: string, value: unknown) => Promise<void>>(async () => {}),
     getFilesStatus: vi.fn(),
     phone: true,
-    gate,
-    release: () => release(),
+    gate: Promise.resolve(),
+    release: () => {},
+    /** A new closed gate, for a tab loaded in a fresh module graph. */
+    arm() { h.gate = new Promise<void>(r => { h.release = r }) },
   }
+  h.arm()
+  return h
 })
 
 vi.mock('../../lib/storage', () => ({
@@ -51,7 +53,8 @@ vi.mock('../../lib/exoticProvenanceCache', () => ({
 }))
 // The tier, read by the shared hook itself (and by the rotate note).
 vi.mock('../../lib/useIsPhone', () => ({ useIsPhone: () => H.phone }))
-// The tree's chunk, held until a row releases it.
+// The tree's chunk, held until a row releases it (the gate armed when the
+// module graph that imports it was loaded).
 vi.mock('./FamilyTreeDiagram', async importOriginal => {
   await H.gate
   return importOriginal()
@@ -62,7 +65,7 @@ import { MapTabShowingProvider, useMapFullscreen, FS_OPEN_ATTR, MAP_FS_PANEL_CLA
 import { notifyFilesChanged } from '../../lib/filesChanged'
 import { FAMILY_TREE_VIEW_SETTING } from '../../lib/familyTreeSettings'
 import { EXIT_FULLSCREEN_LABEL, EXIT_WORD } from '../../lib/mapStillCopy'
-import { ENTER_FULLSCREEN_LABEL, OPEN_TREE_LABEL, OPEN_TREE_NOTE, stillName } from '../../lib/familyTreeCopy'
+import { ENTER_FULLSCREEN_LABEL, OPEN_TREE_LABEL, OPEN_TREE_NOTE, REST_OF_TREE_LABEL, stillName } from '../../lib/familyTreeCopy'
 
 function obs(commonName: string, date: string, submissionId: string): ObservationEntry {
   return {
@@ -309,5 +312,199 @@ describe('what this build does not do (QA-99)', () => {
     expect(tab.includes('sr-navbar') || tab.includes(FS_OPEN_ATTR)).toBe(false)
     expect(tab).toContain("baseClass: 'sr-ft-host'")
     expect(tab).not.toContain('hostClassName')
+  })
+})
+
+// -- A Find result chosen before the tree can show it (D-81, QA-26) -----------
+// The phone path: a result chosen on the still opens full screen and is shown
+// there. Chosen while the tree's chunk is still loading it was dropped (in
+// 1.0.77 too, measured in both engines), so full screen opened with nothing
+// active. Now the tab holds it until the tree mounts, and the tree holds it
+// until a layout can show it: live, and re-measured at full-screen size.
+describe('a Find result chosen before the tree can show it (D-81, QA-26)', () => {
+  const choose = (text: string) => {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Find a species, genus, family, or order' }), { target: { value: text } })
+    fireEvent.mouseDown(within(screen.getByRole('listbox')).getAllByRole('option')[0])
+  }
+  const activeLabel = (t: HTMLElement) => {
+    const id = t.getAttribute('aria-activedescendant')
+    return id === null ? null : document.getElementById(id)?.getAttribute('aria-label') ?? null
+  }
+  /** The tab in a fresh module graph, so its lazy tree chunk is pending behind a new gate. */
+  async function pendingTab() {
+    H.arm()
+    vi.resetModules()
+    // A mock's module is kept across a reset, so the chunk is mocked again
+    // behind the new gate.
+    vi.doMock('./FamilyTreeDiagram', async importOriginal => {
+      await H.gate
+      return importOriginal()
+    })
+    const { FamilyTreeTab: FreshTab } = await import('./FamilyTreeTab')
+    const { MapTabShowingProvider: FreshProvider } = await import('../../lib/useMapFullscreen')
+    render(<FreshProvider value><FreshTab onGoToSettings={() => {}} showing /></FreshProvider>)
+    await waitFor(() => expect(document.querySelector('.sr-ft-glance')).not.toBeNull())
+    expect(document.querySelector('[role="tree"]')).toBeNull()
+  }
+  /** Box sizes that follow full screen, and a ResizeObserver a row fires by
+   *  hand. `selectionTakes` is the height a selection's readout takes from the
+   *  box in full screen, as it does in a real engine. */
+  function resizableLayout({ onObserve, selectionTakes = 0 }: { onObserve: boolean; selectionTakes?: number }) {
+    const live = new Set<{ cb: () => void }>()
+    const full = { h: 550 }
+    const size = (el: Element, wide: boolean) => (!el.classList.contains('sr-ft-box') ? 0
+      : el.closest(`.${MAP_FS_PANEL_CLASS}`) === null ? (wide ? 360 : 300)
+        : wide ? 390 : full.h - (el.hasAttribute('aria-activedescendant') ? selectionTakes : 0))
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return size(this, true) })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return size(this, false) })
+    vi.stubGlobal('ResizeObserver', class {
+      cb: () => void
+      constructor(cb: () => void) { this.cb = cb }
+      observe() { live.add(this); if (onObserve) queueMicrotask(() => this.cb()) }
+      disconnect() { live.delete(this) }
+    })
+    const resize = () => act(() => { for (const o of [...live]) o.cb() })
+    return Object.assign(resize, { setFullHeight: (h: number) => { full.h = h } })
+  }
+
+  it('chosen while the chunk loads: full screen opens, and once the tree draws the result is active and the tree has focus', async () => {
+    await pendingTab()
+    choose('canada goose')
+    await waitFor(() => expect(expanded()).toBe(true))
+    expect(document.querySelector('[role="tree"]')).toBeNull()
+    H.release()
+    const t = await screen.findByRole('tree')
+    await waitFor(() => expect(activeLabel(t)).toMatch(/^Species, Canada Goose/))
+    expect(document.activeElement).toBe(t)
+  })
+  it('a newer choice while the chunk loads replaces the held one', async () => {
+    H.phone = false
+    await pendingTab()
+    choose('canada goose')
+    choose('snow goose')
+    H.release()
+    const t = await screen.findByRole('tree')
+    await waitFor(() => expect(activeLabel(t)).toMatch(/^Species, Snow Goose/))
+    expect(document.activeElement).toBe(t)
+  })
+  it('closing full screen while the chunk loads drops it, even with full screen open again when the tree draws', async () => {
+    // Opened again before the chunk arrives, so the tree mounts live and only
+    // the tab's own drop can stop the earlier choice (a tree that mounts as
+    // the still drops a held request itself, the next block's row).
+    await pendingTab()
+    choose('canada goose')
+    await waitFor(() => expect(expanded()).toBe(true))
+    fireEvent.click(exits()[0])
+    await waitFor(() => expect(expanded()).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: OPEN_TREE_LABEL }))
+    await waitFor(() => expect(expanded()).toBe(true))
+    H.release()
+    const t = await screen.findByRole('tree')
+    await waitFor(() => expect(t.querySelectorAll('[role="treeitem"]').length).toBeGreaterThan(0))
+    expect(t.hasAttribute('inert')).toBe(false)
+    expect(activeLabel(t)).toBeNull()
+  })
+  it('switching to the table while the chunk loads drops it: back on the tree, nothing is chosen', async () => {
+    H.phone = false
+    await pendingTab()
+    choose('canada goose')
+    fireEvent.click(screen.getByRole('button', { name: 'Table' }))
+    H.release()
+    await act(async () => { await new Promise(res => setTimeout(res, 20)) })
+    fireEvent.click(screen.getByRole('button', { name: 'Tree' }))
+    const t = await screen.findByRole('tree')
+    await waitFor(() => expect(t.querySelectorAll('[role="treeitem"]').length).toBeGreaterThan(0))
+    expect(activeLabel(t)).toBeNull()
+  })
+
+  describe('with the tree drawn', () => {
+    beforeEach(() => H.release())
+    it('chosen on the still: held until the box is re-measured at full-screen size, then active and focused', async () => {
+      const resize = resizableLayout({ onObserve: true })
+      await readyTab()
+      await waitFor(() => expect(document.querySelector('.sr-ft-boxwrap[role="img"] [role="treeitem"]')).not.toBeNull())
+      choose('canada goose')
+      await waitFor(() => expect(expanded()).toBe(true))
+      const t = screen.getByRole('tree')
+      await waitFor(() => expect(t.hasAttribute('inert')).toBe(false))
+      // Live, but its metrics are still the still's: nothing is shown yet.
+      expect(activeLabel(t)).toBeNull()
+      await resize()
+      await waitFor(() => expect(activeLabel(t)).toMatch(/^Species, Canada Goose/))
+      expect(document.activeElement).toBe(t)
+    })
+    it('a newer choice in full screen replaces a held one', async () => {
+      const resize = resizableLayout({ onObserve: true })
+      await readyTab()
+      await waitFor(() => expect(document.querySelector('.sr-ft-boxwrap[role="img"] [role="treeitem"]')).not.toBeNull())
+      choose('canada goose')
+      await waitFor(() => expect(expanded()).toBe(true))
+      choose('snow goose')
+      await resize()
+      const t = screen.getByRole('tree')
+      await waitFor(() => expect(activeLabel(t)).toMatch(/^Species, Snow Goose/))
+    })
+    it('a box that settles at another size once the result is shown shows it again, once', async () => {
+      // In full screen the readout a selection adds takes height from the box,
+      // so a result centered in the taller box could end below the shorter one.
+      const resize = resizableLayout({ onObserve: true, selectionTakes: 60 })
+      await readyTab()
+      await waitFor(() => expect(document.querySelector('.sr-ft-boxwrap[role="img"] [role="treeitem"]')).not.toBeNull())
+      choose('canada goose')
+      await waitFor(() => expect(expanded()).toBe(true))
+      const t = screen.getByRole('tree')
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+      const onTree = () => focus.mock.contexts.filter(c => c === t).length
+      // Shown at the full-screen size; the selection then takes its readout's height.
+      await resize()
+      await waitFor(() => expect(activeLabel(t)).toMatch(/^Species, Canada Goose/))
+      expect(onTree()).toBe(1)
+      // Re-measured shorter: shown again.
+      await resize()
+      await waitFor(() => expect(onTree()).toBe(2))
+      // Done once a layout finds the size it was shown at: a later change is the user's.
+      resize.setFullHeight(430)
+      await resize()
+      await act(async () => { await new Promise(res => setTimeout(res, 20)) })
+      expect(onTree()).toBe(2)
+      expect(activeLabel(t)).toMatch(/^Species, Canada Goose/)
+    })
+    it('closing full screen before it is shown drops it', async () => {
+      const resize = resizableLayout({ onObserve: true })
+      await readyTab()
+      await waitFor(() => expect(document.querySelector('.sr-ft-boxwrap[role="img"] [role="treeitem"]')).not.toBeNull())
+      choose('canada goose')
+      await waitFor(() => expect(expanded()).toBe(true))
+      fireEvent.click(exits()[0])
+      await waitFor(() => expect(expanded()).toBe(false))
+      fireEvent.click(screen.getByRole('button', { name: OPEN_TREE_LABEL }))
+      await waitFor(() => expect(expanded()).toBe(true))
+      await resize()
+      const t = screen.getByRole('tree')
+      await waitFor(() => expect(t.querySelectorAll('[role="treeitem"]').length).toBeGreaterThan(0))
+      expect(activeLabel(t)).toBeNull()
+    })
+    it('a change of model before it is shown drops it, and the same request with no change is shown (control)', async () => {
+      for (const change of [false, true]) {
+        H.phone = false
+        const resize = resizableLayout({ onObserve: false })
+        const r = await readyTab()
+        const t = await screen.findByRole('tree')
+        // Mounted, never measured: no layout yet.
+        expect(t.querySelectorAll('[role="treeitem"]').length).toBe(0)
+        choose('canada goose')
+        if (change) {
+          fireEvent.click(screen.getByRole('switch', { name: REST_OF_TREE_LABEL }))
+          await act(async () => { await new Promise(res => setTimeout(res, 30)) })
+        }
+        await resize()
+        await waitFor(() => expect(t.querySelectorAll('[role="treeitem"]').length).toBeGreaterThan(0))
+        if (change) expect(activeLabel(t), 'dropped').toBeNull()
+        else await waitFor(() => expect(activeLabel(t), 'shown').toMatch(/^Species, Canada Goose/))
+        r.unmount()
+        vi.restoreAllMocks()
+        vi.unstubAllGlobals()
+      }
+    })
   })
 })
