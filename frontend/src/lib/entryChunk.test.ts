@@ -1277,6 +1277,50 @@ describe('entry-chunk exclusion (NFR-03 / QA-30)', () => {
     expect(hasIn(stats.files, 'components/WeatherStatsSection.tsx')).toBe(true)
   })
 
+  // -- The all-white pigeon figure (all-white-pigeon-stat NFR-08, schema 12). It
+  // rides the Statistics and Species Detail chunks, both lazy, so none of its
+  // files is on first paint. Negatives first, then the positive legs proving
+  // each tab really reaches every file, then the separation from the escapee
+  // check in both directions (QA-35).
+  const ALL_WHITE_FILES = [
+    'lib/allWhitePigeon.ts',
+    'lib/allWhitePigeonCopy.ts',
+    'components/AllWhitePigeonFigure.tsx',
+    'components/AllWhitePigeonView.tsx',
+    'components/AllWhitePigeonMark.tsx',
+  ]
+
+  it.each(ALL_WHITE_FILES)('%s is off the App static closure (all-white-pigeon-stat)', file => {
+    expect(has(file)).toBe(false)
+  })
+
+  it('Statistics and Species Detail each reach every file of the figure, and it adds no chart or map library', () => {
+    for (const tab of ['components/BirdingStats.tsx', 'components/SpeciesDetail.tsx']) {
+      const sub = closureFrom(resolve(SRC, tab))
+      for (const file of ALL_WHITE_FILES) expect(hasIn(sub.files, file), `${tab} must reach ${file}`).toBe(true)
+    }
+    const fig = closureFrom(resolve(SRC, 'components/AllWhitePigeonFigure.tsx'))
+    expect(maplibreIn(fig.externals)).toEqual([])
+    expect([...fig.externals].filter(s => s === 'recharts' || s.startsWith('recharts/'))).toEqual([])
+    // It brings no library of its own: every external it reaches (react, lucide,
+    // and the opener ChecklistLink uses) is one App already loads at first paint.
+    expect([...fig.externals].filter(e => !externals.has(e))).toEqual([])
+  })
+
+  it('the rule reaches no transport, storage, native service, component or escapee module, and no escapee module reaches it', () => {
+    const rule = closureFrom(resolve(SRC, 'lib/allWhitePigeon.ts'))
+    const rel = [...rule.files].map(f => f.replace(/\\/g, '/').slice(f.replace(/\\/g, '/').indexOf('/src/') + 5))
+    expect(rel.filter(f => f === 'lib/transport.ts' || f === 'lib/storage.ts' || f.startsWith('lib/tauri/') || f.startsWith('components/'))).toEqual([])
+    expect(rel.filter(f => /^lib\/(exoticProvenance[^/]*|useExoticProvenance)\.tsx?$/.test(f))).toEqual([])
+    // Positive leg: the walk does follow the rule's own import.
+    expect(rel).toContain('lib/lifeLists.ts')
+    for (const escapee of ['lib/exoticProvenance.ts', 'lib/exoticProvenanceCache.ts', 'lib/useExoticProvenance.ts']) {
+      const sub = closureFrom(resolve(SRC, escapee))
+      expect(hasIn(sub.files, 'lib/allWhitePigeon.ts'), `${escapee} must not reach the rule`).toBe(false)
+      expect(sub.files.size, `${escapee} has a closure to walk`).toBeGreaterThan(1)
+    }
+  })
+
   it('the refusal registry stays on the entry graph without dragging the bar-chart parser onto it', () => {
     // uploadGuard.ts is on App's graph through Settings.tsx, and it now owns the
     // bar-chart filename rules too. It takes the parser's outcome TYPE only

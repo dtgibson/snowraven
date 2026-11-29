@@ -64,6 +64,7 @@ const ORDER = [
   'verify-plan-readout.mjs',
   'verify-family-tree.mjs',
   'verify-hotspot-reports.mjs',
+  'verify-all-white-pigeon.mjs',
 ]
 
 // EVERY HARNESS GETS THE DIST, including the one that ignores it. A second
@@ -152,6 +153,14 @@ const BUDGET_MS = {
   // 4,200 s is 4.2x, the 4x-or-more the other budgeted harnesses carry for a
   // shared runner; at 2,400 s it would have been 2.4x (D-80).
   'verify-family-tree.mjs': 4_200_000,
+  // All-white pigeon (all-white-pigeon-stat schema 14.8): the open list on two
+  // tabs at two phone sizes once per face the machine has, the play's
+  // conditions with their real waits (a 2.6 s play is watched to its end), and
+  // the paint read from pixels in both themes, in both engines. MEASURED 113 s
+  // on the dev Mac with both faces at a one-minute load near 4 (92 s with one
+  // face), so 480 s is 4.2x, the 4x-or-more the other budgeted harnesses carry
+  // for a shared runner.
+  'verify-all-white-pigeon.mjs': 480_000,
 }
 const rawTimeout = Number(process.env.SR_VERIFY_TIMEOUT_MS)
 const OVERRIDE_MS = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : null

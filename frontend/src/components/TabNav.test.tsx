@@ -530,7 +530,11 @@ function everyRule(src: string): NavCssRule[] {
       let j = i + 1
       while (j < end && depth) { if (css[j] === '{') depth++; else if (css[j] === '}') depth--; j++ }
       const prelude = css.slice(selStart, i).trim().replace(/\s+/g, ' ')
-      if (prelude.startsWith('@')) walk(i + 1, j - 1)
+      // A @keyframes block holds keyframe stops (`from`, `30%`), never
+      // selectors, so nothing in it can match an element; descending into it
+      // read a percentage stop as an unparsable selector (all-white-pigeon-stat).
+      if (/^@(?:-webkit-)?keyframes\b/.test(prelude)) { /* not rules */ }
+      else if (prelude.startsWith('@')) walk(i + 1, j - 1)
       else out.push({ selectors: splitTopLevel(prelude, ','), body: css.slice(i + 1, j - 1), order: out.length })
       i = j
       selStart = j
