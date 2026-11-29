@@ -5,6 +5,10 @@ It records what has been built and key decisions made during development.
 
 ## Features Built
 
+### All-white pigeon reports
+
+An **All-white pigeon reports** figure, the last item in Statistics' Frivolous Lists (all-time) and in the Summary card of the Rock Pigeon view in Species Detail (following that page's filters), counts the user's reports of any form of Rock Pigeon whose species comment describes an all-white bird in English phrasing, and pressing the number lists those reports in the page, newest first, with each checklist linked and the counted phrase underlined, beside a small white pigeon in a sunburst that plays once, with nothing drawn at zero and nothing stored.
+
 ### Family Tree
 
 A **Family Tree** tab, between Breeding Codes and Hotspot Reports, arranges the user's own life list by eBird's classification, every order and family they have recorded with how many of each family's world species they have seen and, with an ML export, photographed, recorded and filmed, as a table that opens to genera and species and as a tree of the same species that zooms and pans (on a phone, a still that opens full screen), narrowed by a remembered Region, a Year and a Media filter, with a Names control for common, scientific or both, Find across species, genera, families and orders, each family's Birds of the World link, and a Not placed group for names the bundled taxonomy cannot place, counting the same species as Life Lists at the same settings, all derived on the device from the two loaded files and the bundled taxonomy with nothing stored.
