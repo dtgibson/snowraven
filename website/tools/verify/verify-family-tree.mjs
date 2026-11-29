@@ -78,7 +78,9 @@
 //  11 to 16. SHOW THE REST OF THE TREE (family-tree-unseen-branches schema 6.7,
 //      7 and 15.2), over a roster of six species with the option on, so the
 //      whole classification is in the table and the tree: 11 each control's
-//      longest frame gap at world size against FRAME_LINE_MS; 12 the network
+//      longest frame gap at world size against FRAME_LINE_MS (for Names, the
+//      switch to the tree, back to the table and Collapse all, the median of
+//      six readings); 12 the network
 //      in the browser (a toggle makes only its one setting write; favicons
 //      counted apart); 13 the withheld Expand all with the capability predicate
 //      forced false (its reason line, contrast as drawn, the description) and
@@ -86,11 +88,13 @@
 //      14 the set-back look as drawn in both themes, with color taken away;
 //      15 the estimated page height against ESTIMATE_TOLERANCE in each form
 //      and the Find reveal of the last species; 16 the tree's mounted marks,
-//      its place across the toggle, its reveal and the phone still's name.
+//      its place across the toggle, its reveal, the phone path's two reveals
+//      and the phone still's name.
 //      Each has its forced defect under --expect-broken, listed with the legs.
 //      GITHUB DOES NOT TIME LEG 11: its 150 ms line gates locally only; with
 //      `CI` true or SR_SKIP_LOCAL_ONLY_TIMING set it prints every frame gap
-//      and asserts only the row plan's per-batch budgets (testing.md v1.0.75).
+//      and asserts only that each control completes and the table settles
+//      (testing.md v1.0.75, D-78).
 //      It is the only leg of the file that reads a wall clock, so under CI its
 //      forced defect (containment removed) is not seen; CI runs no
 //      --expect-broken. Checks a leg's one defect does not reach, and so were
@@ -1371,19 +1375,13 @@ const NO_CONTAINMENT = `(() => { const s = CSS.supports.bind(CSS); CSS.supports 
 /** A frame-gap recorder and a mutation count, installed once per page. */
 const RECORDER = () => {
   if (window.__ftRec) return
-  const s = window.__ftRec = { on: false, max: 0, last: 0, muts: 0, added: 0, removed: 0 }
+  const s = window.__ftRec = { on: false, max: 0, last: 0, muts: 0 }
   const loop = t => { if (s.on && s.last > 0) s.max = Math.max(s.max, t - s.last); s.last = t; requestAnimationFrame(loop) }
   requestAnimationFrame(loop)
-  // Species rows added and removed in one mutation batch: one task's commits.
-  const rows = n => (n.nodeType === 1 ? (n.matches('.sr-ft-sp') ? 1 : 0) + n.querySelectorAll('.sr-ft-sp').length : 0)
-  new MutationObserver(l => {
-    s.muts += l.length
-    if (!s.on) return
-    let a = 0, r = 0
-    for (const m of l) { for (const n of m.addedNodes) a += rows(n); for (const n of m.removedNodes) r += rows(n) }
-    s.added = Math.max(s.added, a)
-    s.removed = Math.max(s.removed, r)
-  }).observe(document.body, { subtree: true, childList: true, attributes: true })
+  // Only a count of mutation records, for the settle wait: counting the rows
+  // in each batch ran inside the frames being timed and added to them (about
+  // 17 ms on the median switch back to the table in WebKit, D-82).
+  new MutationObserver(l => { s.muts += l.length }).observe(document.body, { subtree: true, childList: true, attributes: true })
 }
 /** Settled: nothing in the table busy and no DOM change for 400 ms. */
 async function quietTable(page) {
@@ -1400,13 +1398,13 @@ async function quietTable(page) {
 async function gapOf(page, action) {
   return (await stepOf(page, action)).gap
 }
-/** The longest frame gap, and the most species rows one mutation batch added and removed. */
+/** The longest frame gap from an action until the table has settled. */
 async function stepOf(page, action) {
   await quietTable(page)
-  await page.evaluate(() => { const s = window.__ftRec; s.on = true; s.max = 0; s.last = 0; s.added = 0; s.removed = 0 })
+  await page.evaluate(() => { const s = window.__ftRec; s.on = true; s.max = 0; s.last = 0 })
   await action()
   await quietTable(page)
-  return page.evaluate(() => { const s = window.__ftRec; s.on = false; return { gap: Math.round(s.max * 10) / 10, added: s.added, removed: s.removed } })
+  return page.evaluate(() => { const s = window.__ftRec; s.on = false; return { gap: Math.round(s.max * 10) / 10 } })
 }
 /** The option leg's page: the handful roster, the table, the recorder, and the option on unless asked not to. */
 async function openRest(browser, base, viewport, { scale = 1, css = '', script = '', ml = null, on = true, view = 'Table', theme = null, csv = HANDFUL_CSV } = {}) {
@@ -1456,12 +1454,10 @@ const DRAWN = ({ sel }) => {
 // 900 and 100% text, every face loaded first. Two kinds of check:
 //  - STRUCTURAL, gated everywhere: each control completes and the table
 //    settles (nothing busy, no DOM change for 400 ms) within its timeout. The
-//    most species rows one mutation batch added and removed are printed beside
-//    the row plan's budgets, but not asserted: a batch is every mutation
-//    before a microtask checkpoint, which can hold two commits, and a block
-//    moved between the list and the closed holder counts as removed and added,
-//    so a batch count is not the per-commit count the budgets bound
-//    (`familyTreeRows.test.ts` and `FamilyTreeRollup.test.tsx` hold those).
+//    row plan's per-commit budgets are held by `familyTreeRows.test.ts` and
+//    `FamilyTreeRollup.test.tsx`: a mutation batch is not a commit (D-78), and
+//    counting the rows in each batch ran inside the frames being timed and
+//    lengthened them (D-82), so the leg counts none.
 //  - THE LINE, gated locally only: each control's longest frame gap at or under
 //    FRAME_LINE_MS. GitHub's shared two-core runner does not read a frame gap
 //    steadily, and a wall-clock row blocks GitHub only in a form that reads
@@ -1469,18 +1465,24 @@ const DRAWN = ({ sel }) => {
 //    SR_SKIP_LOCAL_ONLY_TIMING set the gaps are printed and not asserted.
 //    GitHub therefore does not time this leg; it is the only leg of the file
 //    that reads a wall clock.
-// The Names control is read NAMES_READINGS times, alternating, and its local
-// gate is a bound on the median with every reading and the count over the line
-// printed: WebKit's rare Names hitch (D-75, D-77) is recorded at its real rate,
-// never retried away. Broken: containment removed (QA-38's control leg).
+// The Names control is read NAMES_READINGS times, alternating, and the switch
+// to the tree, back to the table and Collapse all CYCLE_READINGS times each (a
+// cycle of the three with an untimed Expand all between): each of these four
+// gates locally on the median of its readings, with every reading and the
+// count over the line printed, so WebKit's rare long frame there (D-75, D-77,
+// D-82) is recorded at its real rate, never retried away. Broken: containment
+// removed (QA-38's control leg).
 const LINE_GATES = process.env.CI !== 'true' && !process.env.SR_SKIP_LOCAL_ONLY_TIMING
 const SRC_MODEL = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeModel.ts'), 'utf8')
 const SRC_ROWS = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeRows.ts'), 'utf8')
 const MOUNT_BUDGET = Number(/export const EXPAND_CHUNK_SPECIES = (\d+)/.exec(SRC_MODEL)[1])
 const TEARDOWN_BUDGET = Number(/export const TEARDOWN_CHUNK_ROWS = (\d+)/.exec(SRC_ROWS)[1])
-const WORLD_CONTROLS = ['option on', 'Expand all', 'Sort: Family name', 'Sort: Taxonomic', 'view: the tree', 'view: the table', 'Collapse all', 'option off']
+const WORLD_CONTROLS = ['option on', 'Expand all', 'Sort: Family name', 'Sort: Taxonomic', 'option off']
 const NAMES_CYCLE = ['Scientific', 'Both', 'Common', 'Both', 'Scientific', 'Both']
 const NAMES_READINGS = NAMES_CYCLE.length
+const CYCLE = ['view: the tree', 'view: the table', 'Collapse all']
+const CYCLE_READINGS = 6
+const medianOf = gaps => { const s = [...gaps].sort((a, b) => a - b); return (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 }
 async function worldLeg(name, browser, base) {
   const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { css: MODE === 'broken' ? BREAK_WORLD : '', on: false })
   try {
@@ -1503,12 +1505,29 @@ async function worldLeg(name, browser, base) {
     const load0 = loadNow()
     const rows = []
     const one = async (label, action) => {
-      const r = await stepOf(page, action).then(x => ({ ...x, settled: true }), e => ({ gap: NaN, added: NaN, removed: NaN, settled: false, error: String(e).slice(0, 120) }))
+      const r = await stepOf(page, action).then(x => ({ ...x, settled: true }), e => ({ gap: NaN, settled: false, error: String(e).slice(0, 120) }))
       check(11, `${name} world table: ${label} completes and the table settles`, r.settled,
-        r.settled ? `most rows one mutation batch added ${r.added} and removed ${r.removed} (the plan's per-commit budgets are ${MOUNT_BUDGET} and ${TEARDOWN_BUDGET}; a batch is not a commit)` : r.error)
+        r.settled ? `longest frame gap ${r.gap} ms (the plan's per-commit budgets, ${MOUNT_BUDGET} rows mounted and ${TEARDOWN_BUDGET} removed, are held by the unit suites)` : r.error)
       return r
     }
+    /** A control read several times: its median gated, every reading and the count over printed. */
+    const gateMedian = (label, gaps, why) => {
+      const median = medianOf(gaps)
+      const over = gaps.filter(g => g > FRAME_LINE_MS).length
+      rows.push(`${label} ${gaps.join(', ')} (median ${median}, ${over} of ${gaps.length} over)`)
+      if (LINE_GATES) check(11, `${name} world table: ${label}, the median of ${gaps.length} under the line (${why}: ${over} of ${gaps.length} over)`, median <= FRAME_LINE_MS, `median ${median} ms against ${FRAME_LINE_MS}; readings ${gaps.join(', ')}`)
+    }
     for (const c of WORLD_CONTROLS) {
+      if (c === 'option off') {
+        // The switch to the tree, back to the table and Collapse all, each read
+        // CYCLE_READINGS times, every family open again between cycles.
+        const gaps = Object.fromEntries(CYCLE.map(k => [k, []]))
+        for (let i = 0; i < CYCLE_READINGS; i++) {
+          for (const k of CYCLE) gaps[k].push((await one(k, act[k])).gap)
+          if (i < CYCLE_READINGS - 1) { await act['Expand all'](); await quietTable(page) }
+        }
+        for (const k of CYCLE) gateMedian(k, gaps[k], 'D-82')
+      }
       const r = await one(c, act[c])
       rows.push(`${c} ${r.gap}`)
       if (LINE_GATES) check(11, `${name} world table: ${c} under the line`, r.gap <= FRAME_LINE_MS, `${r.gap} ms against ${FRAME_LINE_MS}`)
@@ -1516,11 +1535,7 @@ async function worldLeg(name, browser, base) {
         // The Names readings, with every family open.
         const gaps = []
         for (const to of NAMES_CYCLE) gaps.push((await one(`Names: ${to}`, () => page.locator('.sr-ft-namesseg').getByRole('button', { name: to, exact: true }).click())).gap)
-        const sorted = [...gaps].sort((a, b) => a - b)
-        const median = (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2
-        const over = gaps.filter(g => g > FRAME_LINE_MS).length
-        rows.push(`Names ${NAMES_CYCLE.map((t, i) => `${t} ${gaps[i]}`).join(', ')} (median ${median}, ${over} of ${gaps.length} over)`)
-        if (LINE_GATES) check(11, `${name} world table: Names, the median of ${gaps.length} under the line (D-77: ${over} of ${gaps.length} over)`, median <= FRAME_LINE_MS, `median ${median} ms against ${FRAME_LINE_MS}; readings ${gaps.join(', ')}`)
+        gateMedian(`Names (${NAMES_CYCLE.join(', ')})`, gaps, 'D-77')
       }
     }
     console.log(`MEASURE ${name} world table, longest frame gap (ms), load ${load0} to ${loadNow()}${LINE_GATES ? '' : ', the line printed and not asserted (CI or SR_SKIP_LOCAL_ONLY_TIMING: a frame gap does not read steady on a shared runner)'}: ${rows.join('; ')}`)
@@ -2148,14 +2163,15 @@ let passCount = 0
 // four box floors per face, leg 8 two widths and four scales per face. The text legs' counts are
 // set once the faces each engine offers are known (below).
 // Legs 11 to 16 (Show the rest of the tree): one reading per world-table
-// control; seven network moments; per face, two checks at each of four
+// control, six of Names and of each control in the tree-and-back cycle, and
+// the local line gates; seven network moments; per face, two checks at each of four
 // settings in two themes and two once; three looks in two themes; five
 // estimate forms, the option off and a reveal; two mounted sweeps, the
 // tree-against-table set, the tree's reveal, the place both ways, two phone
 // reveals and the still's name.
 const PER_ENGINE = [8, 8, 26, 8, 8, 2 * HEADLINE_WIDTHS.length * 4, 12, 8,
   NAMES_STATES.length * (NARROW_WIDTHS.length * 4 + 1), NAMES_STATES.length * TABLET_WIDTHS.length + HOVER_CHECKS,
-  (WORLD_CONTROLS.length + NAMES_READINGS) + (LINE_GATES ? WORLD_CONTROLS.length + 1 : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 9]
+  (WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS) + (LINE_GATES ? WORLD_CONTROLS.length + 1 + CYCLE.length : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 9]
 const EXPECTED = PER_ENGINE.map(() => 0)
 try {
   for (const [name, engine] of ENGINES) {
