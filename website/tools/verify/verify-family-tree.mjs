@@ -1465,13 +1465,16 @@ const DRAWN = ({ sel }) => {
 //    SR_SKIP_LOCAL_ONLY_TIMING set the gaps are printed and not asserted.
 //    GitHub therefore does not time this leg; it is the only leg of the file
 //    that reads a wall clock.
-// The Names control is read NAMES_READINGS times, alternating, and the switch
-// to the tree, back to the table and Collapse all CYCLE_READINGS times each (a
-// cycle of the three with an untimed Expand all between): each of these four
-// gates locally on the median of its readings, with every reading and the
-// count over the line printed, so WebKit's rare long frame there (D-75, D-77,
-// D-82) is recorded at its real rate, never retried away. Broken: containment
-// removed (QA-38's control leg).
+// The Names control is read NAMES_READINGS times, alternating, and gates
+// locally on EVERY reading at or under the line (QA-38): WebKit's freeze of a
+// second or more fell on one reading at a fixed place in the sequence, which a
+// median cannot see (D-85, D-86). The switch to the tree, back to the table
+// and Collapse all are read CYCLE_READINGS times each (a cycle of the three
+// with an untimed Expand all between) and gate locally on the median of their
+// readings (D-82), so their rare long frame is recorded at its real rate; for
+// those three "every reading" is not met, by D-82's stated residual. Every
+// reading and the count over the line are printed, and nothing is read again.
+// Broken: containment removed (QA-38's control leg).
 const LINE_GATES = process.env.CI !== 'true' && !process.env.SR_SKIP_LOCAL_ONLY_TIMING
 const SRC_MODEL = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeModel.ts'), 'utf8')
 const SRC_ROWS = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeRows.ts'), 'utf8')
@@ -1510,6 +1513,12 @@ async function worldLeg(name, browser, base) {
         r.settled ? `longest frame gap ${r.gap} ms (the plan's per-commit budgets, ${MOUNT_BUDGET} rows mounted and ${TEARDOWN_BUDGET} removed, are held by the unit suites)` : r.error)
       return r
     }
+    /** A control read several times: every reading gated (Names, D-86), every reading and the count over printed. */
+    const gateEvery = (label, gaps, why) => {
+      const over = gaps.filter(g => g > FRAME_LINE_MS).length
+      rows.push(`${label} ${gaps.join(', ')} (longest ${Math.max(...gaps)}, ${over} of ${gaps.length} over)`)
+      if (LINE_GATES) check(11, `${name} world table: ${label}, every one of ${gaps.length} readings under the line (${why}: ${over} of ${gaps.length} over)`, over === 0 && gaps.every(Number.isFinite), `longest ${Math.max(...gaps)} ms against ${FRAME_LINE_MS}; readings ${gaps.join(', ')}`)
+    }
     /** A control read several times: its median gated, every reading and the count over printed. */
     const gateMedian = (label, gaps, why) => {
       const median = Math.round(medianOf(gaps) * 100) / 100
@@ -1535,7 +1544,7 @@ async function worldLeg(name, browser, base) {
         // The Names readings, with every family open.
         const gaps = []
         for (const to of NAMES_CYCLE) gaps.push((await one(`Names: ${to}`, () => page.locator('.sr-ft-namesseg').getByRole('button', { name: to, exact: true }).click())).gap)
-        gateMedian(`Names (${NAMES_CYCLE.join(', ')})`, gaps, 'D-77')
+        gateEvery(`Names (${NAMES_CYCLE.join(', ')})`, gaps, 'D-86')
       }
     }
     console.log(`MEASURE ${name} world table, longest frame gap (ms), load ${load0} to ${loadNow()}${LINE_GATES ? '' : ', the line printed and not asserted (CI or SR_SKIP_LOCAL_ONLY_TIMING: a frame gap does not read steady on a shared runner)'}: ${rows.join('; ')}`)
