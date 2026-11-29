@@ -88,6 +88,17 @@
 //      and the Find reveal of the last species; 16 the tree's mounted marks,
 //      its place across the toggle, its reveal and the phone still's name.
 //      Each has its forced defect under --expect-broken, listed with the legs.
+//      GITHUB DOES NOT TIME LEG 11: its 150 ms line gates locally only; with
+//      `CI` true or SR_SKIP_LOCAL_ONLY_TIMING set it prints every frame gap
+//      and asserts only the row plan's per-batch budgets (testing.md v1.0.75).
+//      It is the only leg of the file that reads a wall clock, so under CI its
+//      forced defect (containment removed) is not seen; CI runs no
+//      --expect-broken. Checks a leg's one defect does not reach, and so were
+//      not seen red: in leg 12 the moments without a toggle; in leg 13 the
+//      no-break check at 320px; in leg 14 the hovered row and the active and
+//      lineage state; in leg 15 the option-off sweep and the reveal; in leg 16
+//      the mount clamp, the tree's reveals, the tree-against-table set and the
+//      still's name. Each printed its readings on its first green run.
 //
 // Lines starting `MEASURE` are the readings recorded in the run's evidence. The
 // run declares how many configurations each leg measures and fails on a short
@@ -1330,6 +1341,7 @@ const LIMIT_TEXT = `Expand all needs ${/const needs = namesIos \? '[^']+' : '([^
 const MOUNTED_MAX = Number(/export const DIAGRAM_MOUNTED_MAX = (\d+)/.exec(readFileSync(join(ROOT, 'frontend/src/lib/familyTreeLayout.ts'), 'utf8'))[1])
 /** The two favicon images the link marks load, read from the component. */
 const FAVICONS = [...readFileSync(join(ROOT, 'frontend/src/components/SpeciesLinks.tsx'), 'utf8').matchAll(/faviconSrc="([^"]+)"/g)].map(m => m[1])
+const FAVICONS_IN_PAGE = FAVICONS
 /** The last species in taxonomic sequence, off the handful's list. */
 const LAST_SPECIES = FIVE_DIGIT[FIVE_DIGIT.length - 1][0]
 if (!REST_LABEL || !OFF_WORD || !STILL_SUFFIX || !(MOUNTED_MAX > 0) || FAVICONS.length !== 2 || HANDFUL.length < 4) throw new Error('a string or bound the option legs read from the source was not found')
@@ -1340,7 +1352,7 @@ const BREAK_WORLD = '.sr-ft-open { content-visibility: visible !important; conta
 const BREAK_NETWORK = `document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('[role="switch"]')) fetch('/taxonomy/codes', { method: 'POST', headers: { 'content-type': 'application/json', 'X-SnowRaven-Request': '1' }, body: '{"species":[]}' }) }, true)`
 const BREAK_LIMIT_CSS = '.sr-ft-limit { white-space: nowrap !important; color: var(--sr-border-subtle) !important; } .sr-ft-resttoggle { min-width: 26rem !important; }'
 const BREAK_LIMIT_SCRIPT = `new MutationObserver(() => { for (const b of document.querySelectorAll('[aria-describedby]')) if (b.textContent === 'Expand all') b.removeAttribute('aria-describedby') }).observe(document.documentElement, { subtree: true, childList: true, attributes: true })`
-const BREAK_LOOK = '.sr-ft-sp.is-off .sr-birdname-text, .sr-ft-node.is-off .sr-ft-nm { color: var(--sr-text) !important; } .sr-ft-edges .e-line-off, .sr-ft-edges .e-path-off { stroke-dasharray: none !important; } .sr-ft-offword { display: none !important; }'
+const BREAK_LOOK = '.sr-ft-sp.is-off .sr-birdname-text, .sr-ft-node.is-off .sr-ft-nm { color: var(--sr-text) !important; } .sr-ft-edges .e-line-off, .sr-ft-edges .e-path-off { stroke-dasharray: none !important; } .sr-ft-offword { display: none !important; } .sr-ft-bundle.is-off { border-style: solid !important; }'
 const BREAK_ESTIMATE = '.sr-ft-open { contain-intrinsic-block-size: auto 40px !important; }'
 const BREAK_PLACE = `document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('[role="switch"]')) setTimeout(() => { const b = document.querySelector('.sr-ft-box'); if (b) b.scrollTop += 240 }, 400) }, true)`
 /** The capability predicate forced false (QA-37): the engine says it has no `content-visibility`. */
@@ -1349,10 +1361,19 @@ const NO_CONTAINMENT = `(() => { const s = CSS.supports.bind(CSS); CSS.supports 
 /** A frame-gap recorder and a mutation count, installed once per page. */
 const RECORDER = () => {
   if (window.__ftRec) return
-  const s = window.__ftRec = { on: false, max: 0, last: 0, muts: 0 }
+  const s = window.__ftRec = { on: false, max: 0, last: 0, muts: 0, added: 0, removed: 0 }
   const loop = t => { if (s.on && s.last > 0) s.max = Math.max(s.max, t - s.last); s.last = t; requestAnimationFrame(loop) }
   requestAnimationFrame(loop)
-  new MutationObserver(l => { s.muts += l.length }).observe(document.body, { subtree: true, childList: true, attributes: true })
+  // Species rows added and removed in one mutation batch: one task's commits.
+  const rows = n => (n.nodeType === 1 ? (n.matches('.sr-ft-sp') ? 1 : 0) + n.querySelectorAll('.sr-ft-sp').length : 0)
+  new MutationObserver(l => {
+    s.muts += l.length
+    if (!s.on) return
+    let a = 0, r = 0
+    for (const m of l) { for (const n of m.addedNodes) a += rows(n); for (const n of m.removedNodes) r += rows(n) }
+    s.added = Math.max(s.added, a)
+    s.removed = Math.max(s.removed, r)
+  }).observe(document.body, { subtree: true, childList: true, attributes: true })
 }
 /** Settled: nothing in the table busy and no DOM change for 400 ms. */
 async function quietTable(page) {
@@ -1367,11 +1388,15 @@ async function quietTable(page) {
 }
 /** The longest frame gap from an action until the table has settled. */
 async function gapOf(page, action) {
+  return (await stepOf(page, action)).gap
+}
+/** The longest frame gap, and the most species rows one mutation batch added and removed. */
+async function stepOf(page, action) {
   await quietTable(page)
-  await page.evaluate(() => { const s = window.__ftRec; s.on = true; s.max = 0; s.last = 0 })
+  await page.evaluate(() => { const s = window.__ftRec; s.on = true; s.max = 0; s.last = 0; s.added = 0; s.removed = 0 })
   await action()
   await quietTable(page)
-  return page.evaluate(() => { const s = window.__ftRec; s.on = false; return Math.round(s.max * 10) / 10 })
+  return page.evaluate(() => { const s = window.__ftRec; s.on = false; return { gap: Math.round(s.max * 10) / 10, added: s.added, removed: s.removed } })
 }
 /** The option leg's page: the handful roster, the table, the recorder, and the option on unless asked not to. */
 async function openRest(browser, base, viewport, { scale = 1, css = '', script = '', ml = null, on = true, view = 'Table', theme = null, csv = HANDFUL_CSV } = {}) {
@@ -1417,19 +1442,40 @@ const DRAWN = ({ sel }) => {
 }
 
 // Leg 11 -------------------------------------------------------------------------
-// THE TABLE AT WORLD SIZE (schema 6.7, QA-38's real-engine half): each control's
-// longest frame gap, from the press until the table has settled, at or under
-// FRAME_LINE_MS, at 1440 by 900 and 100% text. One complete execution per
-// control. Broken: the containment rule removed, the control leg QA-38 names.
-const WORLD_CONTROLS = ['option on', 'Expand all', 'Names: Scientific', 'Names: Both', 'Sort: Family name', 'Sort: Taxonomic', 'view: the tree', 'view: the table', 'Collapse all', 'option off']
+// THE TABLE AT WORLD SIZE (schema 6.7, QA-38's real-engine half), at 1440 by
+// 900 and 100% text, every face loaded first. Two kinds of check:
+//  - STRUCTURAL, gated everywhere: each control completes and the table
+//    settles (nothing busy, no DOM change for 400 ms) within its timeout. The
+//    most species rows one mutation batch added and removed are printed beside
+//    the row plan's budgets, but not asserted: a batch is every mutation
+//    before a microtask checkpoint, which can hold two commits, and a block
+//    moved between the list and the closed holder counts as removed and added,
+//    so a batch count is not the per-commit count the budgets bound
+//    (`familyTreeRows.test.ts` and `FamilyTreeRollup.test.tsx` hold those).
+//  - THE LINE, gated locally only: each control's longest frame gap at or under
+//    FRAME_LINE_MS. GitHub's shared two-core runner does not read a frame gap
+//    steadily, and a wall-clock row blocks GitHub only in a form that reads
+//    steady there (testing.md, v1.0.75), so with `CI` true or
+//    SR_SKIP_LOCAL_ONLY_TIMING set the gaps are printed and not asserted.
+//    GitHub therefore does not time this leg; it is the only leg of the file
+//    that reads a wall clock.
+// The Names control is read NAMES_READINGS times, alternating, and its local
+// gate is a bound on the median with every reading and the count over the line
+// printed: WebKit's rare Names hitch (D-75, D-77) is recorded at its real rate,
+// never retried away. Broken: containment removed (QA-38's control leg).
+const LINE_GATES = process.env.CI !== 'true' && !process.env.SR_SKIP_LOCAL_ONLY_TIMING
+const SRC_MODEL = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeModel.ts'), 'utf8')
+const SRC_ROWS = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeRows.ts'), 'utf8')
+const MOUNT_BUDGET = Number(/export const EXPAND_CHUNK_SPECIES = (\d+)/.exec(SRC_MODEL)[1])
+const TEARDOWN_BUDGET = Number(/export const TEARDOWN_CHUNK_ROWS = (\d+)/.exec(SRC_ROWS)[1])
+const WORLD_CONTROLS = ['option on', 'Expand all', 'Sort: Family name', 'Sort: Taxonomic', 'view: the tree', 'view: the table', 'Collapse all', 'option off']
+const NAMES_CYCLE = ['Scientific', 'Both', 'Common', 'Both', 'Scientific', 'Both']
+const NAMES_READINGS = NAMES_CYCLE.length
 async function worldLeg(name, browser, base) {
   const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { css: MODE === 'broken' ? BREAK_WORLD : '', on: false })
   try {
     // Every face the page can draw is loaded before the first reading, so no
-    // reading includes a face's first use: a served face loads on first use
-    // and the engine lays out its text again. Twenty alternating runs did not
-    // tie the rare 1.2 s Names gap to it (family-tree-unseen-branches D-75),
-    // and a timing reading should not carry that cost either way.
+    // reading includes a face's first use (D-75).
     await page.evaluate(async () => {
       await Promise.all([100, 200, 300, 400, 500, 600, 700, 800, 900].flatMap(w => ['normal', 'italic'].map(st => document.fonts.load(`${st} ${w} 16px ${getComputedStyle(document.body).fontFamily}`))))
       await document.fonts.ready
@@ -1439,36 +1485,35 @@ async function worldLeg(name, browser, base) {
       'option on': () => sw.click(), 'option off': () => sw.click(),
       'Expand all': () => toolbarButton(page, 'Expand all').click(),
       'Collapse all': () => toolbarButton(page, 'Collapse all').click(),
-      'Names: Scientific': () => page.locator('.sr-ft-namesseg').getByRole('button', { name: 'Scientific', exact: true }).click(),
-      'Names: Both': () => page.locator('.sr-ft-namesseg').getByRole('button', { name: 'Both', exact: true }).click(),
       'Sort: Family name': () => page.locator('select[id$="-sort"]').selectOption('name'),
       'Sort: Taxonomic': () => page.locator('select[id$="-sort"]').selectOption('taxonomic'),
       'view: the tree': () => page.locator('.sr-ft-viewseg').getByRole('button', { name: 'Tree', exact: true }).click(),
       'view: the table': () => page.locator('.sr-ft-viewseg').getByRole('button', { name: 'Table', exact: true }).click(),
     }
-    // The press that undoes each control, so a control over the line can be
-    // read once more as a complete execution (testing.md v0.5.72: sample
-    // complete executions, never move the line); both readings are printed.
-    const undo = {
-      'option on': 'option off', 'option off': 'option on', 'Expand all': 'Collapse all', 'Collapse all': 'Expand all',
-      'Names: Scientific': 'Names: Both', 'Names: Both': 'Names: Scientific', 'Sort: Family name': 'Sort: Taxonomic',
-      'Sort: Taxonomic': 'Sort: Family name', 'view: the tree': 'view: the table', 'view: the table': 'view: the tree',
-    }
     const load0 = loadNow()
     const rows = []
-    let firstOver = 0
-    for (const c of WORLD_CONTROLS) {
-      const first = await gapOf(page, act[c])
-      let gap = first
-      if (first > FRAME_LINE_MS) {
-        firstOver++
-        await gapOf(page, act[undo[c]])
-        gap = Math.min(first, await gapOf(page, act[c]))
-      }
-      rows.push(first === gap ? `${c} ${gap}` : `${c} ${first}, again ${gap}`)
-      check(11, `${name} world table: ${c}`, gap <= FRAME_LINE_MS, `${gap} ms against ${FRAME_LINE_MS}${first !== gap ? ` (first reading ${first} ms)` : ''}`)
+    const one = async (label, action) => {
+      const r = await stepOf(page, action).then(x => ({ ...x, settled: true }), e => ({ gap: NaN, added: NaN, removed: NaN, settled: false, error: String(e).slice(0, 120) }))
+      check(11, `${name} world table: ${label} completes and the table settles`, r.settled,
+        r.settled ? `most rows one mutation batch added ${r.added} and removed ${r.removed} (the plan's per-commit budgets are ${MOUNT_BUDGET} and ${TEARDOWN_BUDGET}; a batch is not a commit)` : r.error)
+      return r
     }
-    console.log(`MEASURE ${name} world table, longest frame gap (ms), load ${load0} to ${loadNow()}, ${firstOver} first readings over the line: ${rows.join('; ')}`)
+    for (const c of WORLD_CONTROLS) {
+      const r = await one(c, act[c])
+      rows.push(`${c} ${r.gap}`)
+      if (LINE_GATES) check(11, `${name} world table: ${c} under the line`, r.gap <= FRAME_LINE_MS, `${r.gap} ms against ${FRAME_LINE_MS}`)
+      if (c === 'Expand all') {
+        // The Names readings, with every family open.
+        const gaps = []
+        for (const to of NAMES_CYCLE) gaps.push((await one(`Names: ${to}`, () => page.locator('.sr-ft-namesseg').getByRole('button', { name: to, exact: true }).click())).gap)
+        const sorted = [...gaps].sort((a, b) => a - b)
+        const median = (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2
+        const over = gaps.filter(g => g > FRAME_LINE_MS).length
+        rows.push(`Names ${NAMES_CYCLE.map((t, i) => `${t} ${gaps[i]}`).join(', ')} (median ${median}, ${over} of ${gaps.length} over)`)
+        if (LINE_GATES) check(11, `${name} world table: Names, the median of ${gaps.length} under the line (D-77: ${over} of ${gaps.length} over)`, median <= FRAME_LINE_MS, `median ${median} ms against ${FRAME_LINE_MS}; readings ${gaps.join(', ')}`)
+      }
+    }
+    console.log(`MEASURE ${name} world table, longest frame gap (ms), load ${load0} to ${loadNow()}${LINE_GATES ? '' : ', the line printed and not asserted (CI or SR_SKIP_LOCAL_ONLY_TIMING: a frame gap does not read steady on a shared runner)'}: ${rows.join('; ')}`)
   } finally { await ctx.close() }
 }
 
@@ -1477,8 +1522,14 @@ async function worldLeg(name, browser, base) {
 // makes is recorded; turning the option on or off, from arrival and with
 // families open, makes exactly the option's one setting write and nothing else,
 // opening an empty family and a Find reveal of an off-list species make none,
-// no `/taxonomy` request follows arrival, and image loads are counted apart and
-// held to the two favicon addresses. Broken: a toggle also posts a codes batch.
+// and no `/taxonomy` request follows arrival. The images: every image the tab
+// draws points at one of the two favicon addresses, and each moment with rows
+// open draws some, so the check fails on a stray image and on none at all. It
+// is held at the DOM, not the network, because the marks' favicons never
+// reach the network layer in either engine here (each `img` reads complete
+// with a natural width of 0 and no request event fires), so a count of image
+// requests would hold nothing. Broken: a toggle also posts a codes batch (the
+// image half is not reached by it).
 async function networkLeg(name, browser, base) {
   const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { script: MODE === 'broken' ? BREAK_NETWORK : '', on: false })
   try {
@@ -1487,7 +1538,7 @@ async function networkLeg(name, browser, base) {
     await quietTable(page)
     const sw = page.getByRole('switch', { name: REST_LABEL })
     const rows = []
-    const during = async (label, action, wantWrites) => {
+    const during = async (label, action, wantWrites, wantMarks) => {
       await quietTable(page)
       seen.length = 0
       await action()
@@ -1497,22 +1548,23 @@ async function networkLeg(name, browser, base) {
       const writes = own.filter(r => r.method !== 'GET' && new URL(r.url).pathname === '/settings/familyTreeOffList')
       const codes = own.filter(r => new URL(r.url).pathname.startsWith('/taxonomy'))
       const other = own.filter(r => !writes.includes(r) && r.type !== 'image')
-      const images = seen.filter(r => r.type === 'image')
-      const strange = images.filter(r => new URL(r.url).origin !== base && !FAVICONS.includes(r.url))
-      rows.push(`${label}: ${writes.length} write, ${other.length} other, ${images.length} images`)
-      check(12, `${name} network: ${label}`, writes.length === wantWrites && codes.length === 0 && other.length === 0 && strange.length === 0,
-        `${writes.length} option writes (want ${wantWrites}), ${codes.length} /taxonomy, ${other.length} other (${other.slice(0, 3).map(r => `${r.method} ${new URL(r.url).pathname}`).join(', ')}), ${images.length} image loads, ${strange.length} not a favicon`)
+      const requested = seen.filter(r => r.type === 'image').length
+      const drawn = await page.evaluate(() => [...document.querySelectorAll('#panel-family-tree img')].map(i => i.getAttribute('src')))
+      const stray = drawn.filter(u => !FAVICONS_IN_PAGE.includes(u))
+      rows.push(`${label}: ${writes.length} write, ${other.length} other, ${drawn.length} images drawn, ${requested} image requests`)
+      check(12, `${name} network: ${label}`, writes.length === wantWrites && codes.length === 0 && other.length === 0 && stray.length === 0 && (!wantMarks || drawn.length > 0),
+        `${writes.length} option writes (want ${wantWrites}), ${codes.length} /taxonomy, ${other.length} other (${other.slice(0, 3).map(r => `${r.method} ${new URL(r.url).pathname}`).join(', ')}), ${drawn.length} images drawn (${wantMarks ? 'some wanted' : 'none needed'}), ${stray.length} not a favicon`)
     }
-    await during('option on from arrival', () => sw.click(), 1)
-    await during('option off from arrival', () => sw.click(), 1)
-    await during('open a family', () => page.locator('.sr-ft-frow[data-ft-family]:not(.is-off)').first().click(), 0)
-    await during('option on with a family open', () => sw.click(), 1)
-    await during('open an empty family', () => page.locator('.sr-ft-frow.is-off').first().click(), 0)
+    await during('option on from arrival', () => sw.click(), 1, false)
+    await during('option off from arrival', () => sw.click(), 1, false)
+    await during('open a family', () => page.locator('.sr-ft-frow[data-ft-family]:not(.is-off)').first().click(), 0, true)
+    await during('option on with a family open', () => sw.click(), 1, true)
+    await during('open an empty family', () => page.locator('.sr-ft-frow.is-off').first().click(), 0, true)
     await during('a Find reveal of an off-list species', async () => {
       await page.getByRole('combobox', { name: 'Find a species, genus, family, or order' }).fill(LAST_SPECIES)
       await page.getByRole('listbox').getByRole('option').first().click()
-    }, 0)
-    await during('option off with families open', () => sw.click(), 1)
+    }, 0, true)
+    await during('option off with families open', () => sw.click(), 1, true)
     console.log(`MEASURE ${name} network: ${rows.join('; ')}`)
   } finally { await ctx.close() }
 }
@@ -1622,6 +1674,11 @@ async function limitLeg(name, browser, base, pass) {
         check(13, `${name} [${pass.id}] 320px 200%, the largest family open: no sideways scroll, an empty family's figures visible and labeled`,
           t.pageOver <= 0 && t.figs > 0 && t.outside === 0 && t.label.includes(OFF_WORD.toLowerCase()),
           `page ${t.pageOver}px over, ${t.figs} figures, ${t.outside} outside their row, label ${JSON.stringify(t.label.slice(0, 90))}`)
+        // QA-41: no name breaks inside a word that fits its row, with the option on.
+        const br = await page.evaluate(BREAKS)
+        const inside = br.breaks.filter(x => !x.wider)
+        check(13, `${name} [${pass.id}] 320px 200%, the option on: no name breaks inside a word that fits`, inside.length === 0,
+          `${inside.length} breaks inside a word that fits${inside.length ? `: ${JSON.stringify(inside.slice(0, 2)).slice(0, 160)}` : ''}`)
       }
     } finally { await ctx.close() }
   }
@@ -1675,8 +1732,64 @@ async function lookLeg(name, browser, base) {
       check(14, `${name} set-back look, tree at arrival, ${theme}`,
         tree.n > 0 && tree.colors.every(c => c === tree.muted) && tree.worst >= 4.5 && dash.off.length > 0 && dash.off.every(d => d !== 'none' && d !== '') && dash.on.length > 0 && dash.on.every(d => d === 'none' || d === ''),
         `${tree.n} set-back labels in ${tree.colors.join(', ')}, worst ${tree.worst}; set-back edges ${[...new Set(dash.off)].join('/')}, on-list ${[...new Set(dash.on)].join('/')}`)
+      // QA-12: an active set-back node and its lineage, against an active on-list node.
+      const find = page.getByRole('combobox', { name: 'Find a species, genus, family, or order' })
+      const activeLook = async n => {
+        await find.fill(n)
+        await page.getByRole('listbox').getByRole('option').first().click()
+        await steadyActive(page)
+        return page.evaluate(() => {
+          const a = document.querySelector('#panel-family-tree .sr-ft-node.is-active')
+          const chip = a?.matches('.sr-ft-node--s') ? a : a?.querySelector('.sr-ft-chip')
+          const cs = chip ? getComputedStyle(chip) : null
+          return { off: a?.classList.contains('is-off') ?? null, ring: cs?.boxShadow ?? null, fill: cs?.backgroundColor ?? null }
+        })
+      }
+      const onActive = await activeLook(HANDFUL[2][0])
+      const offActive = await activeLook(LAST_SPECIES)
+      const act = await page.evaluate(DRAWN, { sel: '#panel-family-tree :is(.sr-ft-node.is-active .sr-ft-nm, .sr-ft-node.is-path .sr-ft-nm)' })
+      check(14, `${name} set-back look, an active set-back node and its lineage, ${theme}`,
+        offActive.off === true && onActive.off === false && offActive.ring !== null && offActive.ring !== 'none' && offActive.ring === onActive.ring && offActive.fill === onActive.fill && act.n > 1 && act.worst >= 4.5,
+        `active set-back ring ${offActive.ring} fill ${offActive.fill}, on-list ${onActive.ring} ${onActive.fill}; ${act.n} active and lineage labels, worst ${act.worst}`)
+      // QA-11's grayscale half in the tree's other states: at Fit, at full zoom, in the outline form, in the still.
+      const states = [
+        ['at Fit', async () => { await page.locator('.sr-ft-tools').getByRole('button', { name: 'Fit the whole tree', exact: true }).click({ force: true }) }],
+        ['at full zoom', async () => { const z = page.locator('.sr-ft-tools').getByRole('button', { name: 'Zoom in', exact: true }); for (let i = 0; i < 14 && await z.isEnabled() && (await z.getAttribute('aria-disabled')) !== 'true'; i++) await z.click() }],
+        ['in the outline form', async () => { await page.setViewportSize({ width: 700, height: 900 }) }],
+        ['in the still', async () => { await page.setViewportSize({ width: 390, height: 844 }) }],
+      ]
+      for (const [label, go] of states) {
+        await go()
+        await page.waitForTimeout(500)
+        const t = await page.evaluate(TOLD_APART)
+        check(14, `${name} set-back look ${label}, ${theme}: told apart with color taken away`, t.ok,
+          `labels ${t.onN} on-list and ${t.offN} set-back, luminance between them ${t.ratio}; counts ${t.onB} on-list and ${t.offB} set-back, ${t.dashedB} of those dashed; ${t.dashed} dashed set-back branches`)
+      }
+      await page.setViewportSize({ width: 1440, height: 900 })
     } finally { await ctx.close() }
   }
+}
+/** With color taken away: a set-back taxon of the tree is still told apart.
+ *  A node label by its luminance against an on-list label (1.3:1 or more); a
+ *  count the level of detail merged by its dashed edge, which on-list counts
+ *  lack; and the dashed branches. */
+const TOLD_APART = () => {
+  const lum = c => { const [r, g, b] = (c.match(/[\d.]+/g) ?? []).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+  const vis = e => e.getClientRects().length > 0
+  const q = sel => [...document.querySelectorAll(`#panel-family-tree ${sel}`)].filter(vis)
+  const onN = q('.sr-ft-node:not(.is-off):not(.is-active):not(.is-path) .sr-ft-nm'), offN = q('.sr-ft-node.is-off:not(.is-active):not(.is-path) .sr-ft-nm')
+  const onB = q('.sr-ft-bundle:not(.is-off)'), offB = q('.sr-ft-bundle.is-off')
+  let ratio = null
+  if (onN.length && offN.length) {
+    const [x, y] = [lum(getComputedStyle(onN[0]).color), lum(getComputedStyle(offN[0]).color)].sort((p, r) => r - p)
+    ratio = Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100
+  }
+  const dashedB = offB.filter(b => getComputedStyle(b).borderTopStyle === 'dashed').length
+  const solidOnB = onB.filter(b => getComputedStyle(b).borderTopStyle !== 'dashed').length
+  const dashed = [...document.querySelectorAll('#panel-family-tree .sr-ft-edges :is(.e-line-off, .e-path-off)')].filter(p => (p.getAttribute('d') ?? '') !== '' && getComputedStyle(p).strokeDasharray !== 'none').length
+  const nodesOk = offN.length === 0 || (ratio !== null && ratio >= 1.3)
+  const bundlesOk = dashedB === offB.length && solidOnB === onB.length
+  return { ok: (offN.length + offB.length) > 0 && nodesOk && bundlesOk, onN: onN.length, offN: offN.length, onB: onB.length, offB: offB.length, ratio, dashedB, dashed }
 }
 
 // Leg 15 -------------------------------------------------------------------------
@@ -1807,9 +1920,11 @@ async function estimateLeg(name, browser, base) {
 // Broken: the box scrolled after each toggle.
 const MOUNTED = () => document.querySelectorAll('#panel-family-tree .sr-ft-box :is(.sr-ft-node, .sr-ft-bundle)').length
 const ACTIVE = () => {
-  const box = document.querySelector('#panel-family-tree .sr-ft-box')
-  const id = box?.getAttribute('aria-activedescendant')
-  const el = id ? document.getElementById(id) : null
+  // The live box: the still's own box is inert and drawn beside it on a phone.
+  const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(b => !b.inert && b.getClientRects().length > 0)
+  if (!box) return null
+  const id = box.getAttribute('aria-activedescendant')
+  const el = box.querySelector('.sr-ft-node.is-active') ?? (id ? document.getElementById(id) : null)
   if (!el) return null
   const b = box.getBoundingClientRect(), r = el.getBoundingClientRect()
   return { name: el.querySelector('.sr-ft-nm')?.textContent ?? el.textContent, top: Math.round((r.top - b.top) * 100) / 100, inBox: r.bottom > b.top && r.top < b.bottom }
@@ -1823,6 +1938,23 @@ async function treeLeg(name, browser, base) {
       rows.push(`${label}: ${await mountedSweep(name, label, page)}`)
       if (csv !== HANDFUL_CSV) continue
       const find = page.getByRole('combobox', { name: 'Find a species, genus, family, or order' })
+      // QA-41's set comparison: every taxon the tree has mounted, with its
+      // set-back state, is in the table with the same state.
+      const treeSet = await page.evaluate(() => [...document.querySelectorAll('#panel-family-tree .sr-ft-box .sr-ft-node')].map(n => `${n.querySelector('.sr-ft-nm')?.textContent ?? ''}|${n.classList.contains('is-off')}`))
+      await showView(page, 'Table')
+      await expandAllRows(page)
+      const tableSet = new Set(await page.evaluate(() => {
+        const out = []
+        for (const h of document.querySelectorAll('#panel-family-tree .sr-ft-oband h3')) out.push(`${h.childNodes[0]?.textContent ?? ''}|${h.closest('.sr-ft-oband').classList.contains('is-off')}`)
+        for (const r of document.querySelectorAll('#panel-family-tree .sr-ft-frow[data-ft-family]')) out.push(`${r.querySelector('.sr-ft-fname .n')?.textContent ?? ''}|${r.classList.contains('is-off')}`)
+        for (const g of document.querySelectorAll('#panel-family-tree .sr-ft-genus')) out.push(`${g.querySelector('b')?.textContent ?? ''}|${g.classList.contains('is-off')}`)
+        for (const sp of document.querySelectorAll('#panel-family-tree .sr-ft-sp')) out.push(`${sp.querySelector('.sr-birdname-link, .sr-birdname-text')?.textContent ?? ''}|${sp.classList.contains('is-off')}`)
+        return out
+      }))
+      const missing = treeSet.filter(k => !tableSet.has(k))
+      check(16, `${name} every taxon the tree mounts is in the table with its set-back state`, treeSet.length > 20 && missing.length === 0,
+        `${treeSet.length} mounted in the tree, ${missing.length} not in the table${missing.length ? ` (${missing.slice(0, 3).join(', ')})` : ''}`)
+      await showView(page, 'Tree')
       // QA-26 in the tree: an off-list species found, made active and in view.
       await find.fill(LAST_SPECIES)
       await page.getByRole('listbox').getByRole('option').first().click()
@@ -1850,6 +1982,52 @@ async function treeLeg(name, browser, base) {
         `${a0?.name} at ${a0?.top}px, then ${a1?.name} at ${a1?.top}px, then ${a2?.name} at ${a2?.top}px`)
     } finally { await ctx.close() }
   }
+  // QA-16 case 2: with no active node, the node at the top of the box keeps
+  // its offset across the toggle on and then off (the option off first, so
+  // that node is in both trees).
+  {
+    const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { script, view: 'Tree', csv: CSV, on: false })
+    try {
+      await page.evaluate(() => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); b.scrollTop = Math.round(b.scrollHeight / 2) })
+      await page.waitForTimeout(600)
+      const top = await page.evaluate(TOP_NODE)
+      const sw = page.getByRole('switch', { name: REST_LABEL })
+      const placeOf = n => page.evaluate(TOP_OF, n)
+      await sw.click()
+      await page.waitForTimeout(900)
+      const t1 = top === null ? null : await placeOf(top.name)
+      await sw.click()
+      await page.waitForTimeout(900)
+      const t2 = top === null ? null : await placeOf(top.name)
+      const noActive = await page.evaluate(() => !document.querySelector('#panel-family-tree .sr-ft-box')?.getAttribute('aria-activedescendant'))
+      check(16, `${name} the tree keeps its place across the toggle on and off with no active node (case 2)`, top !== null && noActive && t1 !== null && t2 !== null && Math.abs(t1 - top.top) <= 1 && Math.abs(t2 - top.top) <= 1,
+        `${top?.name} at ${top?.top}px, then ${t1}px, then ${t2}px; no active node ${noActive}`)
+    } finally { await ctx.close() }
+  }
+  // DIAG: the same path with the option off and an on-list species.
+  {
+    const { ctx, page } = await openRest(browser, base, { width: 390, height: 844 }, { view: 'Tree', on: false })
+    try {
+      await page.getByRole('combobox', { name: 'Find a species, genus, family, or order' }).fill(HANDFUL[2][0])
+      await page.getByRole('listbox').getByRole('option').first().click()
+      const a = await steadyActive(page)
+      console.log(`MEASURE ${name} DIAG phone reveal, option off, on-list: active ${a?.name} in box ${a?.inBox}`)
+    } finally { await ctx.close() }
+  }
+  // QA-26's phone path: on the still, a Find reveal of an off-list species opens full screen with it active and in view.
+  {
+    const { ctx, page } = await openRest(browser, base, { width: 390, height: 844 }, { view: 'Tree' })
+    try {
+      await page.getByRole('combobox', { name: 'Find a species, genus, family, or order' }).fill(LAST_SPECIES)
+      await page.getByRole('listbox').getByRole('option').first().click()
+      const a = await steadyActive(page)
+      const full = await page.evaluate(() => document.querySelector('#panel-family-tree .sr-ft-host')?.classList.contains('sr-map-fs-panel') === true)
+      const boxes = await page.evaluate(() => [...document.querySelectorAll('.sr-ft-box')].map(b => `${b.closest('[id]')?.id}:${b.inert ? 'inert' : 'live'}:${b.getClientRects().length}:${b.getAttribute('aria-activedescendant')}:${b.querySelectorAll('.is-active').length}`).join(' '))
+      console.log(`MEASURE ${name} phone reveal boxes ${boxes}`)
+      check(16, `${name} on the phone still, a Find reveal of an off-list species opens full screen with it active and in view`, full && a !== null && a.name.includes(LAST_SPECIES) && a.inBox,
+        `full screen ${full}, active ${a?.name}, in the box ${a?.inBox}`)
+    } finally { await ctx.close() }
+  }
   // QA-17: the phone still's name.
   {
     const { ctx, page } = await openRest(browser, base, { width: 390, height: 844 }, { on: false, view: 'Tree' })
@@ -1866,6 +2044,20 @@ async function treeLeg(name, browser, base) {
     } finally { await ctx.close() }
   }
   console.log(`MEASURE ${name} tree, most marks mounted against ${MOUNTED_MAX}: ${rows.join('; ')}`)
+}
+/** The first node whose top is inside the box, with its offset. */
+const TOP_NODE = () => {
+  const box = document.querySelector('#panel-family-tree .sr-ft-box')
+  const b = box.getBoundingClientRect()
+  const n = [...box.querySelectorAll('.sr-ft-node')].map(e => ({ e, r: e.getBoundingClientRect() })).filter(x => x.r.top >= b.top && x.r.bottom <= b.bottom).sort((x, y) => x.r.top - y.r.top)[0]
+  return n ? { name: n.e.querySelector('.sr-ft-nm')?.textContent ?? '', top: Math.round((n.r.top - b.top) * 100) / 100 } : null
+}
+/** The offset in the box of the node whose label is `name`, or null. */
+const TOP_OF = name => {
+  const box = document.querySelector('#panel-family-tree .sr-ft-box')
+  const b = box.getBoundingClientRect()
+  const e = [...box.querySelectorAll('.sr-ft-node')].find(x => (x.querySelector('.sr-ft-nm')?.textContent ?? '') === name)
+  return e ? Math.round((e.getBoundingClientRect().top - b.top) * 100) / 100 : null
 }
 /** The active node once it has stopped moving: two reads 300 ms apart agree (a reveal scrolls in steps). */
 async function steadyActive(page) {
@@ -1914,6 +2106,11 @@ async function firstAvailable(browser) {
     return (await page.evaluate(FACE_TEST, { sel: 'body', first: STACK.first }))?.available === true
   } finally { await ctx.close() }
 }
+/** Run one leg in a browser of its own, closed after it. */
+async function own(engine, fn) {
+  const b = await engine.launch()
+  try { await fn(b) } finally { await b.close() }
+}
 const FIRST = { id: 'first', css: '' }
 const FALLBACK = { id: 'fallback', css: `:root { --font-sans: ${STACK.rest} !important; }` }
 let passCount = 0
@@ -1930,7 +2127,7 @@ let passCount = 0
 // the tree's reveal and the still's name.
 const PER_ENGINE = [8, 8, 26, 8, 8, 2 * HEADLINE_WIDTHS.length * 4, 12, 8,
   NAMES_STATES.length * (NARROW_WIDTHS.length * 4 + 1), NAMES_STATES.length * TABLET_WIDTHS.length + HOVER_CHECKS,
-  WORLD_CONTROLS.length, 7, 2 * LIMIT_CONFIGS.length * 2 + 2, 3 * 2, ESTIMATE_FORMS.length + 2, 5]
+  (WORLD_CONTROLS.length + NAMES_READINGS) + (LINE_GATES ? WORLD_CONTROLS.length + 1 : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 8]
 const EXPECTED = PER_ENGINE.map(() => 0)
 try {
   for (const [name, engine] of ENGINES) {
@@ -1960,13 +2157,17 @@ try {
         if (LEGS_RUN.includes(8)) await stillLeg(name, browser, base, pass)
         if (LEGS_RUN.includes(9)) await narrowLeg(name, browser, base, pass)
         if (LEGS_RUN.includes(10)) await familyNamesLeg(name, browser, base, pass)
-        if (LEGS_RUN.includes(13)) await limitLeg(name, browser, base, pass)
+        if (LEGS_RUN.includes(13)) await own(engine, b => limitLeg(name, b, base, pass))
       }
-      if (LEGS_RUN.includes(11)) await worldLeg(name, browser, base)
-      if (LEGS_RUN.includes(12)) await networkLeg(name, browser, base)
-      if (LEGS_RUN.includes(14)) await lookLeg(name, browser, base)
-      if (LEGS_RUN.includes(15)) await estimateLeg(name, browser, base)
-      if (LEGS_RUN.includes(16)) await treeLeg(name, browser, base)
+      // Legs 11 to 16 each launch a browser of their own: late in one long
+      // run the shared WebKit process slowed until a navigation timed out at
+      // 30 s, and a frame-gap reading should not depend on what ran before it
+      // in the same process (D-77, D-80).
+      if (LEGS_RUN.includes(11)) await own(engine, b => worldLeg(name, b, base))
+      if (LEGS_RUN.includes(12)) await own(engine, b => networkLeg(name, b, base))
+      if (LEGS_RUN.includes(14)) await own(engine, b => lookLeg(name, b, base))
+      if (LEGS_RUN.includes(15)) await own(engine, b => estimateLeg(name, b, base))
+      if (LEGS_RUN.includes(16)) await own(engine, b => treeLeg(name, b, base))
       // The option legs serve their own rosters; the next engine's legs 1 to 10 read the default.
       servedCsv = CSV
       servedMl = null
