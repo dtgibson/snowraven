@@ -97,8 +97,9 @@
 //      not seen red: in leg 12 the moments without a toggle; in leg 13 the
 //      no-break check at 320px; in leg 14 the hovered row and the active and
 //      lineage state; in leg 15 the option-off sweep and the reveal; in leg 16
-//      the mount clamp, the tree's reveals, the tree-against-table set and the
-//      still's name. Each printed its readings on its first green run.
+//      the mount clamp, the tree's desktop reveal, the tree-against-table set
+//      and the still's name (its phone path has a defect of its own). Each
+//      printed its readings on its first green run.
 //
 // Lines starting `MEASURE` are the readings recorded in the run's evidence. The
 // run declares how many configurations each leg measures and fails on a short
@@ -1335,6 +1336,7 @@ const HANDFUL_ML = [ML_LINES[0], ...HANDFUL.map(([cn, sci], i) =>
   [String(614000000 + i), 'Photo', q(cn), q(sci), ML_TEMPLATE_REST.replace('S9000000000', `S9${String(800000000 + i).padStart(9, '0')}`)].join(','))].join('\n') + '\n'
 const COPY_SRC = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeCopy.ts'), 'utf8')
 const REST_LABEL = /export const REST_OF_TREE_LABEL = '([^']+)'/.exec(COPY_SRC)[1]
+const OPEN_TREE = /export const OPEN_TREE_LABEL = '([^']+)'/.exec(COPY_SRC)[1]
 const OFF_WORD = `N${/const PHRASE_TAIL = '([^']+)'/.exec(COPY_SRC)[1]}`
 const STILL_SUFFIX = /\$\{offList \? '([^']+)' : ''\}/.exec(COPY_SRC)[1]
 const LIMIT_TEXT = `Expand all needs ${/const needs = namesIos \? '[^']+' : '([^']+)'/.exec(COPY_SRC)[1]} while ${REST_LABEL} is on. Open one family at a time, or use Find.`
@@ -1355,6 +1357,14 @@ const BREAK_LIMIT_SCRIPT = `new MutationObserver(() => { for (const b of documen
 const BREAK_LOOK = '.sr-ft-sp.is-off .sr-birdname-text, .sr-ft-node.is-off .sr-ft-nm { color: var(--sr-text) !important; } .sr-ft-edges .e-line-off, .sr-ft-edges .e-path-off { stroke-dasharray: none !important; } .sr-ft-offword { display: none !important; } .sr-ft-bundle.is-off { border-style: solid !important; }'
 const BREAK_ESTIMATE = '.sr-ft-open { contain-intrinsic-block-size: auto 40px !important; }'
 const BREAK_PLACE = `document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('[role="switch"]')) setTimeout(() => { const b = document.querySelector('.sr-ft-box'); if (b) b.scrollTop += 240 }, 400) }, true)`
+/** Leg 16's phone path, its own defect: a Find choice on the still is swallowed
+ *  and full screen opened in its place, which is how 1.0.77 lost it (D-81). */
+const BREAK_PHONE_REVEAL = `document.addEventListener('mousedown', e => {
+  if (!(e.target instanceof Element) || !e.target.closest('#panel-family-tree [role="option"]')) return
+  const open = [...document.querySelectorAll('#panel-family-tree button')].find(b => b.textContent.trim() === ${JSON.stringify(OPEN_TREE)})
+  if (!open) return
+  e.stopImmediatePropagation(); e.preventDefault(); open.click()
+}, true)`
 /** The capability predicate forced false (QA-37): the engine says it has no `content-visibility`. */
 const NO_CONTAINMENT = `(() => { const s = CSS.supports.bind(CSS); CSS.supports = (a, b) => (String(a).trim().startsWith('content-visibility') ? false : (b === undefined ? s(a) : s(a, b))) })()`
 
@@ -1916,8 +1926,12 @@ async function estimateLeg(name, browser, base) {
 // at every species; an on-list leaf made active keeps its offset in the box
 // within one pixel across the toggle on and off; a Find reveal of an off-list
 // species in the tree makes it the active node, in view; on the phone tier the
-// still's name gains the copy module's suffix with the option on and not off.
-// Broken: the box scrolled after each toggle.
+// still's name gains the copy module's suffix with the option on and not off;
+// on the phone still a Find choice opens full screen with the result active,
+// in view and focused, chosen with the tree's chunk held at the network and
+// chosen after the still has drawn (QA-26, D-81). Broken: the box scrolled
+// after each toggle; the phone path has its own, a choice on the still
+// swallowed while full screen opens.
 const MOUNTED = () => document.querySelectorAll('#panel-family-tree .sr-ft-box :is(.sr-ft-node, .sr-ft-bundle)').length
 const ACTIVE = () => {
   // The live box: the still's own box is inert and drawn beside it on a phone.
@@ -2004,28 +2018,41 @@ async function treeLeg(name, browser, base) {
         `${top?.name} at ${top?.top}px, then ${t1}px, then ${t2}px; no active node ${noActive}`)
     } finally { await ctx.close() }
   }
-  // DIAG: the same path with the option off and an on-list species.
-  {
-    const { ctx, page } = await openRest(browser, base, { width: 390, height: 844 }, { view: 'Tree', on: false })
+  // QA-26's phone path (D-81), both ways a choice reaches a tree that cannot
+  // show it yet: with the tree's chunk held at the network until after the
+  // choice (the tab holds it until the tree mounts), option on and an
+  // off-list species; and after the still has drawn (the tree holds it until
+  // its box is re-measured at full-screen size), option off and an on-list
+  // species, the case 1.0.77 dropped too.
+  for (const [label, on, species, hold] of [
+    ['option on, an off-list species, the tree\'s chunk held', true, LAST_SPECIES, true],
+    ['option off, an on-list species, the still drawn', false, HANDFUL[2][0], false],
+  ]) {
+    const { ctx, page } = await openRest(browser, base, { width: 390, height: 844 }, { on, script: MODE === 'broken' ? BREAK_PHONE_REVEAL : '' })
     try {
-      await page.getByRole('combobox', { name: 'Find a species, genus, family, or order' }).fill(HANDFUL[2][0])
+      let release = () => {}
+      let held = false
+      if (hold) {
+        const gate = new Promise(r => { release = r })
+        await ctx.route(/\/assets\/FamilyTreeDiagram-[^/]+\.js$/, async r => { held = true; await gate; await r.continue() })
+      }
+      await showView(page, 'Tree')
+      if (!hold) await page.waitForSelector('#panel-family-tree .sr-ft-boxwrap.is-still .sr-ft-node', { timeout: 30_000 })
+      // Where the choice lands: the chunk's fallback (no tree yet) or the drawn still.
+      const before = await page.evaluate(() => ({
+        tree: document.querySelector('#panel-family-tree [role="tree"] .sr-ft-node') !== null,
+        still: document.querySelector('#panel-family-tree .sr-ft-boxwrap.is-still') !== null,
+      }))
+      await page.getByRole('combobox', { name: 'Find a species, genus, family, or order' }).fill(species)
       await page.getByRole('listbox').getByRole('option').first().click()
-      const a = await steadyActive(page)
-      console.log(`MEASURE ${name} DIAG phone reveal, option off, on-list: active ${a?.name} in box ${a?.inBox}`)
-    } finally { await ctx.close() }
-  }
-  // QA-26's phone path: on the still, a Find reveal of an off-list species opens full screen with it active and in view.
-  {
-    const { ctx, page } = await openRest(browser, base, { width: 390, height: 844 }, { view: 'Tree' })
-    try {
-      await page.getByRole('combobox', { name: 'Find a species, genus, family, or order' }).fill(LAST_SPECIES)
-      await page.getByRole('listbox').getByRole('option').first().click()
-      const a = await steadyActive(page)
       const full = await page.evaluate(() => document.querySelector('#panel-family-tree .sr-ft-host')?.classList.contains('sr-map-fs-panel') === true)
-      const boxes = await page.evaluate(() => [...document.querySelectorAll('.sr-ft-box')].map(b => `${b.closest('[id]')?.id}:${b.inert ? 'inert' : 'live'}:${b.getClientRects().length}:${b.getAttribute('aria-activedescendant')}:${b.querySelectorAll('.is-active').length}`).join(' '))
-      console.log(`MEASURE ${name} phone reveal boxes ${boxes}`)
-      check(16, `${name} on the phone still, a Find reveal of an off-list species opens full screen with it active and in view`, full && a !== null && a.name.includes(LAST_SPECIES) && a.inBox,
-        `full screen ${full}, active ${a?.name}, in the box ${a?.inBox}`)
+      release()
+      const a = await steadyActive(page)
+      const focused = await page.evaluate(() => { const e = document.activeElement; return e instanceof HTMLElement && e.classList.contains('sr-ft-box') && !e.inert })
+      const where = hold ? held && !before.tree && !before.still : before.still
+      check(16, `${name} on the phone still, a Find choice opens full screen with it active, in view and focused (${label})`,
+        where && full && a !== null && a.name.includes(species) && a.inBox && focused,
+        `chosen ${hold ? `with the chunk held ${held}, a tree drawn ${before.tree}` : `on the drawn still ${before.still}`}; full screen ${full}, active ${a?.name}, in the box ${a?.inBox}, focused ${focused}`)
     } finally { await ctx.close() }
   }
   // QA-17: the phone still's name.
@@ -2123,11 +2150,12 @@ let passCount = 0
 // Legs 11 to 16 (Show the rest of the tree): one reading per world-table
 // control; seven network moments; per face, two checks at each of four
 // settings in two themes and two once; three looks in two themes; five
-// estimate forms, the option off and a reveal; two mounted sweeps, the place,
-// the tree's reveal and the still's name.
+// estimate forms, the option off and a reveal; two mounted sweeps, the
+// tree-against-table set, the tree's reveal, the place both ways, two phone
+// reveals and the still's name.
 const PER_ENGINE = [8, 8, 26, 8, 8, 2 * HEADLINE_WIDTHS.length * 4, 12, 8,
   NAMES_STATES.length * (NARROW_WIDTHS.length * 4 + 1), NAMES_STATES.length * TABLET_WIDTHS.length + HOVER_CHECKS,
-  (WORLD_CONTROLS.length + NAMES_READINGS) + (LINE_GATES ? WORLD_CONTROLS.length + 1 : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 8]
+  (WORLD_CONTROLS.length + NAMES_READINGS) + (LINE_GATES ? WORLD_CONTROLS.length + 1 : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 9]
 const EXPECTED = PER_ENGINE.map(() => 0)
 try {
   for (const [name, engine] of ENGINES) {
