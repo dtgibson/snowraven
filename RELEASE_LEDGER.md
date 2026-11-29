@@ -220,6 +220,8 @@ The entries below are the text as it stood in `CLAUDE.md`, split per ship and ot
 - 101 trains and 109 builds, every build `VALID`;
 - from 1.0.13 on, 27 trains with no record of their own: the 26 the 1.0.74 entry accounts for, and 1.0.76, rolled up above (train `b8d26620`, build 1.0.76.1 `45035c16` `VALID`, no record, read again at 15:18 UTC). No unaccounted gap.
 
+**RESOLVED (read at the 1.0.78 prep, 2026-11-29 about 02:01 UTC, GET only):** record `219335a5` is `READY_FOR_SALE` (`READY_FOR_DISTRIBUTION`) on build 1.0.77.1 (`7227621c`), and submission `c0d7ce7d` is `COMPLETE`; 39 version records, none in any state but `READY_FOR_SALE`. It released on approval, so 1.0.77 (carrying 1.0.76) reached the store as this entry records, with no rollup.
+
 ## Android (GitHub APK and F-Droid)
 
 ### The rule
@@ -346,7 +348,7 @@ The entries below are the text as it stood in `CLAUDE.md`, split per ship and ot
 
 ### 1.0.77 SHIP (2026-11-23)
 
-**ENTRY FROM THE 1.0.77 SHIP (2026-11-24 UTC, 2026-11-23 PST): APK attached; F-Droid included and this tag not yet built. 1.0.76 has no GitHub APK and is included on F-Droid and not yet built.**
+**ENTRY FROM THE 1.0.77 SHIP (2026-11-24 UTC, 2026-11-23 PST): APK attached; F-Droid included and this tag not yet built. 1.0.76 has no GitHub APK and is included on F-Droid and not yet built.** **Updated at the 1.0.78 ship (read 2026-11-29 02:02 UTC): 1.0.77 included and this tag picked up, and 1.0.76 included and this tag picked up.** f-droid.org publishes 1.0.77 (10000771, 10000772, 10000774; `suggestedVersionCode` 10000774), 1.0.76 (10000761, 10000762, 10000764) and 1.0.74; fdroiddata `master` has `CurrentVersion` 1.0.77 and `CurrentVersionCode` 10000774 with entries for 1.0.76 on `57953132` and 1.0.77 on `803d2801`; the six build logs end `Successfully built com.dtgibson.snowraven:<code> from <that commit>`. So F-Droid is the one channel that published 1.0.76, the version no other channel released; it carries the Family Tree table's overflow that shows only in Inter, a face Android does not draw by default, and 1.0.77, the suggested version, carries the fix.
 - **The APK:** `SnowRaven_1.0.77_android_universal.apk` is on the v1.0.77 GitHub release (`456401344`, asset `786064451`, 79,996,546 bytes; SHA-256 `6f160eb61ccaa21330872150f6b97810339514c9ffb14a0562a4e26ce6eb2324`). `attach.sh` downloaded it back byte-identical, and the release's own asset digest reads the same.
   - It was signed from the CI artifact of the tag's run `45337229571` (the unsigned APK's SHA-256 is `f31bcd2e5027e6ce766623518afea634b7271dab199e19d399ba8928d045a3c5`).
   - Its signer certificate SHA-256 is `42a3576e445bda4a994793f2ffa056663113275c9805eb2f6cffdc252375996a`, the same as 1.0.53 to 1.0.75; `sign.sh` checked it against the recorded digest.
