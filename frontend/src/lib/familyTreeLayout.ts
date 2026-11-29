@@ -26,9 +26,19 @@
 // Expansion is three Sets of ASSET indices (orders, families, genera), keyed on
 // nothing from a user file, so it survives a taxon leaving the model and coming
 // back (FR-58).
+//
+// SHOW THE REST OF THE TREE (family-tree-unseen-branches schema 7). The drawn
+// tree carries one set-back flag per node (an off-list species, or a branch
+// with nothing on the list beneath it, read through `isEmptyBranch`), and per
+// node the distinct asset species at or under it and how many of those are on
+// the list, accumulated in the one loop that already counts each genus's
+// leaves. A count is set back exactly when no species of its run is on the
+// list; the arrival opens only branches that are not set back, so the option's
+// arrival opens exactly what the option-off arrival opens. With the option off
+// every flag is 0 and every count reads as in 1.0.77.
 
 import type { FamilyIndex } from './familyTreeAsset'
-import type { FamilyModel, SpeciesLeaf } from './familyTreeModel'
+import { isEmptyBranch, type FamilyModel, type SpeciesLeaf } from './familyTreeModel'
 
 export type TreeLevel = 0 | 1 | 2 | 3
 export type Form = 'columns' | 'outline'
@@ -74,6 +84,14 @@ export interface DrawnTree {
   readonly leaves: readonly (SpeciesLeaf | null)[]
   readonly orderNodes: Int32Array
   readonly byKey: ReadonlyMap<number, number>
+  /** 1 for an off-list species and for a branch with nothing on the list (FR-13). */
+  readonly off: Uint8Array
+  /** Distinct asset species at or under the node (names that differ only by
+   *  case share one), and how many of those are on the list (schema 7, D-58). */
+  readonly distinct: Int32Array
+  readonly listed: Int32Array
+  /** The model was built with the option on: counts read in its words. */
+  readonly offList: boolean
 }
 
 /** The model as an indexed preorder array; once per model (QA-52). */
@@ -90,27 +108,47 @@ export function buildDrawnTree(model: FamilyModel): DrawnTree {
   const leaves: (SpeciesLeaf | null)[] = []
   const orderNodes: number[] = []
   const byKey = new Map<number, number>()
-  const add = (lv: TreeLevel, r: number, p: number, place: number, kids: number, s: number, w: number, leaf: SpeciesLeaf | null) => {
+  const off: number[] = []
+  const distinct: number[] = []
+  const listed: number[] = []
+  const add = (lv: TreeLevel, r: number, p: number, place: number, kids: number, s: number, w: number, leaf: SpeciesLeaf | null, flag: boolean) => {
     const i = level.length
     level.push(lv); ref.push(r); parent.push(p); end.push(i + 1); childCount.push(kids); pos.push(place)
     species.push(lv === 3 ? 1 : 0); seen.push(s); world.push(w); leaves.push(leaf)
+    off.push(flag ? 1 : 0); distinct.push(0); listed.push(0)
     byKey.set(nodeKey(lv, r), i)
     return i
   }
   model.orders.forEach((o, oi) => {
-    const on = add(0, o.order, -1, oi + 1, o.families.length, o.seen, o.world, null)
+    const on = add(0, o.order, -1, oi + 1, o.families.length, o.seen, o.world, null, isEmptyBranch(o))
     orderNodes.push(on)
     o.families.forEach((f, fi) => {
-      const fn = add(1, f.family, on, fi + 1, f.genera.length, f.seen, f.world, null)
+      const fn = add(1, f.family, on, fi + 1, f.genera.length, f.seen, f.world, null, isEmptyBranch(f))
       f.genera.forEach((g, gi) => {
-        const gn = add(2, g.genus, fn, gi + 1, g.species.length, g.seen, 0, null)
-        g.species.forEach((s, si) => { add(3, s.seq, gn, si + 1, 0, 0, 0, s) })
+        const gn = add(2, g.genus, fn, gi + 1, g.species.length, g.seen, 0, null, isEmptyBranch(g))
+        let prevSeq = -2
+        g.species.forEach((s, si) => {
+          const leaf = add(3, s.seq, gn, si + 1, 0, 0, 0, s, s.off === true)
+          // A species is distinct once per sequence; it is on the list when its
+          // first leaf is (names that differ only by case are all on it).
+          if (s.seq !== prevSeq) {
+            distinct[leaf] = 1
+            listed[leaf] = s.off === true ? 0 : 1
+            distinct[gn] += 1
+            listed[gn] += listed[leaf]
+          }
+          prevSeq = s.seq
+        })
         end[gn] = level.length
         species[gn] = g.species.length
         species[fn] += g.species.length
+        distinct[fn] += distinct[gn]
+        listed[fn] += listed[gn]
       })
       end[fn] = level.length
       species[on] += species[fn]
+      distinct[on] += distinct[fn]
+      listed[on] += listed[fn]
     })
     end[on] = level.length
   })
@@ -128,6 +166,10 @@ export function buildDrawnTree(model: FamilyModel): DrawnTree {
     leaves,
     orderNodes: Int32Array.from(orderNodes),
     byKey,
+    off: Uint8Array.from(off),
+    distinct: Int32Array.from(distinct),
+    listed: Int32Array.from(listed),
+    offList: model.offList === true,
   }
 }
 
@@ -185,10 +227,12 @@ export function fullExpansion(tree: DrawnTree): Expansion {
   return withSets(NO_EXPANSION, s => { for (let i = 0; i < tree.size; i++) if (tree.level[i] < 3) s[tree.level[i]].add(tree.ref[i]) })
 }
 
-/** The arrival state (design-spec 9.6): columns, every branch open; the outline, orders open to families. */
+/** The arrival state (design-spec 9.6): columns, every branch open; the outline, orders open to families.
+ *  A branch with nothing on the list arrives closed (FR-16, D-45), so with the
+ *  option on the arrival opens exactly what the option-off arrival opens. */
 export function arrivalExpansion(tree: DrawnTree, form: Form): Expansion {
-  if (form === 'columns') return fullExpansion(tree)
-  return withSets(NO_EXPANSION, s => { for (const o of tree.orderNodes) s[0].add(tree.ref[o]) })
+  if (form === 'columns') return withSets(NO_EXPANSION, s => { for (let i = 0; i < tree.size; i++) if (tree.level[i] < 3 && tree.off[i] === 0) s[tree.level[i]].add(tree.ref[i]) })
+  return withSets(NO_EXPANSION, s => { for (const o of tree.orderNodes) if (tree.off[o] === 0) s[0].add(tree.ref[o]) })
 }
 
 // -- Slots ---------------------------------------------------------------------------
@@ -479,6 +523,11 @@ export interface Mark {
   readonly parentDepth: number
   /** The active node or one of its ancestors. */
   readonly onPath: boolean
+  /** Distinct species the mark stands for, and how many are on the list. */
+  readonly distinct: number
+  readonly listed: number
+  /** Present, and true, only on a set-back node, and on a count whose whole run is set back. */
+  readonly off?: true
 }
 
 /** A run with no line at all, drawn as a dot on its edge. */
@@ -487,6 +536,8 @@ export interface Dot {
   readonly c: number
   readonly parentC: number
   readonly parentDepth: number
+  /** Present, and true, when nothing in the run is on the list: a hollow dot. */
+  readonly off?: true
 }
 
 export interface Culled {
@@ -540,6 +591,8 @@ interface Item {
   two: boolean
   hidden: boolean
   sp: number
+  dist: number
+  lst: number
 }
 
 function runPass(input: CullInput, L: number, lod: boolean): Item[] {
@@ -589,6 +642,7 @@ function runPass(input: CullInput, L: number, lod: boolean): Item[] {
   const mk = (node: number, depth: number, parent: Item | null, y0: number, y1: number): Item => ({
     node, run: null, depth, parent, y0, y1, ext: y1 - y0, forced: onPath.has(node),
     d: 0, c: 0, lo: 0, hi: 0, r0: 0, r1: 0, two: false, hidden: false, sp: tree.species[node],
+    dist: tree.distinct[node], lst: tree.listed[node],
   })
 
   const out: Item[] = []
@@ -623,6 +677,7 @@ function runPass(input: CullInput, L: number, lod: boolean): Item[] {
           const bundle: Item = {
             node: a.node, run, depth, parent, y0: a.y0, y1: b.y1, ext: b.y1 - a.y0, forced: false,
             d: 0, c: 0, lo: 0, hi: 0, r0: 0, r1: 0, two: false, hidden: false, sp: run.reduce((t, r) => t + r.sp, 0),
+            dist: run.reduce((t, r) => t + r.dist, 0), lst: run.reduce((t, r) => t + r.lst, 0),
           }
           if (cap >= 1) bundle.d = clamp((bundle.y0 + bundle.y1) / 2, gLo + L / 2, gHi - L / 2)
           else { bundle.hidden = true; bundle.c = clamp((bundle.y0 + bundle.y1) / 2, lo, hi) }
@@ -703,30 +758,42 @@ export function cullTree(input: CullInput, options: CullOptions = {}): Culled {
     let room = Math.max(0, cap - forced.length)
     shown = shown.filter(it => it.forced || room-- > 0)
   }
-  const marks: Mark[] = shown.map(it => ({
-    kind: it.run === null ? 'node' : 'count',
-    node: it.node,
-    last: it.run === null ? it.node : it.run[it.run.length - 1].node,
-    runLength: it.run === null ? 1 : it.run.length,
-    species: it.sp,
-    depth: it.depth,
-    c: it.c,
-    two: it.two,
-    parentC: it.parent ? it.parent.c : NaN,
-    parentDepth: it.parent ? it.parent.depth : -1,
-    onPath: it.forced,
-  }))
-  const dots: Dot[] = items.filter(it => it.hidden).map(it => ({
-    depth: it.depth, c: it.c, parentC: it.parent ? it.parent.c : NaN, parentDepth: it.parent ? it.parent.depth : -1,
-  }))
+  const { tree } = input
+  // Set back: a node by its own flag; a run when none of its species is on the
+  // list (with the option off nothing is, since every species is listed).
+  const isOff = (it: Item) => (it.run === null ? tree.off[it.node] === 1 : it.lst === 0)
+  const marks: Mark[] = shown.map(it => {
+    const mark: Mark = {
+      kind: it.run === null ? 'node' : 'count',
+      node: it.node,
+      last: it.run === null ? it.node : it.run[it.run.length - 1].node,
+      runLength: it.run === null ? 1 : it.run.length,
+      species: it.sp,
+      depth: it.depth,
+      c: it.c,
+      two: it.two,
+      parentC: it.parent ? it.parent.c : NaN,
+      parentDepth: it.parent ? it.parent.depth : -1,
+      onPath: it.forced,
+      distinct: it.dist,
+      listed: it.lst,
+    }
+    return isOff(it) ? { ...mark, off: true } : mark
+  })
+  const dots: Dot[] = items.filter(it => it.hidden).map(it => {
+    const dot: Dot = { depth: it.depth, c: it.c, parentC: it.parent ? it.parent.c : NaN, parentDepth: it.parent ? it.parent.depth : -1 }
+    return isOff(it) ? { ...dot, off: true } : dot
+  })
   return { marks, dots, coarsened, truncated, win0: scrollTop - m.boxH / 2, win1: scrollTop + m.boxH - m.headH + m.boxH / 2 }
 }
 
-/** The underlay's three paths (design-spec 9.2, 9.3): edges, the active
- *  lineage, and the dots of runs that have no line. Plane coordinates. */
-export function edgePaths(culled: Culled, m: Metrics): { line: string; path: string; dots: string } {
+/** The underlay's paths (design-spec 9.2, 9.3): edges, the active lineage, and
+ *  the dots of runs that have no line; and, beside them, the same three for
+ *  set-back marks (family-tree-unseen-branches design-spec 2: dashed lines,
+ *  a dashed lineage and hollow dots), empty with the option off. Plane coordinates. */
+export function edgePaths(culled: Culled, m: Metrics): { line: string; path: string; dots: string; lineOff: string; pathOff: string; dotsOff: string } {
   const f = (v: number) => v.toFixed(1)
-  let line = '', path = '', dots = ''
+  let line = '', path = '', dots = '', lineOff = '', pathOff = '', dotsOff = ''
   const L = m.line
   for (const mk of culled.marks) {
     if (Number.isNaN(mk.parentC)) continue
@@ -739,7 +806,8 @@ export function edgePaths(culled: Culled, m: Metrics): { line: string; path: str
       const xe = x1 - 3, x0 = x1 - m.linkW, mx = (x0 + xe) / 2
       seg = `M${f(x0)},${f(mk.parentC)}C${f(mx)},${f(mk.parentC)} ${f(mx)},${f(mk.c)} ${f(xe)},${f(mk.c)}`
     }
-    if (mk.kind === 'node' && mk.onPath) path += seg
+    if (mk.kind === 'node' && mk.onPath) { if (mk.off === true) pathOff += seg; else path += seg }
+    else if (mk.off === true) lineOff += seg
     else line += seg
   }
   for (const d of culled.dots) {
@@ -747,12 +815,95 @@ export function edgePaths(culled: Culled, m: Metrics): { line: string; path: str
     const xe = x1 - 9
     if (!m.outline && !Number.isNaN(d.parentC)) {
       const x0 = x1 - m.linkW, mx = (x0 + xe) / 2
-      line += `M${f(x0)},${f(d.parentC)}C${f(mx)},${f(d.parentC)} ${f(mx)},${f(d.c)} ${f(xe)},${f(d.c)}`
+      const seg = `M${f(x0)},${f(d.parentC)}C${f(mx)},${f(d.parentC)} ${f(mx)},${f(d.c)} ${f(xe)},${f(d.c)}`
+      if (d.off === true) lineOff += seg
+      else line += seg
     }
     const dx = m.outline ? x1 : xe
-    dots += `M${f(dx)},${f(d.c)}m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0`
+    const dot = `M${f(dx)},${f(d.c)}m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0`
+    if (d.off === true) dotsOff += dot
+    else dots += dot
   }
-  return { line, path, dots }
+  return { line, path, dots, lineOff, pathOff, dotsOff }
+}
+
+// -- Keeping place across the option's change (FR-18; schema 7; D-45, D-58) ----
+
+interface KeepPlaceInput {
+  before: DrawnTree
+  after: DrawnTree
+  index: FamilyIndex
+  /** The expansion in force (the same three sets apply to both trees). */
+  exp: Expansion
+  view: TreeView
+  /** The active node's key, or null. */
+  active: number | null
+  m: Metrics
+  hasAltFor: (tree: DrawnTree) => (i: number) => boolean
+}
+
+/**
+ * The view and active node after the option's change, computed from the old
+ * layout derived again here (never read from the box). Zoom is kept as the
+ * fraction of full zoom the view held, `atFit` is cleared unless the new tree's
+ * fit is that same pitch, and the existing clamp applies. Case 1: an active
+ * node whose mark was inside the box, still in the tree, holds its distance
+ * from the box's top. Case 2: the node at the top of the box holds its offset,
+ * a concrete node even at offset zero, so what precedes it in sequence arrives
+ * above the box. Turned off with a set-back node active, its nearest ancestor
+ * still in the tree becomes active, or none, and the least scroll shows it.
+ */
+export function keepPlace({ before, after, index, exp, view, active, m, hasAltFor }: KeepPlaceInput): { view: TreeView; active: number | null } {
+  const s0 = assignSlots(before, exp, m.form)
+  const k0 = kOf(view, m, s0.total)
+  const top0 = anchorScrollTop(before, s0, index, view.anchor, k0, m)
+  const s1 = assignSlots(after, exp, m.form)
+  const fit1 = kFit(m, s1.total)
+  const atFit = view.atFit && Math.abs(fit1 - k0) < 0.01
+  const zoom = k0 / m.kMax
+  const k1 = atFit ? fit1 : Math.min(m.kMax, Math.max(fit1, zoom * m.kMax))
+  const visH = m.boxH - m.headH
+  const a0 = active === null ? -1 : before.byKey.get(active) ?? -1
+  // The active node in the new tree, or its nearest ancestor that is there.
+  let a1 = -1
+  let nextActive: number | null = null
+  for (let p = a0; p >= 0; p = before.parent[p]) {
+    const key = nodeKey(before.level[p] as TreeLevel, before.ref[p])
+    const j = after.byKey.get(key)
+    if (j !== undefined) { a1 = j; nextActive = key; break }
+  }
+  const markAt = (tree: DrawnTree, slots: Slots, k: number, top: number, i: number): number | null => {
+    if (i < 0 || slots.first[i] < 0) return null
+    const c = cullTree({ tree, slots, exp, k, scrollTop: top, m, active: i, hasAlt: m.both ? hasAltFor(tree) : () => false })
+    const mk = c.marks.find(x => x.kind === 'node' && x.node === i)
+    return mk === undefined ? null : mk.c
+  }
+  let top1: number
+  const c0 = a0 >= 0 && a1 >= 0 && after.level[a1] === before.level[a0] && after.ref[a1] === before.ref[a0] ? markAt(before, s0, k0, top0, a0) : null
+  if (c0 !== null && c0 >= top0 && c0 <= top0 + visH) {
+    // Case 1: the mark's distance from the box's top is kept.
+    const d = c0 - top0
+    let t = m.padTop + (s1.first[a1] + s1.count[a1] / 2) * k1 - d
+    for (let n = 0; n < 2; n++) {
+      const c1 = markAt(after, s1, k1, Math.max(0, t), a1)
+      if (c1 === null) break
+      t = c1 - d
+    }
+    top1 = t
+  } else {
+    // Case 2: the node at the top of the box keeps its offset.
+    const slot = Math.min(s0.total - 1, Math.max(0, Math.floor((top0 - m.padTop) / k0)))
+    const n0 = s0.total > 0 ? s0.slotNode[slot] : -1
+    let n1 = -1
+    for (let p = n0; p >= 0 && n1 < 0; p = before.parent[p]) n1 = after.byKey.get(nodeKey(before.level[p] as TreeLevel, before.ref[p])) ?? -1
+    while (n1 >= 0 && s1.first[n1] < 0) n1 = after.parent[n1]
+    top1 = n0 >= 0 && n1 >= 0 ? m.padTop + s1.first[n1] * k1 - (m.padTop + s0.first[n0] * k0 - top0) : 0
+    // A newly active ancestor outside the box is shown by the least scroll.
+    if (a1 >= 0 && nextActive !== active) top1 = selectionScroll(s1, a1, k1, Math.max(0, top1), m, true)
+  }
+  const maxTop = Math.max(0, m.headH + planeHeight(m, s1.total, k1) - m.boxH)
+  top1 = Math.min(maxTop, Math.max(0, top1))
+  return { view: { zoom: k1 / m.kMax, atFit, anchor: captureAnchor(after, s1, top1, k1, m) }, active: nextActive }
 }
 
 // -- The keyboard (11.6; design-spec 9.8) ------------------------------------------------

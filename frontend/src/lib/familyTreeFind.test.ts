@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { fullRosterModel, readFamilyIndex } from '../test/familyTreeCorpus'
 import { FIND_OPTIONS_MAX, FIND_QUERY_MAX, buildFindIndex, findMatches, findWork, leadIsScientific, type FindRow } from './familyTreeFind'
 import { matchesSpeciesQuery, normalizeSpeciesQuery } from './speciesMatch'
-import type { AlphaCodeTable } from './alphaCodes'
+import { alphaCodeHits, type AlphaCodeTable } from './alphaCodes'
 import type { NamesState } from './familyTreeNames'
 
 const INDEX = readFamilyIndex()
@@ -129,5 +129,59 @@ describe('the work (schema 12, T7)', () => {
       .replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter(l => !l.trimStart().startsWith('//')).join('\n')
     expect(src).not.toMatch(/new RegExp|\.sort\(/)
     expect(src).toMatch(/export function findMatches/)
+  })
+})
+
+describe('Find with Show the rest of the tree on (family-tree-unseen-branches schema 8; QA-25)', () => {
+  // A handful of species on the list, the whole classification in the model.
+  const names = MODEL.orders.flatMap(o => o.families.flatMap(f => f.genera.flatMap(g => g.species.map(s => s.name)))).filter((_, i) => i % 400 === 0)
+  const ON = fullRosterModel(INDEX, true)
+  // Rebuilt from a handful: every species not in `names` is off the list.
+  const idxOn = buildFindIndex(onWith(names), INDEX)
+  function onWith(list: string[]) {
+    const keep = new Set(list)
+    return {
+      ...ON,
+      orders: ON.orders.map(o => ({ ...o, families: o.families.map(f => ({ ...f, genera: f.genera.map(g => ({ ...g, species: g.species.map(s => (keep.has(s.name) ? s : { ...s, off: true as const })) })) })) })),
+    }
+  }
+  it('lists the birder\'s own first inside each rank, a higher rank ahead of a lower one, and fills the cap in that order', () => {
+    for (const q of ['a', 'er', 'gull', 'owl', 'tinamou', 'warbler']) {
+      for (const names2 of STATES) {
+        const rows = findMatches(idxOn, q, names2, TABLE)
+        expect(rows.length).toBeLessThanOrEqual(FIND_OPTIONS_MAX)
+        const qn = normalizeSpeciesQuery(q)
+        const hits = alphaCodeHits(TABLE, idxOn.codeRows, qn.slice(0, FIND_QUERY_MAX)) ?? new Set<string>()
+        const rank = (r: FindRow) => bucketOf(r, qn, names2, r.level === 'species' && r.common !== null && hits.has(r.common))
+        let prev = -1
+        let prevOff = false
+        for (const r of rows) {
+          const b = rank(r)
+          expect(b).toBeGreaterThanOrEqual(prev)
+          if (b === prev && prevOff) expect(r.off === true, `${q} ${names2}: an on-list row after an off-list one in rank ${b}`).toBe(true)
+          if (b !== prev) prevOff = false
+          prev = b
+          prevOff = prevOff || r.off === true
+        }
+      }
+    }
+    // Non-vacuity: some query mixes the two in one rank.
+    const mixed = findMatches(idxOn, 'tinamou', 'common', TABLE)
+    expect(mixed.some(r => r.off === true)).toBe(true)
+    expect(mixed.some(r => r.off !== true)).toBe(true)
+  })
+  it('an off-list species and an empty branch carry the flag; an on-list one and a branch with a listed species never do', () => {
+    const model = onWith(names)
+    for (const r of idxOn.rows) {
+      if (r.level === 'species' && !r.unplaced) expect(r.off === true).toBe(!names.includes(r.common ?? ''))
+    }
+    const fam = model.orders.flatMap(o => o.families).find(f => f.genera.some(g => g.species.some(s => s.off !== true)))!
+    expect(idxOn.rows.find(r => r.level === 'family' && r.ref === fam.family)!.off).toBeUndefined()
+  })
+  it('the per-keystroke reads stay within two per row at the whole asset', () => {
+    findWork.reads = 0
+    findMatches(idxOn, 'zzzq', 'both', TABLE)
+    expect(findWork.reads).toBeLessThanOrEqual(2 * idxOn.rows.length)
+    expect(idxOn.rows.length).toBeGreaterThan(INDEX.epithets.length)
   })
 })

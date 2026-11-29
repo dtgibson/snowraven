@@ -13,13 +13,18 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { fullRosterModel, readFamilyIndex } from '../test/familyTreeCorpus'
+import { fullRosterModel, obsRow, readFamilyIndex, speciesNames } from '../test/familyTreeCorpus'
 import {
   ARRIVAL_VIEW, DIAGRAM_COARSEN_MAX, DIAGRAM_MOUNTED_MAX, NO_EXPANSION, ZOOM_STEP,
   anchorScrollTop, arrivalExpansion, assignSlots, buildDrawnTree, captureAnchor, childrenOf, cullTree, formFor,
-  fullExpansion, kFit, kOf, keyAction, metricsFor, nodeKey, planeHeight, toggled, viewOf, withAncestorsOpen, zoomTo,
-  type CullInput, type Expansion, type Metrics, type Slots,
+  fullExpansion, kFit, kOf, keepPlace, keyAction, metricsFor, nodeKey, planeHeight, toggled, viewOf, withAncestorsOpen, zoomTo,
+  type CullInput, type DrawnTree, type Expansion, type Metrics, type Slots, type TreeView,
 } from './familyTreeLayout'
+import { deriveFirstSightings } from './lifeLists'
+import { deriveRegionIndex } from './lifeListsRegion'
+import { deriveScope, deriveYearColumns } from './familyTreeScope'
+import { NO_MEDIA_CONSTRAINTS, buildFamilyModel, isEmptyBranch, worldCounts, type FamilyModel } from './familyTreeModel'
+import { countOnListParts, countText } from './familyTreeCopy'
 
 const INDEX = readFamilyIndex()
 const MODEL = fullRosterModel(INDEX)
@@ -329,5 +334,192 @@ describe('the still\'s plane is exactly its box; full screen keeps the 17rem lea
     }
     // Non-vacuity: at 125% text in a 320 window the two differ.
     expect(metricsFor({ rem: 20, boxW: 270, boxH: 272, both: true, stillTier: true }).planeW).toBeGreaterThan(270)
+  })
+})
+
+// -- Show the rest of the tree (family-tree-unseen-branches schema 7; QA-10,
+// QA-11's data half, QA-15, QA-16's unit half, QA-39, QA-45) -------------------
+
+function rosterModel(names: readonly string[], offList: boolean): FamilyModel {
+  const obs = names.map((n, i) => obsRow(n, '2024-05-01', `S${9000000000 + i}`))
+  const firsts = deriveFirstSightings(obs)
+  const base = { observations: obs, mlRows: null, firsts, index: deriveRegionIndex(obs), columns: deriveYearColumns(obs, null) }
+  return buildFamilyModel({
+    index: INDEX, world: worldCounts(INDEX, firsts), scope: deriveScope(base, null, null, null), firsts,
+    escapees: new Set(), includeEscapees: true, media: NO_MEDIA_CONSTRAINTS, mediaReadable: false, scopeFiltered: false, offList,
+  })
+}
+const ALL_NAMES = speciesNames(INDEX)
+// A handful of species, far apart in sequence, two of them neighbours.
+const HANDFUL = [ALL_NAMES[30], ALL_NAMES[2000], ALL_NAMES[2001], ALL_NAMES[6500], ALL_NAMES[11000]]
+const ON = rosterModel(HANDFUL, true)
+const OFF = rosterModel(HANDFUL, false)
+const ON_TREE = buildDrawnTree(ON)
+const OFF_TREE = buildDrawnTree(OFF)
+
+describe('the drawn tree with the option on (QA-10, QA-11, schema 7)', () => {
+  it('holds every node of the option-on model, a flag on every off-list species and empty branch and on nothing else', () => {
+    let nodes = 0
+    const flag = (lv: 0 | 1 | 2 | 3, ref: number) => ON_TREE.off[ON_TREE.byKey.get(nodeKey(lv, ref))!]
+    for (const o of ON.orders) {
+      nodes++
+      expect(flag(0, o.order)).toBe(isEmptyBranch(o) ? 1 : 0)
+      for (const f of o.families) {
+        nodes++
+        expect(flag(1, f.family)).toBe(isEmptyBranch(f) ? 1 : 0)
+        for (const g of f.genera) {
+          nodes++
+          expect(flag(2, g.genus)).toBe(isEmptyBranch(g) ? 1 : 0)
+          for (const s of g.species) { nodes++; expect(flag(3, s.seq)).toBe(s.off === true ? 1 : 0) }
+        }
+      }
+    }
+    expect(ON_TREE.size).toBe(nodes)
+    expect(ON_TREE.offList).toBe(true)
+    // The handful's own lineage is never set back.
+    for (const name of HANDFUL) {
+      for (let p = ON_TREE.byKey.get(nodeKey(3, INDEX.bySpecies.get(name.toLowerCase())!))!; p >= 0; p = ON_TREE.parent[p]) expect(ON_TREE.off[p]).toBe(0)
+    }
+    expect(OFF_TREE.off.every(x => x === 0)).toBe(true)
+    expect(OFF_TREE.offList).toBe(false)
+  })
+  it('distinct and listed equal a loop over the model that does not call the layout', () => {
+    for (const o of ON.orders) {
+      let dO = 0, lO = 0
+      for (const f of o.families) {
+        let dF = 0, lF = 0
+        for (const g of f.genera) {
+          const seqs = new Map<number, boolean>()
+          for (const s of g.species) if (!seqs.has(s.seq)) seqs.set(s.seq, s.off !== true)
+          const d = seqs.size, l = [...seqs.values()].filter(Boolean).length
+          const gi = ON_TREE.byKey.get(nodeKey(2, g.genus))!
+          expect([ON_TREE.distinct[gi], ON_TREE.listed[gi]]).toEqual([d, l])
+          dF += d; lF += l
+        }
+        const fi = ON_TREE.byKey.get(nodeKey(1, f.family))!
+        expect([ON_TREE.distinct[fi], ON_TREE.listed[fi]]).toEqual([dF, lF])
+        expect(ON_TREE.listed[fi]).toBe(f.seen)
+        dO += dF; lO += lF
+      }
+      const oi = ON_TREE.byKey.get(nodeKey(0, o.order))!
+      expect([ON_TREE.distinct[oi], ON_TREE.listed[oi]]).toEqual([dO, lO])
+    }
+  })
+  it('the option-on arrival opens exactly what the option-off arrival opens, in both forms; Expand all opens every branch (QA-15)', () => {
+    const sorted = (s: ReadonlySet<number>) => [...s].sort((a, b) => a - b)
+    for (const form of ['columns', 'outline'] as const) {
+      const a = arrivalExpansion(ON_TREE, form)
+      const b = arrivalExpansion(OFF_TREE, form)
+      expect([sorted(a.orders), sorted(a.families), sorted(a.genera)]).toEqual([sorted(b.orders), sorted(b.families), sorted(b.genera)])
+    }
+    const full = fullExpansion(ON_TREE)
+    let branches = 0
+    for (let i = 0; i < ON_TREE.size; i++) if (ON_TREE.level[i] < 3) branches++
+    expect(full.orders.size + full.families.size + full.genera.size).toBe(branches)
+  })
+  it('a count reads "{seen} of {m} species" with the option on and is set back exactly when none of its run is listed (QA-45)', () => {
+    let counts = 0, offCounts = 0, mixed = 0
+    for (const box of BOXES.slice(0, 3)) {
+      const m = metricsFor({ rem: 16, boxW: box.boxW, boxH: box.boxH, both: false, stillTier: box.stillTier })
+      const exp = fullExpansion(ON_TREE)
+      const slots = assignSlots(ON_TREE, exp, m.form)
+      for (const k of [kFit(m, slots.total), m.kMax / 8, m.kMax / 3]) {
+        const c = cullTree({ tree: ON_TREE, slots, exp, k, scrollTop: 0, m, active: -1, hasAlt: () => false })
+        for (const mk of c.marks) {
+          if (mk.kind !== 'count') continue
+          counts++
+          // Re-derived by a loop over the run's nodes, not by the cull.
+          let d = 0, l = 0
+          for (let n = mk.node; n <= mk.last; n = ON_TREE.end[n]) { d += ON_TREE.distinct[n]; l += ON_TREE.listed[n] }
+          expect([mk.distinct, mk.listed]).toEqual([d, l])
+          expect(mk.off === true).toBe(l === 0)
+          if (l === 0) offCounts++
+          else mixed++
+          const lv = (['order', 'family', 'genus', 'species'] as const)[ON_TREE.level[mk.node]]
+          const p = countOnListParts(lv, mk.runLength, mk.listed, mk.distinct)
+          expect(p.before + p.seen + p.after).toMatch(lv === 'species' ? /^[\d,]+ of [\d,]+ species$/ : /^[\d,]+ (order|orders|family|families|genus|genera) · [\d,]+ of [\d,]+ species$/)
+        }
+      }
+    }
+    expect(counts).toBeGreaterThan(10)
+    expect(offCounts).toBeGreaterThan(0)
+    expect(mixed).toBeGreaterThan(0)
+    // Option off: the 1.0.77 words, with no "of".
+    expect(countText('species', 3, 3)).toBe('3 species')
+  })
+  it('the mounted bound holds with the option on at a handful of species and at every species: arrival, Expand all and a zoom-and-pan sweep (QA-39, NFR-03)', () => {
+    for (const tree of [ON_TREE, buildDrawnTree(fullRosterModel(INDEX, true))]) {
+      for (const box of BOXES) {
+        const m = metricsFor({ rem: 16, boxW: box.boxW, boxH: box.boxH, both: true, stillTier: box.stillTier })
+        for (const exp of [arrivalExpansion(tree, m.form), fullExpansion(tree)]) {
+          const slots = assignSlots(tree, exp, m.form)
+          for (let k = kFit(m, slots.total); k <= m.kMax; k = k * ZOOM_STEP * ZOOM_STEP) {
+            const plane = planeHeight(m, slots.total, k)
+            for (let top = 0; top <= plane; top += Math.max(m.boxH, plane / 6)) {
+              const c = cullTree({ tree, slots, exp, k, scrollTop: top, m, active: -1, hasAlt: () => true })
+              expect(c.marks.length).toBeLessThanOrEqual(DIAGRAM_MOUNTED_MAX)
+            }
+          }
+        }
+      }
+    }
+  }, 120_000)
+})
+
+describe('the option\'s change keeps place (FR-18, QA-16\'s unit half, D-45, D-58)', () => {
+  const m = metricsFor({ rem: 16, boxW: 1100, boxH: 520, both: false, stillTier: false })
+  const exp = arrivalExpansion(OFF_TREE, m.form)
+  const own = HANDFUL[3]
+  const ownKey = nodeKey(3, INDEX.bySpecies.get(own.toLowerCase())!)
+  const noAlt = () => () => false
+  /** Where a view puts things: the scroll offset, the pitch, the active mark's distance from the box's top. */
+  function reading(tree: DrawnTree, view: TreeView, active: number | null) {
+    const slots = assignSlots(tree, exp, m.form)
+    const k = kOf(view, m, slots.total)
+    const top = anchorScrollTop(tree, slots, INDEX, view.anchor, k, m)
+    const ai = active === null ? -1 : tree.byKey.get(active) ?? -1
+    const c = cullTree({ tree, slots, exp, k, scrollTop: top, m, active: ai, hasAlt: () => false })
+    const mk = c.marks.find(x => x.kind === 'node' && x.node === ai)
+    return { top, k, dist: mk === undefined ? null : mk.c - top, slots }
+  }
+  it('case 1: an active on-list leaf inside the box holds its distance from the box\'s top, turned on and then off', () => {
+    const s0 = assignSlots(OFF_TREE, exp, m.form)
+    const i0 = OFF_TREE.byKey.get(ownKey)!
+    const top0 = Math.max(0, m.padTop + (s0.first[i0] + 0.5) * m.kMax - m.boxH / 3)
+    const v0: TreeView = { zoom: 1, atFit: false, anchor: captureAnchor(OFF_TREE, s0, top0, m.kMax, m) }
+    const before = reading(OFF_TREE, v0, ownKey)
+    expect(before.dist).not.toBeNull()
+    const on = keepPlace({ before: OFF_TREE, after: ON_TREE, index: INDEX, exp, view: v0, active: ownKey, m, hasAltFor: noAlt })
+    expect(on.active).toBe(ownKey)
+    const mid = reading(ON_TREE, on.view, ownKey)
+    expect(Math.abs(mid.dist! - before.dist!)).toBeLessThanOrEqual(1)
+    expect(mid.k).toBeCloseTo(before.k, 6)
+    // Earlier orders arrived above it: the box scrolled down to keep it.
+    expect(mid.top).toBeGreaterThan(before.top)
+    const off = keepPlace({ before: ON_TREE, after: OFF_TREE, index: INDEX, exp, view: on.view, active: ownKey, m, hasAltFor: noAlt })
+    expect(Math.abs(reading(OFF_TREE, off.view, ownKey).dist! - before.dist!)).toBeLessThanOrEqual(1)
+  })
+  it('case 2: with no active node the node at the top of the box holds its offset, at the very top of the tree too', () => {
+    const v0: TreeView = { zoom: 1, atFit: false, anchor: null }
+    const s0 = assignSlots(OFF_TREE, exp, m.form)
+    const firstNode = s0.slotNode[0]
+    const on = keepPlace({ before: OFF_TREE, after: ON_TREE, index: INDEX, exp, view: v0, active: null, m, hasAltFor: noAlt })
+    const r = reading(ON_TREE, on.view, null)
+    const j = ON_TREE.byKey.get(nodeKey(OFF_TREE.level[firstNode] as 0, OFF_TREE.ref[firstNode]))!
+    // What precedes it in sequence arrived above the box, and it sits where it sat.
+    expect(r.top).toBeGreaterThan(0)
+    expect(Math.abs((m.padTop + r.slots.first[j] * r.k - r.top) - m.padTop)).toBeLessThanOrEqual(1)
+    // Guard the guard: the null anchor, let through, means the top of the tree.
+    expect(anchorScrollTop(ON_TREE, r.slots, INDEX, null, r.k, m)).toBe(0)
+  })
+  it('turned off with an off-list leaf active, its nearest ancestor in the option-off tree becomes active; in an empty order, nothing does', () => {
+    const v: TreeView = { zoom: 1, atFit: false, anchor: null }
+    const offLeaf = ON.orders.flatMap(o => o.families.flatMap(f => f.genera.flatMap(g => g.species)))
+      .find(s => s.off === true && OFF_TREE.byKey.has(nodeKey(2, INDEX.speciesGenus[s.seq])))!
+    const r1 = keepPlace({ before: ON_TREE, after: OFF_TREE, index: INDEX, exp, view: v, active: nodeKey(3, offLeaf.seq), m, hasAltFor: noAlt })
+    expect(r1.active).toBe(nodeKey(2, INDEX.speciesGenus[offLeaf.seq]))
+    const emptyOrder = ON.orders.find(o => isEmptyBranch(o))!
+    const r2 = keepPlace({ before: ON_TREE, after: OFF_TREE, index: INDEX, exp, view: v, active: nodeKey(0, emptyOrder.order), m, hasAltFor: noAlt })
+    expect(r2.active).toBeNull()
   })
 })

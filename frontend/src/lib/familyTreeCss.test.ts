@@ -103,6 +103,55 @@ describe('each open family is contained (schema 9.2 as amended, D-43)', () => {
   })
 })
 
+describe('Show the rest of the tree\'s look (family-tree-unseen-branches design-spec 2, NFR-09, QA-11, QA-12)', () => {
+  const hex = (theme: 'light' | 'dark', name: string): string => {
+    const sel = theme === 'light' ? ':root' : '[data-theme="dark"]'
+    const block = rules.find(r => r.selector.trim() === sel && r.atRules.every(a => a.startsWith('@layer')) && r.body.includes(`--${name}:`))!
+    const m = new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(block.body)
+    expect(m, `${name} in ${theme}`).not.toBeNull()
+    return m![1]
+  }
+  const lum = (h: string) => {
+    const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+  }
+  const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+  it('every set-back text pair is at 4.5:1 and the hollow dot\'s ring at 3:1, in both themes, from the tokens', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      for (const bg of ['sr-surface', 'sr-surface-faint', 'sr-surface-subtle', 'sr-accent-bg']) {
+        expect(ratio(hex(theme, 'sr-text-muted'), hex(theme, bg)), `${theme} text-muted on ${bg}`).toBeGreaterThanOrEqual(4.5)
+      }
+      for (const bg of ['sr-surface', 'sr-surface-faint']) {
+        expect(ratio(hex(theme, 'sr-border-input'), hex(theme, bg)), `${theme} border-input on ${bg}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+  it('the set-back rules use those tokens only, and every rule that colours a set-back element names --sr-text-muted', () => {
+    const off = ft.filter(r => /\.is-off\b/.test(r.selector) || /\.sr-ft-(offword|ro-state|opt-state|limit)\b/.test(r.selector))
+    expect(off.length).toBeGreaterThan(15)
+    for (const r of off) {
+      const c = decl(r.body, 'color')
+      if (c !== null && c !== 'inherit') expect([`var(--sr-text-muted)`, `var(--sr-text)`]).toContain(c)
+    }
+    // The dashed edges, leader and count.
+    const dash = (sel: string) => ft.find(r => r.selector.trim() === sel)!
+    expect(decl(dash('.sr-ft-edges .e-line-off').body, 'stroke-dasharray')).toBe('3 3')
+    expect(decl(dash('.sr-ft-edges .e-path-off').body, 'stroke-dasharray')).toBe('5 4')
+    expect(decl(dash('.sr-ft-node.is-off .sr-ft-leader').body, 'border-top-style')).toBe('dashed')
+    expect(decl(dash('.sr-ft-bundle.is-off').body, 'border-style')).toBe('dashed')
+  })
+  it('no text-transform on a species name in the tab\'s rules', () => {
+    for (const r of ft) if (/sr-birdname|sr-ft-sp|sr-ft-nm/.test(r.selector)) expect(decl(r.body, 'text-transform'), r.selector).toBeNull()
+  })
+  it('each open block skips off-screen layout under a size estimate read from its row count, a non-inherited registered property (schema 6.5, D-68)', () => {
+    const open = ft.find(r => r.selector.trim() === '.sr-ft-open' && r.atRules.length === 0)!
+    expect(decl(open.body, 'content-visibility')).toBe('auto')
+    expect(decl(open.body, 'contain-intrinsic-block-size')).toMatch(/^auto calc\(var\(--sr-ft-rows, 0\) \* var\(--sr-ft-pitch\)/)
+    expect(decl(ft.find(r => r.selector.trim() === '.sr-ft-open.is-reveal')!.body, 'content-visibility')).toBe('visible')
+    expect(css).toMatch(/@property --sr-ft-rows \{ syntax: '<number>'; inherits: false; initial-value: 0; \}/)
+  })
+})
+
 describe('nothing is scaled or snapped (QA-57\'s scan, QA-60)', () => {
   it('no zoom, transform scale, scale property or scroll-snap in the tab\'s rules', () => {
     for (const r of ft) {

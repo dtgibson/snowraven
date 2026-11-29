@@ -97,20 +97,20 @@ function canonicalIds(html: string): string {
 }
 
 /**
- * The named differences the feature is allowed to make to this markup,
+ * The two named differences the feature is allowed to make to this markup,
  * normalized away and nothing else (schema 13 step 1), each removed only in
- * its exact form: the `--sr-ft-rows` property an open block carries for its
- * size estimate (schema 6.5); the option's own control joins at step 6.
+ * its exact form: the option's own control (its one wrapper, removed from a
+ * copy of the card, so nothing else can be), and the `--sr-ft-rows` property
+ * an open block carries for its size estimate (schema 6.5).
  */
-function normalizeOffMarkup(html: string): string {
-  return html.replace(/ style="--sr-ft-rows: \d+;"/g, '')
-}
-
-/** The card's markup, ids canonical, the two named differences normalized. */
 function cardMarkup(): string {
   const card = document.querySelector('.sr-ft-card')
   if (card === null) throw new Error('no card')
-  return normalizeOffMarkup(canonicalIds(card.outerHTML))
+  const copy = card.cloneNode(true) as Element
+  const option = copy.querySelectorAll('.sr-ft-viewbar > .sr-ft-resttoggle')
+  if (option.length > 1) throw new Error('more than one option control')
+  for (const o of option) o.remove()
+  return canonicalIds(copy.outerHTML).replace(/ style="--sr-ft-rows: \d+;"/g, '')
 }
 
 beforeEach(() => {
@@ -130,16 +130,31 @@ async function ready() {
 }
 const familyRow = (name: RegExp) => screen.getByRole('button', { name })
 
-/** Each scenario's markup, in the order the fixture stores them. */
-async function scenarios(): Promise<Record<string, string>> {
+/** Show the rest of the tree turned on and then off, the row plan run out
+ *  after each (once the switch exists; at the base commit there is none). */
+async function onThenOff(): Promise<void> {
+  const sw = screen.queryByRole('switch', { name: 'Show the rest of the tree' })
+  if (sw === null) throw new Error('no option to turn on')
+  for (let k = 0; k < 2; k++) {
+    fireEvent.click(sw)
+    for (let i = 0; i < 60; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+  }
+}
+
+/** Each scenario's markup, in the order the fixture stores them; with
+ *  `roundTrip`, the option is turned on and off before each reading. */
+async function scenarios(roundTrip = false): Promise<Record<string, string>> {
   const out: Record<string, string> = {}
+  const read = async (k: string) => {
+    if (roundTrip) await onThenOff()
+    await act(async () => { await new Promise(r => setTimeout(r, 20)) })
+    out[k] = cardMarkup()
+  }
   await ready()
   fireEvent.click(familyRow(/^Ducks, Geese, and Waterfowl/))
-  await act(async () => { await new Promise(r => setTimeout(r, 20)) })
-  out['table, a family open'] = cardMarkup()
+  await read('table, a family open')
   fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'seen' } })
-  await act(async () => { await new Promise(r => setTimeout(r, 20)) })
-  out['sorted by species seen, the family still open'] = cardMarkup()
+  await read('sorted by species seen, the family still open')
   cleanup()
   H.mlRows = MEDIA
   H.files = { ebird: { filename: 'MyEBirdData.csv' }, ml: { filename: 'ML.csv' } }
@@ -147,8 +162,7 @@ async function scenarios(): Promise<Record<string, string>> {
   fireEvent.click(screen.getByRole('button', { name: 'Scientific' }))
   fireEvent.click(familyRow(/^Anatidae/))
   fireEvent.click(familyRow(/^Turdidae/))
-  await act(async () => { await new Promise(r => setTimeout(r, 20)) })
-  out['media figures, scientific names, two families open'] = cardMarkup()
+  await read('media figures, scientific names, two families open')
   return out
 }
 
@@ -158,6 +172,11 @@ describe('the option-off markup, captured at the base commit (QA-03)', () => {
     if (GEN) writeFileSync(FIXTURE, JSON.stringify(now, null, 1) + '\n')
     const stored = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, string>
     expect(Object.keys(now)).toEqual(Object.keys(stored))
+    for (const k of Object.keys(stored)) expect(now[k], k).toBe(stored[k])
+  })
+  it('after Show the rest of the tree is turned on and off before each reading, each scenario still equals the fixture', async () => {
+    const now = await scenarios(true)
+    const stored = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, string>
     for (const k of Object.keys(stored)) expect(now[k], k).toBe(stored[k])
   })
   it('is not vacuous: each scenario holds an open block with species rows, marks and the view bar', () => {

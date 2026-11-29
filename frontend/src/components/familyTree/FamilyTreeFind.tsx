@@ -12,7 +12,7 @@ import { Search } from 'lucide-react'
 import { useAlphaCodes } from '../../lib/useAlphaCodes'
 import { findMatches, type FindIndex, type FindRow } from '../../lib/familyTreeFind'
 import { nameOf, type NamesState } from '../../lib/familyTreeNames'
-import { FIND_LABEL, FIND_LIST_LABEL, FIND_NONE, LEVEL_WORDS } from '../../lib/familyTreeCopy'
+import { FIND_LABEL, FIND_LIST_LABEL, FIND_NONE, LEVEL_WORDS, NOT_ON_LIST_LABEL } from '../../lib/familyTreeCopy'
 
 export interface FamilyTreeFindProps {
   findIndex: FindIndex
@@ -103,13 +103,19 @@ export function FamilyTreeFind({ findIndex, names, onChoose }: FamilyTreeFindPro
                 role="option"
                 aria-selected={i === act}
                 data-i={i}
-                className={`sr-lfl-region-opt sr-ft-find-opt${i === act ? ' is-active' : ''}`}
+                className={`sr-lfl-region-opt sr-ft-find-opt${i === act ? ' is-active' : ''}${r.off === true ? ' is-off' : ''}`}
               >
                 <span className="sr-ft-find-main">
                   <span className={n.leadItalic ? 'is-sci' : undefined}>{n.lead}</span>
                   {n.alt !== null ? <span className={`sr-ft-find-sub${n.altItalic ? ' is-sci' : ''}`}>{n.alt}</span> : null}
                 </span>
-                <span className="sr-ft-find-kind">{LEVEL_WORDS[r.level]}</span>
+                {/* Set back (FR-32): the level, and beneath it the state in words. */}
+                {r.off === true ? (
+                  <span className="sr-ft-find-end">
+                    <span className="sr-ft-find-kind">{LEVEL_WORDS[r.level]}</span>
+                    <span className="sr-ft-opt-state">{NOT_ON_LIST_LABEL}</span>
+                  </span>
+                ) : <span className="sr-ft-find-kind">{LEVEL_WORDS[r.level]}</span>}
               </div>
             )
           })}

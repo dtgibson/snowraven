@@ -30,6 +30,16 @@
 // block whose family closed takes `hidden` at once, so its contents leave the
 // tab order and the accessibility tree in that commit, and its rows leave in
 // steps.
+//
+// SHOW THE REST OF THE TREE (family-tree-unseen-branches design-spec 5; FR-22
+// to FR-26). An off-list species row renders through `<BirdName>` with
+// `hasEntry` false and no open-species handler, its code from the bundled
+// asset by its sequence, no media cell, and the visible words "Not on this
+// list"; an empty family row, order heading and genus line say it with their
+// zeros, the phrase in their accessible names. The state is read from
+// `leaf.off` and `isEmptyBranch` only. A genus line words its one figure by the
+// snapshot its block renders from, so a block still catching up words itself
+// by what it shows.
 
 import { Fragment, memo, useMemo, useState, type CSSProperties } from 'react'
 import { Camera, ChevronRight, ExternalLink, Mic, Video } from 'lucide-react'
@@ -39,8 +49,8 @@ import { MediaPresenceCell } from '../MediaPresenceCell'
 import { OutboundLink } from '../OutboundLink'
 import { bowFamilyHref } from '../../lib/familyTreeLinks'
 import type { FamilyIndex } from '../../lib/familyTreeAsset'
-import type { FamilyModel, FamilyNode, OrderNode, SortKey, SpeciesLeaf } from '../../lib/familyTreeModel'
-import { EXPAND_CHUNK_SPECIES, sortFamilies } from '../../lib/familyTreeModel'
+import type { FamilyModel, FamilyNode, GenusNode, OrderNode, SortKey, SpeciesLeaf } from '../../lib/familyTreeModel'
+import { EXPAND_CHUNK_SPECIES, isEmptyBranch, sortFamilies } from '../../lib/familyTreeModel'
 import {
   NOT_PLACED_KEY, codeIn, familyRows, isComplete, shownRows,
   type FamilyRows, type RowEntry, type RowPlan, type RowSnapshot,
@@ -48,7 +58,7 @@ import {
 import { familyNames, genusNames, nameOf, namingWords, orderNames, type NamesState } from '../../lib/familyTreeNames'
 import {
   BOW_LINK_TEXT, COLUMN_FAMILY, COLUMN_SEEN, DOT_SEPARATOR, barWidth, bowLinkLabel, KIND_COPY, KIND_KEYS, NOT_PLACED_HEADING, NOT_PLACED_ROW, familyRowLabel,
-  genusSpecies, itemsLabel, notPlacedReason, notPlacedRowLabel, notPlacedSub, orderFigures, seenOfWorld, share,
+  NOT_ON_LIST_LABEL, OFF_LIST_SUFFIX, genusOnList, genusSpecies, itemsLabel, notPlacedReason, notPlacedRowLabel, notPlacedSub, orderFigures, seenOfWorld, share,
 } from '../../lib/familyTreeCopy'
 
 const KIND_GLYPHS = { photo: Camera, audio: Mic, video: Video } as const
@@ -104,6 +114,24 @@ const SpeciesRow = memo(function SpeciesRow({ leaf, spKey, names, taxonCode, onO
 }) {
   // `spKey` is Find's handle on the row (design-spec 8's reveal): the asset
   // sequence, or the place in the unplaced list, never the name.
+  if (leaf.off === true) {
+    // Off the list (FR-25): plain text, never a Species Detail link, its two
+    // marks from the asset's code, no media cell, the state in words.
+    return (
+      <div className="sr-ft-sp is-off" data-ft-sp={spKey}>
+        <BirdName
+          commonName={leaf.name}
+          scientificName={leaf.sci}
+          taxonCode={taxonCode}
+          hasEntry={false}
+          showSci={names === 'both'}
+          lead={names === 'scientific' ? 'scientific' : undefined}
+          size="md"
+        />
+        <span className="sr-ft-offword">{NOT_ON_LIST_LABEL}</span>
+      </div>
+    )
+  }
   return (
     <div className="sr-ft-sp" data-ft-sp={spKey}>
       <BirdName
@@ -123,9 +151,12 @@ const SpeciesRow = memo(function SpeciesRow({ leaf, spKey, names, taxonCode, onO
 
 /** A run of at most EXPAND_CHUNK_SPECIES rows of one snapshot, `[start, end)`
  *  of the key's rows: a fragment, so it adds no element. */
-const RowRun = memo(function RowRun({ rows, start, end, unplaced, names, codes, mediaShown, onOpenSpecies }: {
+const RowRun = memo(function RowRun({ rows, start, end, unplaced, names, codes, assetCodes, mediaShown, onOpenSpecies }: {
   rows: FamilyRows; start: number; end: number; unplaced: boolean; names: NamesState
-  codes: Readonly<Record<string, string>>; mediaShown: boolean; onOpenSpecies?: (n: string) => void
+  codes: Readonly<Record<string, string>>
+  /** The bundled asset's codes by sequence, for off-list rows (FR-36). */
+  assetCodes: readonly string[]
+  mediaShown: boolean; onOpenSpecies?: (n: string) => void
 }) {
   const out = []
   for (let i = start; i < end; i++) {
@@ -137,7 +168,7 @@ const RowRun = memo(function RowRun({ rows, start, end, unplaced, names, codes, 
         leaf={leaf}
         spKey={unplaced ? `u${i}` : `s${leaf.seq}`}
         names={names}
-        taxonCode={codeIn(codes, leaf.name)}
+        taxonCode={leaf.off === true ? assetCodes[leaf.seq] : codeIn(codes, leaf.name)}
         onOpenSpecies={onOpenSpecies}
         mediaShown={mediaShown}
       />,
@@ -158,7 +189,7 @@ function snapId(s: RowSnapshot): number {
 /** The runs of one snapshot's rows `[lo, hi)`, each cut at a multiple of
  *  EXPAND_CHUNK_SPECIES of the key's rows, so earlier runs keep their props
  *  as a block grows and a step re-renders one run at its growing end. */
-function runs(snap: RowSnapshot, rows: FamilyRows, lo: number, hi: number, unplaced: boolean, onOpenSpecies: ((n: string) => void) | undefined) {
+function runs(snap: RowSnapshot, rows: FamilyRows, lo: number, hi: number, unplaced: boolean, assetCodes: readonly string[], onOpenSpecies: ((n: string) => void) | undefined) {
   const out = []
   const id = snapId(snap)
   for (let j = Math.floor(lo / EXPAND_CHUNK_SPECIES); j * EXPAND_CHUNK_SPECIES < hi; j++) {
@@ -174,6 +205,7 @@ function runs(snap: RowSnapshot, rows: FamilyRows, lo: number, hi: number, unpla
         unplaced={unplaced}
         names={snap.names}
         codes={snap.codes}
+        assetCodes={assetCodes}
         mediaShown={snap.model.mediaShown}
         onOpenSpecies={onOpenSpecies}
       />,
@@ -225,7 +257,7 @@ const FamilyOpen = memo(function FamilyOpen({ entry, familyKey, index, onOpenSpe
   const contents = useMemo(() => {
     const href = bowFamilyHref(index.families[familyKey].code)
     // Each genus once, in sequence, holding the parts of every segment in it.
-    const genera: { genus: number; snap: RowSnapshot; seen: number; parts: ReturnType<typeof runs> }[] = []
+    const genera: { genus: number; snap: RowSnapshot; node: GenusNode; parts: ReturnType<typeof runs> }[] = []
     for (const { snap, a, b } of segmentsOf(entry)) {
       const rows = familyRows(snap.model, familyKey)
       const fam = rows.family
@@ -235,10 +267,10 @@ const FamilyOpen = memo(function FamilyOpen({ entry, familyKey, index, onOpenSpe
         const hi = Math.min(b, rows.genusStart[gi + 1])
         if (lo >= hi) continue
         const g = fam.genera[gi]
-        const parts = runs(snap, rows, lo, hi, false, onOpenSpecies)
+        const parts = runs(snap, rows, lo, hi, false, index.codes, onOpenSpecies)
         const last = genera[genera.length - 1]
         if (last !== undefined && last.genus === g.genus) last.parts.push(...parts)
-        else genera.push({ genus: g.genus, snap, seen: g.seen, parts })
+        else genera.push({ genus: g.genus, snap, node: g, parts })
       }
     }
     return (
@@ -253,15 +285,19 @@ const FamilyOpen = memo(function FamilyOpen({ entry, familyKey, index, onOpenSpe
             </OutboundLink>
           </p>
         ) : null}
-        {genera.map(({ genus, snap, seen, parts }) => {
+        {genera.map(({ genus, snap, node, parts }) => {
           const n = genusNames(index, genus)
           const nm = nameOf('genus', n.common, n.scientific, snap.names)
+          // One figure, its on-list species; its words follow the option
+          // (D-46): "{n} species" off, "{n} on this list" on, the phrase for
+          // a genus with nothing on the list.
+          const empty = isEmptyBranch(node)
           return (
             <div key={genus} className="sr-ft-genus-block">
-              <p className="sr-ft-genus">
+              <p className={empty ? 'sr-ft-genus is-off' : 'sr-ft-genus'}>
                 <b className={nm.leadItalic ? 'is-sci' : undefined}>{nm.lead}</b>
                 {nm.alt !== null && <span className={nm.altItalic ? 'alt is-sci' : 'alt'}>{nm.alt}</span>}
-                <span>{genusSpecies(seen)}</span>
+                <span>{snap.model.offList === true ? genusOnList(node.seen) : genusSpecies(node.seen)}</span>
               </p>
               {parts}
             </div>
@@ -283,7 +319,7 @@ interface UnplacedOpenProps {
 const UnplacedOpen = memo(function UnplacedOpen({ entry, onOpenSpecies, isNew, busy, closed, reveal, count }: UnplacedOpenProps) {
   const [entering] = useState(isNew)
   const rows = useMemo(() => segmentsOf(entry).map(({ snap, a, b }) => (a < b
-    ? <Fragment key={snapId(snap)}>{runs(snap, familyRows(snap.model, NOT_PLACED_KEY), a, b, true, onOpenSpecies)}</Fragment>
+    ? <Fragment key={snapId(snap)}>{runs(snap, familyRows(snap.model, NOT_PLACED_KEY), a, b, true, [], onOpenSpecies)}</Fragment>
     : null)), [entry, onOpenSpecies])
   return (
     <div {...blockProps(entering, busy, closed, reveal, shownRows(entry))}>
@@ -304,12 +340,14 @@ const FamilyRow = memo(function FamilyRow({ order, family, index, names, flat, i
   const orderLead = nameOf('order', on.common, on.scientific, names).lead
   const second = [nm.alt, flat ? orderLead : null].filter((x): x is string => x !== null)
   const sw = seenOfWorld(family.seen, family.world)
+  // An empty family (FR-22): its zero of its world count, set back, the phrase in its name.
+  const empty = isEmptyBranch(family)
   return (
     <Button
       type="button"
-      className="sr-ft-frow"
+      className={empty ? 'sr-ft-frow is-off' : 'sr-ft-frow'}
       aria-expanded={isOpen}
-      aria-label={familyRowLabel([namingWords(nm), ...(flat ? [orderLead] : [])].join(', '), family.seen, family.world, mediaShown ? family.withKind : null, mediaShown ? family.items : null)}
+      aria-label={familyRowLabel([namingWords(nm), ...(flat ? [orderLead] : [])].join(', '), family.seen, family.world, mediaShown ? family.withKind : null, mediaShown ? family.items : null, empty)}
       data-ft-family={family.family}
       onClick={() => onToggle(family.family)}
     >
@@ -376,10 +414,11 @@ export const FamilyTreeRollup = memo(function FamilyTreeRollup({
       const figs = orderFigures(order.seen, order.world, order.familiesSeen, order.familiesWorld)
       return (
         <section key={order.order} className="sr-ft-order" data-ft-order={order.order}>
-          <div className="sr-ft-oband">
+          <div className={isEmptyBranch(order) ? 'sr-ft-oband is-off' : 'sr-ft-oband'}>
             <h3>
               {nm.lead}
               {nm.alt !== null && <span className="alt"> {nm.alt}</span>}
+              {isEmptyBranch(order) ? <span className="sr-only">{OFF_LIST_SUFFIX}</span> : null}
             </h3>
             <p><b>{figs.seen}</b>{figs.rest1}<b>{figs.families}</b>{figs.rest2}</p>
           </div>

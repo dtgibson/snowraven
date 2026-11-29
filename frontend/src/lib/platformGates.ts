@@ -96,6 +96,16 @@ export function allowInlineMediaFrame(): boolean {
 // inert, its reason beside it); nothing else is. Reversal: a reading on such an
 // engine under the line with thousands of rows mounted, or the deployment floor
 // rising past WebKit 18 (pipeline/family-tree-unseen-branches/decisions.md D-34).
+// family-tree-unseen-branches schema 6.6 (PRD Open Question 12, D-57): which
+// words the withheld Expand all's reason takes. True exactly in the iPhone and
+// iPad apps, where the capability arrives with iOS 18 and nothing else, so the
+// reason may name iOS 18; false in the Mac app and in every browser (an
+// iPhone's included, since isIOS() is false outside the Tauri iOS app), where
+// it names no version. The one place this feature reads isIOS().
+export function expandAllLimitNamesIos(): boolean {
+  return isIOS();
+}
+
 let skipsOffscreenLayout: boolean | null = null;
 export function tableSkipsOffscreenLayout(): boolean {
   if (skipsOffscreenLayout === null) {

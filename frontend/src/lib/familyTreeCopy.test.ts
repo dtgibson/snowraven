@@ -34,9 +34,35 @@ function corpus(): string[] {
     out.push(ss.n + ss.rest)
     for (const unit of ['species', 'families'] as const) { const ws = copy.worldShareParts(n, n, unit); out.push(ws.seen + ws.rest) }
     for (const k of KINDS) { const kr = copy.kindRowParts(k, n, n); out.push(kr.n + kr.rest + (kr.items ?? '')) }
+    // Show the rest of the tree (family-tree-unseen-branches Content Notes).
+    out.push(copy.genusOnList(n))
+    for (const lv of ['order', 'family', 'genus', 'species'] as const) { const c = copy.countOnListParts(lv, n, n, n + 5); out.push(c.before + c.seen + c.after) }
+    out.push(copy.familyRowLabel('Ducks', n, n + 2, null, null, true))
+    out.push(`${copy.stillName(n, n, n, true)}.`)
   }
+  out.push(copy.expandAllLimit(true), copy.expandAllLimit(false), copy.OFF_LIST_FILTER_NOTE, copy.REST_OF_TREE_LABEL, copy.NOT_ON_LIST_LABEL)
   return out
 }
+
+describe('Show the rest of the tree\'s strings (family-tree-unseen-branches Content Notes, FR-30)', () => {
+  it('read exactly as the design spec gives them', () => {
+    expect(copy.REST_OF_TREE_LABEL).toBe('Show the rest of the tree')
+    expect(copy.NOT_ON_LIST).toBe('not on this list')
+    expect(copy.NOT_ON_LIST_LABEL).toBe('Not on this list')
+    expect(copy.OFF_LIST_FILTER_NOTE).toBe('Grayed birds are not on the list these settings describe, so some may be birds you have recorded.')
+    expect(copy.expandAllLimit(true)).toBe('Expand all needs iOS 18 or later while Show the rest of the tree is on. Open one family at a time, or use Find.')
+    expect(copy.expandAllLimit(false)).toBe('Expand all needs newer system or browser software while Show the rest of the tree is on. Open one family at a time, or use Find.')
+    expect(copy.genusOnList(3)).toBe('3 on this list')
+    expect(copy.genusOnList(0)).toBe('Not on this list')
+    const c = copy.countOnListParts('family', 2, 1, 31)
+    expect(c.before + c.seen + c.after).toBe('2 families \u00b7 1 of 31 species')
+    expect(copy.stillName(9, 2, 1, true)).toBe('Your family tree: 9 species in 2 families and 1 order, shown with the rest of the tree')
+    expect(copy.stillName(9, 2, 1)).toBe('Your family tree: 9 species in 2 families and 1 order')
+  })
+  it('no string says a bird is unseen, not seen or never recorded', () => {
+    for (const t of corpus()) expect(/\b(unseen|not seen|never recorded|haven't seen|have not seen)\b/i.test(t), t).toBe(false)
+  })
+})
 
 /** The plural nouns this copy can put after a count. */
 const PLURAL_NOUN = /(^|[^0-9,.])1 (?:other )?(families|orders|entries|photos|recordings|videos)\b/

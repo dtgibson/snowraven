@@ -28,6 +28,17 @@
 //
 // The tree tools render into the tab's toolbar through a portal, so the tools
 // and their disabled states belong to the component that knows the zoom.
+//
+// SHOW THE REST OF THE TREE (family-tree-unseen-branches schema 7; design-spec
+// 2 to 4). A set-back node (an off-list species, or a branch with nothing on
+// the list) and a count whose whole run is set back carry `is-off`, read from
+// the drawn tree's flags only; their edges, lineage and dots are dashed paths
+// of their own. Turning the option on or off is a RELAYOUT, never an arrival:
+// the zoom fraction and the expansion are kept, and place is kept by one rule
+// with two cases (FR-18): an active node inside the box holds its place there,
+// otherwise the node at the top of the box holds with its offset, at the very
+// top of the tree too. Both are computed while rendering from state alone (the
+// old layout is derived again from the previous tree), never from a ref.
 
 import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
@@ -41,7 +52,7 @@ import type { FamilyModel, FamilyNode, OrderNode } from '../../lib/familyTreeMod
 import { familyNames, genusNames, nameOf, orderNames, namingWords, type Level, type NamesState, type Naming } from '../../lib/familyTreeNames'
 import { bowFamilyHref } from '../../lib/familyTreeLinks'
 import {
-  NO_EXPANSION, ZOOM_STEP, stillView,
+  NO_EXPANSION, ZOOM_STEP, keepPlace, stillView,
   anchorScrollTop, arrivalExpansion, assignSlots, buildDrawnTree, centeredScroll, childrenOf, cullTree, edgePaths,
   focusK, fullExpansion, isOpen, kFit, kOf, keyAction, metricsFor, nodeKey, planeHeight, selectionScroll, setSizeOf, toggled,
   viewOf, widthOf, withAncestorsOpen, xOf, zoomTo,
@@ -49,9 +60,9 @@ import {
 } from '../../lib/familyTreeLayout'
 import {
   BOW_LINK_TEXT, COLLAPSE, COLLAPSE_ALL, COLUMN_HEADS, COUNT_TITLE, EXPAND, EXPAND_ALL, FIT, FIT_LABEL, FOCUS,
-  HINT_COUNTS, HINT_REST, KIND_COPY, KIND_KEYS, LEVEL_WORDS, NOTHING_SELECTED, NOTHING_SENTENCE, READOUT_LABEL, RESET,
-  RESET_LABEL, SEEN_WORLD, TREE_DESCRIPTION, TREE_LABEL, ZOOM_IN, ZOOM_OUT,
-  barWidth, bowLinkLabel, countText, formatCount, kindRowParts, mediaWords, nodeFigures, share, speciesSeenParts,
+  HINT_COUNTS, HINT_REST, KIND_COPY, KIND_KEYS, LEVEL_WORDS, NOTHING_SELECTED, NOTHING_SENTENCE, NOT_ON_LIST_LABEL, OFF_LIST_SUFFIX,
+  READOUT_LABEL, RESET, RESET_LABEL, SEEN_WORLD, TREE_DESCRIPTION, TREE_LABEL, ZOOM_IN, ZOOM_OUT,
+  barWidth, bowLinkLabel, countOnListParts, countText, formatCount, kindRowParts, mediaWords, nodeFigures, share, speciesSeenParts,
   worldShareParts, zoomPercent,
 } from '../../lib/familyTreeCopy'
 
@@ -107,6 +118,12 @@ function presence(kinds: number | null) {
 }
 
 /** The two names of a drawn node, read from the asset or the roster. */
+/** Whether a drawn node has a second name to show in Both. */
+function hasAltIn(tree: DrawnTree, index: FamilyIndex, i: number): boolean {
+  const n = namesOfNode(tree, index, i)
+  return nameOf(LEVELS[tree.level[i]], n.common, n.scientific, 'both').alt !== null
+}
+
 function namesOfNode(tree: DrawnTree, index: FamilyIndex, i: number): { common: string | null; scientific: string | null } {
   const lv = tree.level[i]
   if (lv === 0) return orderNames(index, tree.ref[i])
@@ -161,19 +178,24 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     return { fam, ord }
   }, [model])
 
+  const both = names === 'both'
+  const m = useMemo(() => (size === null ? null : metricsFor({ rem: size.rem, boxW: size.w, boxH: size.h, both, stillTier, still })), [size, both, stillTier, still])
+
   // A change that removes the active node from the model clears it and fits
-  // (schema 11.5); state adjusted while rendering, never in an effect.
+  // (schema 11.5); the option's own change is a relayout that keeps place
+  // (FR-18). State adjusted while rendering, never in an effect.
   const [prevTree, setPrevTree] = useState(tree)
   if (prevTree !== tree) {
     setPrevTree(tree)
-    if (active !== null && !tree.byKey.has(active)) {
+    if (prevTree.offList !== tree.offList && m !== null && !still) {
+      const next = keepPlace({ before: prevTree, after: tree, index, exp: exp ?? arrivalExpansion(prevTree, m.form), view, active, m, hasAltFor: t => i => hasAltIn(t, index, i) })
+      setActive(next.active)
+      setView(next.view)
+    } else if (active !== null && !tree.byKey.has(active)) {
       setActive(null)
       setView(v => ({ ...v, atFit: true, anchor: null }))
     }
   }
-
-  const both = names === 'both'
-  const m = useMemo(() => (size === null ? null : metricsFor({ rem: size.rem, boxW: size.w, boxH: size.h, both, stillTier, still })), [size, both, stillTier, still])
   const form = m !== null ? m.form : null
   const effExp = useMemo(() => exp ?? (form !== null ? arrivalExpansion(tree, form) : NO_EXPANSION), [exp, form, tree])
   const slots = useMemo(() => (m === null ? null : assignSlots(tree, effExp, m.form)), [tree, effExp, m])
@@ -485,17 +507,20 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     const w = widthOf(m, mk.depth)
     if (mk.kind === 'count') {
       const style: CSSProperties = { left: x, top: mk.c - m.line / 2 + 2, height: m.line - 4, maxWidth: w }
+      // With the option on a count says how many of its species are on the
+      // list (FR-08, D-47); with it off it reads as in 1.0.77.
+      const parts = tree.offList ? countOnListParts(LEVELS[lv], mk.runLength, mk.listed, mk.distinct) : null
       return (
         <div
           key={`c${mk.node}:${mk.runLength}`}
-          className={`sr-ft-bundle${fresh.has(mk.node) ? ' is-new' : ''}`}
+          className={`sr-ft-bundle${fresh.has(mk.node) ? ' is-new' : ''}${mk.off === true ? ' is-off' : ''}`}
           role="presentation"
           title={COUNT_TITLE}
           data-n={mk.node}
           data-last={mk.last}
           style={style}
         >
-          {countText(LEVELS[lv], mk.runLength, mk.species)}
+          {parts === null ? countText(LEVELS[lv], mk.runLength, mk.species) : <>{parts.before}<b>{parts.seen}</b>{parts.after}</>}
         </div>
       )
     }
@@ -506,9 +531,12 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     const isActive = i === activeNode
     const H = mk.two ? m.twoLine : m.line
     const leaf = tree.leaves[i]
+    const setBack = tree.off[i] === 1
+    // A set-back node says so in words (FR-14, FR-30): an off-list species in
+    // place of its media words, an empty branch after its figures.
     const figures = lv === 3
-      ? (mediaShown && leaf !== null ? `, ${mediaWords(leaf.kinds ?? 0).toLowerCase()}` : '')
-      : `, ${nodeFigures(LEVELS[lv] as 'order' | 'family' | 'genus', tree.seen[i], tree.world[i])}`
+      ? (setBack ? OFF_LIST_SUFFIX : mediaShown && leaf !== null ? `, ${mediaWords(leaf.kinds ?? 0).toLowerCase()}` : '')
+      : `, ${nodeFigures(LEVELS[lv] as 'order' | 'family' | 'genus', tree.seen[i], tree.world[i])}${setBack ? OFF_LIST_SUFFIX : ''}`
     const style: CSSProperties = { left: x, top: mk.c - H / 2, width: lv === 3 || m.outline ? w : Math.max(4 * m.rem, w), height: H }
     return (
       <div
@@ -522,13 +550,13 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
         aria-posinset={tree.posInSet[i]}
         aria-label={`${LEVEL_WORDS[LEVELS[lv]]}, ${namingWords(naming)}${figures}`}
         data-n={i}
-        className={`sr-ft-node sr-ft-node--${'ofgs'[lv]}${isActive ? ' is-active' : ''}${!isActive && mk.onPath ? ' is-path' : ''}${fresh.has(i) ? ' is-new' : ''}`}
+        className={`sr-ft-node sr-ft-node--${'ofgs'[lv]}${isActive ? ' is-active' : ''}${!isActive && mk.onPath ? ' is-path' : ''}${fresh.has(i) ? ' is-new' : ''}${setBack ? ' is-off' : ''}`}
         style={style}
       >
         {lv === 3 ? (
           <>
             {labelOf(naming, mk.two)}
-            {mediaShown && leaf !== null ? <span aria-hidden="true" className="sr-ft-leafmedia"><MediaPresenceCell media={presence(leaf.kinds)} /></span> : null}
+            {mediaShown && leaf !== null && !setBack ? <span aria-hidden="true" className="sr-ft-leafmedia"><MediaPresenceCell media={presence(leaf.kinds)} /></span> : null}
           </>
         ) : (
           <>
@@ -678,6 +706,14 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
               <path className="e-dot" d={paths.dots} />
               <path className="e-line" d={paths.line} />
               <path className="e-path" d={paths.path} />
+              {/* Set-back marks' edges, dots and lineage, dashed (design-spec 2). */}
+              {tree.offList ? (
+                <>
+                  <path className="e-dot-off" d={paths.dotsOff} />
+                  <path className="e-line-off" d={paths.lineOff} />
+                  <path className="e-path-off" d={paths.pathOff} />
+                </>
+              ) : null}
             </svg>
             {marks}
           </div>
@@ -735,14 +771,18 @@ function Readout({ refEl, tree, index, node, famOf, mediaShown, open, hint, code
       </div>
     )
   }
+  // The off-list state's one line (design-spec 4), inside the identity part.
+  const stateLine = <p className="sr-ft-ro-state">{NOT_ON_LIST_LABEL}</p>
   const ident = (kind: string, i: number) => {
     const n = namesOfNode(tree, index, i)
     const b = nameOf(LEVELS[tree.level[i]], n.common, n.scientific, 'both')
+    const setBack = tree.off[i] === 1
     return (
-      <div className="ro-id">
+      <div className={setBack ? 'ro-id is-off' : 'ro-id'}>
         {eyebrow(kind)}
         <p className={`sr-ft-ro-name${b.leadItalic ? ' is-sci' : ''}`}>{b.lead}</p>
         {b.alt !== null ? <p className={`sr-ft-ro-sci${b.altItalic ? '' : ' is-upright'}`}>{b.alt}</p> : null}
+        {setBack ? stateLine : null}
       </div>
     )
   }
@@ -786,25 +826,29 @@ function Readout({ refEl, tree, index, node, famOf, mediaShown, open, hint, code
     if (lv === 3) {
       const leaf = tree.leaves[node]!
       const g = tree.parent[node], f = tree.parent[g], o = tree.parent[f]
+      // Off the list (FR-15): hasEntry false and no open-species handler, so
+      // the name is plain text; its two marks from the asset's code; no media.
+      const offList = leaf.off === true
       body = (
         <>
           <div>
-            <div className="ro-id">
+            <div className={offList ? 'ro-id is-off' : 'ro-id'}>
               {eyebrow(LEVEL_WORDS.species)}
               <BirdName
                 commonName={leaf.name}
                 scientificName={leaf.sci !== '' ? leaf.sci : undefined}
-                taxonCode={codeFor(leaf.name)}
-                hasEntry
-                onOpenSpecies={onOpenSpecies}
+                taxonCode={offList ? index.codes[leaf.seq] : codeFor(leaf.name)}
+                hasEntry={!offList}
+                onOpenSpecies={offList ? undefined : onOpenSpecies}
                 showSci
                 size="lg"
               />
+              {offList ? stateLine : null}
             </div>
           </div>
           <div><dl className="sr-ft-ro-list ro-lineage">{anc(LEVEL_WORDS.genus, g)}{anc(LEVEL_WORDS.family, f)}{anc(LEVEL_WORDS.order, o)}</dl></div>
           <div>
-            {mediaShown ? (
+            {mediaShown && !offList ? (
               <div className="sr-ft-ro-media ro-figs"><MediaPresenceCell media={presence(leaf.kinds)} /><span>{mediaWords(leaf.kinds ?? 0)}</span></div>
             ) : null}
           </div>

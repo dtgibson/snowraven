@@ -29,6 +29,15 @@
 // started by an event or by a change of the rows' snapshot, never by an effect
 // that runs per render, and it continues while the tab is hidden. `open` is the
 // user's open families; the plan is what is mounted.
+//
+// SHOW THE REST OF THE TREE (family-tree-unseen-branches FR-01 to FR-04,
+// FR-28, FR-31, FR-34). One switch in the view bar, beside Names, off by
+// default and remembered under its own key; one more input to the one model.
+// It changes no other control's state and no figure, and the headline's live
+// region does not speak on it. Where the engine cannot skip the layout of
+// off-screen rows (`tableSkipsOffscreenLayout()`), only the table's Expand all
+// is withheld while it is on, present and inert with its reason under the
+// toolbar.
 
 import {
   Suspense, lazy, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
@@ -39,6 +48,8 @@ import type { ObservationEntry } from '../../types'
 import { SetupRequired } from '../SetupRequired'
 import { TabLoadErrorAlert } from '../ui/TabLoadErrorAlert'
 import { Button } from '../ui/Button'
+import { ToggleSwitch } from '../ui/ToggleSwitch'
+import { expandAllLimitNamesIos, tableSkipsOffscreenLayout } from '../../lib/platformGates'
 import { EBIRD_BACKUP_STEPS, EBIRD_BACKUP_LOAD_ERROR } from '../setupCopy'
 import { storage } from '../../lib/storage'
 import { transport } from '../../lib/transport'
@@ -64,8 +75,8 @@ import {
   type RowPlan, type RowSnapshot,
 } from '../../lib/familyTreeRows'
 import {
-  FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING, defaultViewFor, parseStoredNames,
-  parseStoredRegion, parseStoredView,
+  FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_OFF_LIST_SETTING, FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING, defaultViewFor,
+  parseStoredNames, parseStoredOffList, parseStoredRegion, parseStoredView,
   type FamilyTreeNames, type FamilyTreeView,
 } from '../../lib/familyTreeSettings'
 import { buildFindIndex, type FindRow } from '../../lib/familyTreeFind'
@@ -75,6 +86,7 @@ import {
   TAB_DESCRIPTION, TAB_TITLE, TOOLS_LABEL, VIEW_GROUP_LABEL, VIEW_LABELS, barWidth, formatCount, headlineSentence,
   mediaScopeParts, notSingleSpeciesLine, notPlacedLine, ofWorld, share, showInTable,
   ENTER_FULLSCREEN_LABEL, OPEN_TREE_LABEL, OPEN_TREE_NOTE, TREE_TIP_BODY, TREE_TIP_LABEL, stillName,
+  OFF_LIST_FILTER_NOTE, REST_OF_TREE_LABEL, expandAllLimit,
   type KindKey,
 } from '../../lib/familyTreeCopy'
 import { FamilyTreeControls, type MlAvailability } from './FamilyTreeControls'
@@ -106,6 +118,8 @@ type Phase =
     rememberedNames: FamilyTreeNames
     /** null when no view has been stored (FR-53's first use). */
     rememberedView: FamilyTreeView | null
+    /** Show the rest of the tree as stored (FR-02): only a stored true is on. */
+    rememberedOffList: boolean
   }
 
 interface CodeRequest {
@@ -203,9 +217,10 @@ function useFamilyTreeLoad(
         if (cancelled) return
         if (!status.ebird) { setPhase({ tag: 'setup-required' }); return }
         const assetLoad: Promise<AssetResult> = loadFamilyIndex().then(index => ({ ok: true as const, index }), () => ({ ok: false as const }))
-        const [ebird, ml, savedRegion, savedNames, savedView, asset] = await Promise.all([
+        const [ebird, ml, savedRegion, savedNames, savedView, savedOffList, asset] = await Promise.all([
           loadEbirdObservations(), loadMLExport().catch(() => null),
-          readSaved(FAMILY_TREE_REGION_SETTING), readSaved(FAMILY_TREE_NAMES_SETTING), readSaved(FAMILY_TREE_VIEW_SETTING), assetLoad,
+          readSaved(FAMILY_TREE_REGION_SETTING), readSaved(FAMILY_TREE_NAMES_SETTING), readSaved(FAMILY_TREE_VIEW_SETTING),
+          readSaved(FAMILY_TREE_OFF_LIST_SETTING), assetLoad,
         ])
         if (cancelled) return
         if (!ebird) { setPhase({ tag: 'error', message: EBIRD_BACKUP_LOAD_ERROR }); return }
@@ -237,6 +252,7 @@ function useFamilyTreeLoad(
           rememberedRegion: parseStoredRegion(savedRegion),
           rememberedNames: parseStoredNames(savedNames),
           rememberedView: parseStoredView(savedView),
+          rememberedOffList: parseStoredOffList(savedOffList),
         })
         setCodeRequest(prev => (prev !== null && prev.key === key ? prev : { key, species }))
         // FR-17: a year the new backup lacks falls back to all years.
@@ -272,6 +288,8 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   // Session-only (FR-32): the saved value governs until the user chooses.
   const [sessionRegion, setSessionRegion] = useState<RegionRef | null | undefined>(undefined)
   const [sessionNames, setSessionNames] = useState<FamilyTreeNames | undefined>(undefined)
+  // Show the rest of the tree: the stored value governs until the user chooses.
+  const [sessionOffList, setSessionOffList] = useState<boolean | undefined>(undefined)
   const [year, setYear] = useState<number | null>(null)
   const [media, setMedia] = useState<MediaConstraints>(NO_MEDIA_CONSTRAINTS)
   const [includeEscapees, setIncludeEscapees] = useState(false)
@@ -302,6 +320,7 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   // One write at a time per key, in press order (each best-effort).
   const regionWrite = useRef<Promise<void>>(Promise.resolve())
   const namesWrite = useRef<Promise<void>>(Promise.resolve())
+  const offListWrite = useRef<Promise<void>>(Promise.resolve())
   // The runner's state, read by its handlers and its timer, never in a render
   // body: the plan and the open set as last set, the rows' snapshot and the
   // view as last committed, the keys the current run serves first, a running
@@ -315,6 +334,7 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const uid = useId()
   const sortId = `${uid}-sort`
+  const limitId = `${uid}-limit`
 
   // -- Load (FR-13 to FR-17): re-runs on every files-epoch bump ------------------
   // Made once, in the first render (no file loaded yet), so the load holds no
@@ -358,6 +378,9 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   const region = choice ? choice.region : null
   const effectiveYear = ready && year !== null && ready.base.columns.years.includes(year) ? year : null
   const names: FamilyTreeNames = sessionNames ?? (ready ? ready.rememberedNames : 'both')
+  // FR-35: the option draws nothing for a birder with no countable species.
+  const offListChosen = sessionOffList ?? (ready ? ready.rememberedOffList : false)
+  const offList = ready !== null && offListChosen && ready.base.firsts.size > 0
 
   // -- S1 per Region or Year change, A1 per control or snapshot change -----------
   // The selected year's own Life Lists passes, kept for that year only: a
@@ -372,9 +395,9 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
     return buildFamilyModel({
       index: ready.index, world: ready.world, scope, firsts: ready.base.firsts,
       escapees: provenance.escapees, includeEscapees, media, mediaReadable: ready.ml.tag === 'ready',
-      scopeFiltered: region !== null || effectiveYear !== null, offList: false,
+      scopeFiltered: region !== null || effectiveYear !== null, offList,
     })
-  }, [ready, scope, provenance.escapees, includeEscapees, media, region, effectiveYear])
+  }, [ready, scope, provenance.escapees, includeEscapees, media, region, effectiveYear, offList])
 
   // Find's index, once per model; a Names change does not rebuild it (schema 12).
   const findIndex = useMemo(() => (ready && model ? buildFindIndex(model, ready.index) : null), [ready, model])
@@ -385,7 +408,9 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   // is not empty, so a view switch, an empty filter, a reload or an error
   // collapses and releases by the hook's own rule. The tree draws its own still,
   // so the host takes `className`, never `hostClassName`.
-  const fsActive = ready !== null && model !== null && view === 'diagram' && model.seen.species > 0
+  // FR-34: with the option on and a non-empty roster the views stay when the
+  // filters leave nothing, so the tree is there to open in full screen.
+  const fsActive = ready !== null && model !== null && view === 'diagram' && (model.seen.species > 0 || model.orders.length > 0)
   const fs = useMapFullscreen({ containerRef: hostRef, baseClass: 'sr-ft-host', active: fsActive })
   const { stillTier, still: fsStill, expanded: fsExpanded, open: fsOpen, toggle: fsToggle, registerToggle } = fs
   if (firstView === null) setFirstView(defaultViewFor(stillTier))
@@ -397,6 +422,9 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   const rowSnap = useMemo<RowSnapshot | null>(
     () => (model === null ? null : { model, names, codes: taxonMap, order: sort }), [model, names, taxonMap, sort])
   const tableShown = view === 'rollup'
+  // FR-28 (schema 6.6): where the engine cannot skip off-screen layout, the
+  // table's Expand all is withheld while the option is on, and only then.
+  const expandAllWithheld = model !== null && model.offList === true && !tableSkipsOffscreenLayout()
 
   /** One step: a running Expand all's next families join the open set, then
    *  the plan takes one bounded step toward what the table should show. */
@@ -475,6 +503,17 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
       .then(() => storage.setSetting(FAMILY_TREE_NAMES_SETTING, next))
       .catch(() => { /* a preference: best-effort */ })
   }
+  /** Show the rest of the tree (FR-02 to FR-04): one setting write per press, on
+   *  its own chain in press order; a running Expand all stops (FR-28); no other
+   *  control's state moves, and the headline's region does not speak (NFR-08). */
+  const toggleOffList = () => {
+    const next = !offListChosen
+    queueRef.current = null
+    setSessionOffList(next)
+    offListWrite.current = offListWrite.current
+      .then(() => storage.setSetting(FAMILY_TREE_OFF_LIST_SETTING, next))
+      .catch(() => { /* a preference: best-effort */ })
+  }
   const selectView = (next: FamilyTreeView) => {
     if (next === view) return
     setSessionView(next)
@@ -514,7 +553,7 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
    *  in bounded steps. The entrance set is emptied once, at the start. */
   const expandAll = () => {
     const snap = snapRef.current
-    if (model === null || snap === null) return
+    if (model === null || snap === null || expandAllWithheld) return
     const complete = new Set<number>()
     for (const k of openRef.current) if (isComplete(planRef.current.get(k), snap, k)) complete.add(k)
     queueRef.current = { steps: expandSteps(model, EXPAND_CHUNK_SPECIES, NOT_PLACED_KEY, complete), i: 0 }
@@ -544,9 +583,11 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
     if (el === null) return
     const block = revealPending.order ? 'start' : 'center'
     el.scrollIntoView({ block })
+    // A species on the list: its name's link. Off the list it has none, so its
+    // eBird mark, the row's first link (schema 6.4, D-59).
     const target = revealPending.order
       ? el.querySelector<HTMLElement>('[data-ft-family]')
-      : el.matches('button') ? el : el.querySelector<HTMLElement>('.sr-birdname-link, button')
+      : el.matches('button') ? el : el.querySelector<HTMLElement>('.sr-birdname-link, button, a[href]')
     target?.focus({ preventScroll: true })
     const seq = revealPending.seq
     const t = setTimeout(() => {
@@ -629,7 +670,11 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   const showMedia = model.mediaShown
   const regionLabel = choice ? choice.label : null
   const scopeNote = showMedia ? mediaScopeParts(regionLabel, effectiveYear === null ? null : String(effectiveYear)) : null
-  const empty = model.seen.species === 0
+  // Nothing to draw (FR-34, FR-35): 1.0.77's test whenever the option is off;
+  // with it on over a non-empty roster the views stay and the empty sentence
+  // is a standing line above them.
+  const empty = model.seen.species === 0 && model.orders.length === 0
+  const nothingMatches = model.seen.species === 0 && !empty
   // The toolbar's full-screen toggle, drawn here and never through the
   // diagram's portal, so it exists while the tree's chunk is pending (D-48). On
   // the still tier, expanded, it is the shared Exit form (the word shown by the
@@ -701,6 +746,7 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
         </span>
         <div className="sr-ft-notes">
           {model.filtered && <p className="sr-ft-status">{FILTER_NOTE}</p>}
+          {model.recordedOffList === true && <p className="sr-ft-status">{OFF_LIST_FILTER_NOTE}</p>}
           {scopeNote !== null && (
             <p className="sr-ft-status">
               {scopeNote.before}
@@ -728,6 +774,11 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
                 {VIEW_LABELS[v]}
               </Button>
             ))}
+          </span>
+          {/* The option, beside Names (design-spec 1): it changes no figure and is
+              remembered, like the view and Names. */}
+          <span className="sr-ft-resttoggle">
+            <ToggleSwitch label={REST_OF_TREE_LABEL} checked={offListChosen} onChange={toggleOffList} />
           </span>
           <span role="group" aria-label={NAMES_GROUP_LABEL} className="sr-segbar sr-segbar--compact sr-ft-namesseg">
             {(['common', 'scientific', 'both'] as const).map(n => (
@@ -772,7 +823,14 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
             <span className="sr-ft-tools" role="toolbar" aria-label={TOOLS_LABEL} ref={setToolsEl}>
               {view === 'rollup' ? (
                 <>
-                  <Button type="button" className="sr-ft-tool sr-touch-target" onClick={expandAll} disabled={empty}>
+                  <Button
+                    type="button"
+                    className="sr-ft-tool sr-touch-target"
+                    onClick={expandAllWithheld ? undefined : expandAll}
+                    disabled={empty}
+                    aria-disabled={expandAllWithheld || undefined}
+                    aria-describedby={expandAllWithheld ? limitId : undefined}
+                  >
                     <ChevronsUpDown size={14} strokeWidth={2.2} aria-hidden="true" />
                     <span className="t">{EXPAND_ALL}</span>
                   </Button>
@@ -786,6 +844,12 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
             ) : null}
             {fsToggleShown && !stillTier ? fsToggleButton : null}
           </div>
+          {/* The withheld Expand all's reason (FR-28): one line under the
+              toolbar, drawn exactly while it is withheld. */}
+          {expandAllWithheld && view === 'rollup' && !empty ? (
+            <p className="sr-ft-limit" id={limitId}>{expandAllLimit(expandAllLimitNamesIos())}</p>
+          ) : null}
+          {nothingMatches ? <p className="sr-ft-emptyline">{EMPTY_FILTERED}</p> : null}
           {/* Kept mounted while expanded and not drawn there (the panel's
               rule), so on the way out the page has its height at once and the
               hook's restored scroll offset is not clamped short. */}
@@ -808,7 +872,7 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
                 showing={showing}
                 still={fsStill}
                 onOpen={fsOpen}
-                stillLabel={stillName(model.seen.species, model.seen.families, model.seen.orders)}
+                stillLabel={stillName(model.seen.species, model.seen.families, model.seen.orders, model.offList === true)}
                 toolsEl={toolsEl}
                 apiRef={diagramApi}
                 codeFor={codeFor}

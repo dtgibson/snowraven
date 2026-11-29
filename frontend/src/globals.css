@@ -7135,6 +7135,66 @@ select:focus-visible {
 .sr-ft-ro-links { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
 .sr-ft-out { display: inline-flex; align-items: baseline; gap: 5px; font-size: 0.78125rem; font-weight: 600; color: var(--sr-accent); text-decoration: none; }
 .sr-ft-out svg { display: inline-block; align-self: center; flex-shrink: 0; }
+
+/* Show the rest of the tree (family-tree-unseen-branches design-spec 1 to 7;
+   FR-13, NFR-09). The set-back look, grayed with dashed branches: every name,
+   second name and figure of an off-list species or an empty branch in the
+   existing `--sr-text-muted` (at least 4.70:1 on every surface it meets, in
+   both themes), at regular weight, with its branch line, leader, count edge
+   and lineage dashed. No token is added and no rule for an on-list node, row
+   or control changes. Each selector is one class heavier than the rule it
+   overrides and comes after it. */
+.sr-ft-viewbar .sr-ft-resttoggle { margin-left: auto; display: inline-flex; min-width: 0; }
+.sr-ft-viewbar .sr-ft-resttoggle + .sr-ft-namesseg { margin-left: 0; }
+/* The tree's nodes. */
+.sr-ft-node.is-off .sr-ft-nm,
+.sr-ft-node.is-off .sr-ft-alt { color: var(--sr-text-muted); font-weight: 400; }
+.sr-ft-node.is-off .sr-ft-ct,
+.sr-ft-node.is-off .sr-ft-ct b { color: var(--sr-text-muted); font-weight: 400; }
+.sr-ft-node.is-off.is-path .sr-ft-nm { color: var(--sr-text-muted); }
+.sr-ft-node.is-off.is-active .sr-ft-nm { color: var(--sr-text-muted); font-weight: 600; }
+.sr-ft-node.is-off .sr-ft-leader { border-top-style: dashed; }
+/* Counts: the listed figure in weight; a set-back count unfilled, its edge dashed. */
+.sr-ft-bundle b { font-weight: 600; color: var(--sr-text); }
+.sr-ft-bundle.is-off { background: transparent; border-style: dashed; }
+.sr-ft-bundle.is-off b { font-weight: 500; color: inherit; }
+/* Edges: three more paths beside the three the tree has. */
+.sr-ft-edges .e-line-off { fill: none; stroke: var(--sr-border-medium); stroke-width: 1.25; stroke-dasharray: 3 3; }
+.sr-ft-edges .e-path-off { fill: none; stroke: var(--sr-accent); stroke-width: 2; stroke-linecap: butt; stroke-dasharray: 5 4; }
+.sr-ft-edges .e-dot-off { fill: var(--sr-surface); stroke: var(--sr-border-input); stroke-width: 1.25; }
+/* The readout. */
+.sr-ft-ro-state { font-size: 0.75rem; line-height: 1.45; color: var(--sr-text-muted); margin: 4px 0 0; }
+.sr-ft-readout .ro-id.is-off .sr-ft-ro-name,
+.sr-ft-readout .ro-id.is-off .sr-birdname-text { color: var(--sr-text-muted); font-weight: 600; }
+/* The table. */
+/* A set-back row's grid, with or without an export: one selector weight in
+   all three forms, so source order alone decides between them (the 26rem
+   and narrow forms follow). */
+.sr-ft-tab[data-media] .sr-ft-sp.is-off { grid-template-columns: minmax(0, 1fr) auto; }
+.sr-ft-sp.is-off .sr-birdname-text { font-weight: 400; color: var(--sr-text-muted); }
+.sr-ft-sp.is-off .sr-birdname-sci { color: var(--sr-text-muted); }
+.sr-ft-offword { font-size: 0.71875rem; line-height: 1.4; color: var(--sr-text-muted); white-space: nowrap; justify-self: end; }
+.sr-ft-genus.is-off b { font-weight: 400; color: var(--sr-text-muted); }
+.sr-ft-genus.is-off .alt { color: var(--sr-text-muted); }
+.sr-ft-frow.is-off .sr-ft-fname .n { font-weight: 400; color: var(--sr-text-muted); }
+.sr-ft-frow.is-off .sr-ft-fname .s { color: var(--sr-text-muted); }
+.sr-ft-frow.is-off .sr-ft-seen-figs b,
+.sr-ft-frow.is-off .sr-ft-seen-figs .pct { font-weight: 400; color: var(--sr-text-muted); }
+.sr-ft-oband.is-off h3 { font-weight: 400; color: var(--sr-text-muted); }
+.sr-ft-oband.is-off .alt { color: var(--sr-text-muted); }
+.sr-ft-oband.is-off p b { font-weight: 400; color: var(--sr-text-muted); }
+/* Find's set-back results: the names muted, the level over the state's words. */
+.sr-ft-find-opt.is-off .sr-ft-find-main,
+.sr-ft-find-opt.is-off .sr-ft-find-sub { color: var(--sr-text-muted); }
+.sr-ft-find-end { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex-shrink: 0; }
+.sr-ft-opt-state { font-size: 0.6875rem; line-height: 1.3; color: var(--sr-text-muted); white-space: nowrap; }
+/* The withheld Expand all's reason, and the empty list's line above a view that stays. */
+.sr-ft-limit { font-size: 0.75rem; line-height: 1.5; color: var(--sr-text-muted); margin: 0; padding: 0 18px 10px; overflow-wrap: anywhere; }
+.sr-ft-emptyline { font-size: 0.8125rem; line-height: 1.5; color: var(--sr-text); margin: 0; padding: 10px 18px; border-bottom: 1px solid var(--sr-border-subtle); overflow-wrap: anywhere; }
+@container sr-ft-list (max-width: 26rem) {
+  .sr-ft-tab[data-media] .sr-ft-sp.is-off { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .sr-ft-sp.is-off .sr-ft-offword { justify-self: start; }
+}
 /* Full screen (family-rollups-and-tree schema 11.9; design-spec 10.3). The
    shared `.sr-map-fs-panel` (the map build's) gives the host its geometry,
    ground, level and top and side insets; nothing here sets any of those, and
@@ -7212,6 +7272,13 @@ select:focus-visible {
   .sr-ft-viewbar, .sr-ft-toolbar { padding: 10px 12px; }
   .sr-ft-namesseg { margin-left: 0; flex: 1 1 100%; }
   .sr-ft-namesseg .sr-segbar-btn { flex: 1 1 0; min-height: 2.75rem; }
+  /* Show the rest of the tree on a row of its own (design-spec 1), its label
+     free to wrap; the switch's inline height and nowrap are released as the
+     filter strip's switch releases them. */
+  .sr-ft-viewbar .sr-ft-resttoggle { flex: 1 1 100%; min-height: 2.75rem; white-space: normal; margin-left: 0; }
+  .sr-ft-resttoggle .sr-toggle { height: auto !important; min-height: 2.75rem; white-space: normal !important; }
+  .sr-ft-limit { padding: 0 12px 10px; }
+  .sr-ft-emptyline { padding: 10px 12px; }
   .sr-ft-tablebar { flex: 1 1 12rem; }
   .sr-ft-tablebar .sr-ft-selwrap { flex: 1 1 auto; }
   .sr-ft-tablebar .sr-ft-select { width: 100%; }
@@ -8414,12 +8481,13 @@ select:focus-visible {
 @container sr-ft-list (width < 15rem) {
   .sr-ft-open { padding-left: 12px; }
 
-  .sr-ft-tab[data-media="on"] .sr-ft-sp { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 1px; align-content: center; }
-  .sr-ft-tab[data-media="on"] .sr-ft-sp :is(.sr-birdname, .sr-birdname-row) { display: contents; }
-  .sr-ft-tab[data-media="on"] .sr-ft-sp :is(.sr-birdname-link, .sr-birdname-text) { grid-column: 1 / -1; justify-self: start; min-width: 0; max-width: 100%; }
-  .sr-ft-tab[data-media="on"] .sr-ft-sp .sr-birdname-sci { order: 1; grid-column: 1 / -1; }
-  .sr-ft-tab[data-media="on"] .sr-ft-sp .sr-birdname-row > :not(.sr-birdname-link, .sr-birdname-text, .sr-birdname-trail) { order: 2; grid-column: 1; justify-self: start; position: relative; left: -6px; margin-top: 6px; }
-  .sr-ft-tab[data-media="on"] .sr-ft-sp .sr-lfl-media { order: 3; grid-column: 2; margin-top: 6px; }
+  .sr-ft-tab[data-media="on"] .sr-ft-sp, .sr-ft-tab[data-media] .sr-ft-sp.is-off { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 1px; align-content: center; }
+  .sr-ft-tab[data-media="on"] .sr-ft-sp :is(.sr-birdname, .sr-birdname-row), .sr-ft-sp.is-off :is(.sr-birdname, .sr-birdname-row) { display: contents; }
+  .sr-ft-tab[data-media="on"] .sr-ft-sp :is(.sr-birdname-link, .sr-birdname-text), .sr-ft-sp.is-off :is(.sr-birdname-link, .sr-birdname-text) { grid-column: 1 / -1; justify-self: start; min-width: 0; max-width: 100%; }
+  .sr-ft-tab[data-media="on"] .sr-ft-sp .sr-birdname-sci, .sr-ft-sp.is-off .sr-birdname-sci { order: 1; grid-column: 1 / -1; }
+  .sr-ft-tab[data-media="on"] .sr-ft-sp .sr-birdname-row > :not(.sr-birdname-link, .sr-birdname-text, .sr-birdname-trail), .sr-ft-sp.is-off .sr-birdname-row > :not(.sr-birdname-link, .sr-birdname-text, .sr-birdname-trail) { order: 2; grid-column: 1; justify-self: start; position: relative; left: -6px; margin-top: 6px; }
+  /* The set-back row's words sit where a listed row's media marks do (design-spec 5). */
+  .sr-ft-tab[data-media="on"] .sr-ft-sp .sr-lfl-media, .sr-ft-list .sr-ft-sp.is-off .sr-ft-offword { order: 3; grid-column: 2; margin-top: 6px; justify-self: end; }
 
   .sr-ft-frow,
   .sr-ft-tab[data-media="off"] .sr-ft-frow { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 8px; }

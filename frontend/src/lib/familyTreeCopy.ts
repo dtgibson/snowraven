@@ -94,6 +94,26 @@ export function headlineSentence(species: number, families: number, orders: numb
 }
 
 export const FILTER_NOTE = 'Family totals are world species and do not change with the filters.'
+
+// -- Show the rest of the tree (family-tree-unseen-branches design-spec 1 to 8,
+// Content Notes; FR-01, FR-30, FR-31) ------------------------------------------
+
+/** The option's visible label and accessible name. */
+export const REST_OF_TREE_LABEL = 'Show the rest of the tree'
+/** The off-list state's one source (FR-30), written without a casing call. */
+const PHRASE_TAIL = 'ot on this list'
+/** The off-list state, inside an accessible name. */
+export const NOT_ON_LIST = `n${PHRASE_TAIL}`
+/** The same phrase as a visible label (a table row, an empty genus, the readout, Find). */
+export const NOT_ON_LIST_LABEL = `N${PHRASE_TAIL}`
+/** FR-31's standing line, while an off-list species can be one the birder has recorded. */
+export const OFF_LIST_FILTER_NOTE = 'Grayed birds are not on the list these settings describe, so some may be birds you have recorded.'
+/** The withheld Expand all's reason (FR-28, schema 6.6): iOS 18 in the iPhone and
+ *  iPad apps, newer system or browser software everywhere else it can show. */
+export function expandAllLimit(namesIos: boolean): string {
+  const needs = namesIos ? 'iOS 18 or later' : 'newer system or browser software'
+  return `${EXPAND_ALL} needs ${needs} while ${REST_OF_TREE_LABEL} is on. Open one family at a time, or use Find.`
+}
 export const ESCAPEE_STATUS = 'Escapee status comes from the escapee check on Statistics, which has not finished for this export, so species it has not settled are counted.'
 
 /** The media scoping note's parts, so the tab sets the region and year in weight. */
@@ -147,6 +167,13 @@ export function genusSpecies(n: number): string {
   return `${formatCount(n)} species`
 }
 
+/** A genus line while Show the rest of the tree is on (design-spec 5, D-46):
+ *  the same figure in the option's words, or the off-list phrase for a genus
+ *  with nothing on the list. */
+export function genusOnList(n: number): string {
+  return n === 0 ? NOT_ON_LIST_LABEL : `${formatCount(n)} on this list`
+}
+
 /** The separator between a second name and an order's name on a family row. */
 export const DOT_SEPARATOR = ' \u00b7 '
 
@@ -158,8 +185,10 @@ export const DOT_SEPARATOR = ' \u00b7 '
 export function familyRowLabel(
   names: string, seen: number, world: number,
   withKind: readonly [number, number, number] | null = null, items: readonly [number, number, number] | null = null,
+  /** An empty family while the option is on: the phrase after its world figure (design-spec 8). */
+  offList = false,
 ): string {
-  let out = `${names}, ${formatCount(seen)} of ${formatCount(world)} species, ${fmtSharePct(seen, world)}`
+  let out = `${names}, ${formatCount(seen)} of ${formatCount(world)} species${offList ? `, ${NOT_ON_LIST}` : ''}, ${fmtSharePct(seen, world)}`
   if (withKind !== null && items !== null) {
     KIND_KEYS.forEach((k, i) => {
       out += `, ${formatCount(withKind[i])} species ${KIND_COPY[k].verb}`
@@ -224,9 +253,11 @@ export const COLUMN_HEADS: readonly { readonly label: string; readonly seenWorld
 ]
 export const SEEN_WORLD = 'seen / world'
 export const COUNT_TITLE = 'Zoom in to this part of the tree'
-/** "{n}%" of full zoom. */
+/** "{n}%" of full zoom; never "0%", since the tree is never drawn at zero
+ *  (with the whole classification open its fit is under half a percent;
+ *  family-tree-unseen-branches design-spec 3). */
 export function zoomPercent(fraction: number): string {
-  return `${Math.round(fraction * 100)}%`
+  return `${Math.max(1, Math.round(fraction * 100))}%`
 }
 
 export const LEVEL_WORDS = { order: 'Order', family: 'Family', genus: 'Genus', species: 'Species' } as const
@@ -241,10 +272,23 @@ export function countText(level: 'order' | 'family' | 'genus' | 'species', runLe
   return `${formatCount(runLength)} ${noun(runLength, one, plural)}${DOT_SEPARATOR}${formatCount(species)} species`
 }
 
+/** A count while Show the rest of the tree is on (FR-08, design-spec 3, D-47):
+ *  how many of the species it stands for are on the list. In parts, so the
+ *  listed figure sets in its weight: "{seen} of {m} species", or
+ *  "{n} {level words}, a dot, {seen} of {m} species". */
+export function countOnListParts(level: 'order' | 'family' | 'genus' | 'species', runLength: number, seen: number, species: number): { before: string; seen: string; after: string } {
+  const after = ` of ${formatCount(species)} species`
+  if (level === 'species') return { before: '', seen: formatCount(seen), after }
+  const one = level === 'genus' ? 'genus' : level
+  return { before: `${formatCount(runLength)} ${noun(runLength, one, LEVEL_PLURALS[level])}${DOT_SEPARATOR}`, seen: formatCount(seen), after }
+}
+
 /** A tree item's figures for its accessible name (design-spec 9.7). */
 export function nodeFigures(level: 'order' | 'family' | 'genus', seen: number, world: number): string {
   return level === 'genus' ? `${formatCount(seen)} species` : `${formatCount(seen)} of ${formatCount(world)} species`
 }
+/** The off-list state at the end of a tree item's or a table row's accessible name. */
+export const OFF_LIST_SUFFIX = `, ${NOT_ON_LIST}`
 
 // -- The readout (design-spec 9.9) ----------------------------------------------
 
@@ -296,8 +340,8 @@ export const OPEN_TREE_NOTE = 'It opens in fullscreen, where it scrolls and zoom
 /** The toolbar toggle's name while collapsed: the maps' toggle's own words. */
 export const ENTER_FULLSCREEN_LABEL = 'Enter fullscreen'
 /** The still's accessible name: "Your family tree: {N} species in {F} families and {O} orders". */
-export function stillName(species: number, families: number, orders: number): string {
-  return `Your family tree: ${formatCount(species)} species in ${formatCount(families)} ${noun(families, 'family', 'families')} and ${formatCount(orders)} ${noun(orders, 'order', 'orders')}`
+export function stillName(species: number, families: number, orders: number, offList = false): string {
+  return `Your family tree: ${formatCount(species)} species in ${formatCount(families)} ${noun(families, 'family', 'families')} and ${formatCount(orders)} ${noun(orders, 'order', 'orders')}${offList ? ', shown with the rest of the tree' : ''}`
 }
 export const TREE_TIP_BODY = "The tree gets more room in landscape. Rotate your device for a wider view, or open SnowRaven's desktop app if you have it."
 export const TREE_TIP_LABEL = 'Tip about tree viewing options'

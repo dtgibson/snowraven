@@ -11,7 +11,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING } from './familyTreeSettings'
+import { FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_OFF_LIST_SETTING, FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING } from './familyTreeSettings'
 
 const LIB = fileURLToPath(new URL('.', import.meta.url))
 const COMP = fileURLToPath(new URL('../components/familyTree/', import.meta.url))
@@ -74,8 +74,10 @@ describe('no request beyond the codes batch (FR-51)', () => {
     const tab = FILES.find(f => f.name === 'components/familyTree/FamilyTreeTab.tsx')!.code
     const keys = [...tab.matchAll(/storage\.(?:setSetting|deleteSetting)\(([A-Z_]+)/g)].map(m => m[1])
     expect(keys.length).toBeGreaterThan(0)
-    const allowed = new Set(['FAMILY_TREE_REGION_SETTING', 'FAMILY_TREE_NAMES_SETTING', 'FAMILY_TREE_VIEW_SETTING'])
+    // Show the rest of the tree's key joins the three (family-tree-unseen-branches schema 5).
+    const allowed = new Set(['FAMILY_TREE_REGION_SETTING', 'FAMILY_TREE_NAMES_SETTING', 'FAMILY_TREE_VIEW_SETTING', 'FAMILY_TREE_OFF_LIST_SETTING'])
     for (const k of keys) expect(allowed.has(k), k).toBe(true)
-    expect([FAMILY_TREE_REGION_SETTING, FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_VIEW_SETTING]).toEqual(['familyTreeRegion', 'familyTreeNames', 'familyTreeView'])
+    expect(keys).toContain('FAMILY_TREE_OFF_LIST_SETTING')
+    expect([FAMILY_TREE_REGION_SETTING, FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_VIEW_SETTING, FAMILY_TREE_OFF_LIST_SETTING]).toEqual(['familyTreeRegion', 'familyTreeNames', 'familyTreeView', 'familyTreeOffList'])
   })
 })
