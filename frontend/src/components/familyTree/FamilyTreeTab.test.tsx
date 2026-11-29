@@ -100,7 +100,9 @@ import { EBIRD_BACKUP_LOAD_ERROR } from '../setupCopy'
 import { FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING } from '../../lib/familyTreeSettings'
 import {
   EMPTY_FILTERED, EMPTY_UNFILTERED, ESCAPEE_STATUS, FAMILY_DATA_ERROR, FILTER_NOTE, ML_NONE_SENTENCE, ML_UNREADABLE_SENTENCE,
+  NOT_ON_LIST, NOT_ON_LIST_LABEL, REST_OF_TREE_LABEL,
 } from '../../lib/familyTreeCopy'
+import { readFamilyIndex } from '../../test/familyTreeCorpus'
 import { loadFamilyIndex } from '../../lib/familyTreeAsset'
 import { EXPAND_CHUNK_SPECIES } from '../../lib/familyTreeModel'
 
@@ -911,6 +913,144 @@ describe('the tree (FR-55 to FR-70)', () => {
     const back = await screen.findByRole('tree')
     await waitFor(() => expect(back.querySelectorAll('[role="treeitem"]').length).toBeGreaterThan(0))
     expect([...back.querySelectorAll('[role="treeitem"]')].every(e => e.getAttribute('aria-level') === '1')).toBe(true)
+  })
+})
+
+// -- The tree with Show the rest of the tree on (QA-13, QA-14, FR-17, FR-19) ----
+// The readout's set-back forms (design-spec 4), the tree items' names, an
+// opened empty branch across the option, and a filter change that moves
+// nothing. jsdom has no layout, so "moves nothing" is read from the active
+// node, the zoom figure and the drawn items, never from a scroll offset.
+describe('the tree with the option on (QA-13, QA-14, FR-17, FR-19)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+  const INDEX = readFamilyIndex()
+  const SNOW = INDEX.bySpecies.get('snow goose')!
+  const ANSERIFORMES = INDEX.families[INDEX.speciesFamily[SNOW]].order
+  // From the asset, never typed in: an order, a family and a genus nothing on
+  // the list belongs to, and a species of Snow Goose's genus not on the list.
+  const EMPTY_ORDER = INDEX.orders.findIndex((_o, i) => i !== ANSERIFORMES && i !== INDEX.families[INDEX.speciesFamily[INDEX.bySpecies.get('american robin')!]].order)
+  const EMPTY_FAMILY = INDEX.families.findIndex((f, i) => f.order === ANSERIFORMES && i !== INDEX.speciesFamily[SNOW])
+  const EMPTY_GENUS = INDEX.genera.findIndex((g, i) => g.family === INDEX.speciesFamily[SNOW] && i !== INDEX.speciesGenus[SNOW] && i !== INDEX.speciesGenus[INDEX.bySpecies.get('canada goose')!])
+  const OFF_SPECIES = (() => {
+    const g = INDEX.genera[INDEX.speciesGenus[SNOW]]
+    for (let q = g.firstSpecies; q < g.firstSpecies + g.speciesCount; q++) if (INDEX.extinct[q] === 0 && !['snow goose', "ross's goose"].includes(INDEX.names[q].toLowerCase())) return q
+    return -1
+  })()
+  async function treeOn() {
+    H.phone = false
+    layoutShims()
+    await ready()
+    const t = await screen.findByRole('tree')
+    await waitFor(() => expect(t.querySelectorAll('[role="treeitem"]').length).toBeGreaterThan(0))
+    fireEvent.click(screen.getByRole('switch', { name: REST_OF_TREE_LABEL }))
+    await waitFor(() => expect(t.querySelector('.sr-ft-node.is-off')).not.toBeNull())
+    return t
+  }
+  /** Chooses the Find result of the given level whose text holds the name. */
+  const find = (query: string, level: 'Species' | 'Genus' | 'Family' | 'Order', name = query) => {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Find a species, genus, family, or order' }), { target: { value: query } })
+    const opt = within(screen.getByRole('listbox')).getAllByRole('option')
+      .find(o => o.querySelector('.sr-ft-find-kind')?.textContent === level && (o.textContent ?? '').includes(name))
+    expect(opt, `an option for ${query}`).toBeTruthy()
+    fireEvent.mouseDown(opt!)
+  }
+  const readout = () => screen.getByRole('region', { name: 'Selected' })
+  const stops = () => [...readout().querySelectorAll<HTMLElement>('a[href], button')].filter(e => e.getAttribute('tabindex') === '0' && !(e as HTMLButtonElement).disabled)
+  const activeLabel = (t: HTMLElement) => {
+    const id = t.getAttribute('aria-activedescendant')
+    return id === null ? null : document.getElementById(id)?.getAttribute('aria-label') ?? null
+  }
+
+  it('the fixture holds what the rows need: an empty order, family and genus, and an off-list species of a recorded genus', () => {
+    expect([EMPTY_ORDER, EMPTY_FAMILY, EMPTY_GENUS, OFF_SPECIES].every(x => x >= 0)).toBe(true)
+  })
+  for (const [label, post] of [
+    ['the codes post answered', () => Promise.resolve({ codes: { 'Snow Goose': 'snogoo', "Ross's Goose": 'rosgoo', 'Canada Goose': 'cangoo', 'American Robin': 'amerob' } })],
+    ['the codes post failing', () => Promise.reject(new Error('offline'))],
+    ['the codes post never answering', () => new Promise(() => {})],
+  ] as const) {
+    it(`an off-list species in the readout: its name plain text, both marks from the asset's code, the state in words, its lineage, no media, 5 tab stops (QA-14, ${label})`, async () => {
+      H.post.mockImplementation(post)
+      const t = await treeOn()
+      const name = INDEX.names[OFF_SPECIES]
+      find(name, 'Species')
+      await waitFor(() => expect(activeLabel(t)).toMatch(new RegExp(`^Species, ${name}, .*, ${NOT_ON_LIST}$`)))
+      const r = readout()
+      const id = r.querySelector('.ro-id')!
+      expect(id.classList.contains('is-off')).toBe(true)
+      expect(within(r).queryByRole('button', { name })).toBeNull()
+      expect(within(r).queryByRole('link', { name: new RegExp(`^${name}`) })).toBeNull()
+      expect(r.textContent).toContain(name)
+      expect(r.textContent).toContain(NOT_ON_LIST_LABEL)
+      const code = INDEX.codes[OFF_SPECIES]
+      const hrefs = [...id.querySelectorAll<HTMLAnchorElement>('a[href]')].map(a => a.getAttribute('href'))
+      expect(hrefs).toEqual([`https://ebird.org/species/${code}`, `https://birdsoftheworld.org/bow/species/${code}/cur/introduction`])
+      expect(r.querySelector('.sr-ft-ro-media, .sr-lfl-media')).toBeNull()
+      const lineage = [...r.querySelectorAll('.ro-lineage button')]
+      expect(lineage).toHaveLength(3)
+      expect(stops()).toHaveLength(5)
+    })
+  }
+  it('an empty genus, family and order in the readout: 4, 4 and 2 tab stops, the family with its Birds of the World link (QA-14)', async () => {
+    const t = await treeOn()
+    const g = INDEX.genera[EMPTY_GENUS], f = INDEX.families[EMPTY_FAMILY], o = INDEX.orders[EMPTY_ORDER]
+    find(g.name, 'Genus')
+    await waitFor(() => expect(activeLabel(t)).toMatch(/^Genus, /))
+    expect(activeLabel(t)).toContain(NOT_ON_LIST)
+    await waitFor(() => expect(stops()).toHaveLength(4))
+    find(f.sci, 'Family')
+    await waitFor(() => expect(activeLabel(t)).toMatch(new RegExp(`^Family, ${f.name}`)))
+    await waitFor(() => expect(stops()).toHaveLength(4))
+    expect(stops().at(-1)!.getAttribute('href')).toBe(`https://birdsoftheworld.org/bow/species/${f.code}/cur/introduction`)
+    find(o.name, 'Order')
+    await waitFor(() => expect(activeLabel(t)).toMatch(/^Order, /))
+    await waitFor(() => expect(stops().map(e => e.textContent)).toEqual(['Expand', 'Focus']))
+  })
+  it('every set-back tree item names its state and no on-list item does (QA-13)', async () => {
+    const t = await treeOn()
+    const items = [...t.querySelectorAll<HTMLElement>('[role="treeitem"]')]
+    const off = items.filter(e => e.classList.contains('is-off'))
+    const on = items.filter(e => !e.classList.contains('is-off'))
+    expect(off.length).toBeGreaterThan(0)
+    expect(on.length).toBeGreaterThan(0)
+    for (const e of off) expect(e.getAttribute('aria-label'), e.id).toMatch(new RegExp(`, ${NOT_ON_LIST}$`))
+    for (const e of on) expect(e.getAttribute('aria-label'), e.id).not.toContain(NOT_ON_LIST)
+  })
+  it('an empty branch opened with the option on is open again when the option goes off and comes back (FR-17)', async () => {
+    const t = await treeOn()
+    const o = INDEX.orders[EMPTY_ORDER]
+    // The readout's action reads the active node's state: Collapse while open.
+    const action = () => within(readout()).getAllByRole('button').find(b => b.textContent === 'Expand' || b.textContent === 'Collapse')?.textContent
+    find(o.name, 'Order')
+    await waitFor(() => expect(activeLabel(t)).toMatch(/^Order, /))
+    expect(action()).toBe('Expand')
+    fireEvent.click(within(readout()).getByRole('button', { name: 'Expand' }))
+    await waitFor(() => expect(action()).toBe('Collapse'))
+    const sw = screen.getByRole('switch', { name: REST_OF_TREE_LABEL })
+    fireEvent.click(sw)
+    // Gone with the option off: nothing on the list belongs to it.
+    await waitFor(() => expect(t.querySelector('.sr-ft-node.is-off')).toBeNull())
+    fireEvent.click(sw)
+    await waitFor(() => expect(t.querySelector('.sr-ft-node.is-off')).not.toBeNull())
+    find(o.name, 'Order')
+    await waitFor(() => expect(activeLabel(t)).toMatch(/^Order, /))
+    expect(action()).toBe('Collapse')
+  })
+  it('a filter change with the option on moves nothing: the same items drawn, the same node active, the same zoom (FR-19)', async () => {
+    const t = await treeOn()
+    find('snow goose', 'Species', 'Snow Goose')
+    await waitFor(() => expect(activeLabel(t)).toMatch(/^Species, Snow Goose/))
+    fireEvent.click(within(screen.getByRole('toolbar', { name: 'View tools' })).getByRole('button', { name: 'Zoom out' }))
+    await act(async () => { await new Promise(r => setTimeout(r, 30)) })
+    const ids = () => [...t.querySelectorAll('[role="treeitem"]')].map(e => e.id)
+    const zoom = () => document.querySelector('.sr-ft-zoomval')!.textContent
+    const before = { ids: ids(), zoom: zoom(), active: t.getAttribute('aria-activedescendant') }
+    // A year that takes species off the list: they stay drawn, set back.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Year' }), { target: { value: '2021' } })
+    await waitFor(() => expect(t.querySelector('[role="treeitem"][aria-label^="Species, Snow Goose"]')?.classList.contains('is-off')).toBe(true))
+    expect(ids()).toEqual(before.ids)
+    expect(zoom()).toBe(before.zoom)
+    expect(t.getAttribute('aria-activedescendant')).toBe(before.active)
   })
 })
 

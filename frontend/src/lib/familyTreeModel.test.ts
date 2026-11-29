@@ -118,6 +118,22 @@ describe('world counts (QA-04)', () => {
     expect(without.perFamily[fam]).toBe(INDEX.families[fam].living)
     expect(withIt.perFamily[fam]).toBe(INDEX.families[fam].living + 1)
   })
+  it('an extinct species under two spellings that differ only by case counts once, and with the option on its family draws exactly its world set (D-69, QA-03, QA-07)', () => {
+    // 1.0.77 counted each roster name; FR-04 counts the species. Every file
+    // eBird writes spells a species one way, so only a hand-edited backup holds
+    // such a pair; this row is what fails if the once-per-species count goes.
+    const extinctSeq = INDEX.extinct.findIndex(x => x === 1)
+    const name = SPECIES[extinctSeq]
+    const fam = INDEX.speciesFamily[extinctSeq]
+    const base = baseOf([obsRow(name, '2020-01-01', 'S1'), obsRow(name.toUpperCase(), '2020-01-02', 'S2')], null)
+    expect(base.firsts.size).toBe(2)
+    expect(placeSequence(INDEX, name.toUpperCase())).toBe(extinctSeq)
+    const w = worldCounts(INDEX, base.firsts)
+    expect(w.perFamily[fam]).toBe(INDEX.families[fam].living + 1)
+    const f = model(base, { offList: true }).orders.flatMap(o => o.families).find(x => x.family === fam)!
+    expect(new Set(f.genera.flatMap(g => g.species.map(s => s.seq))).size).toBe(f.world)
+    expect(f.world).toBe(INDEX.families[fam].living + 1)
+  })
   it('species seen never exceeds the world count, counting distinct asset species', () => {
     for (const region of REGIONS) {
       const m = model(BASE, { region, includeEscapees: true })
