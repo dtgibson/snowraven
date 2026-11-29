@@ -130,6 +130,9 @@ interface CodeRequest {
 const EMPTY_OBS: readonly ObservationEntry[] = []
 const EMPTY_OPEN: ReadonlySet<number> = new Set()
 const NO_KEYS: readonly number[] = []
+/** The longest the runner waits for a frame before it takes its next step anyway
+ *  (a window that delivers no frames, such as a hidden one). */
+const FRAME_YIELD_FALLBACK_MS = 100
 
 /** The open keys the plan serves: the user's open families that the model
  *  holds, while the table is the view shown; none while it is not. */
@@ -331,7 +334,8 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   const tableShownRef = useRef(false)
   const firstRef = useRef<readonly number[]>(NO_KEYS)
   const queueRef = useRef<ExpandQueue | null>(null)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** Cancels the pending yield between two steps; null when none is pending. */
+  const pendingRef = useRef<(() => void) | null>(null)
   const uid = useId()
   const sortId = `${uid}-sort`
   const limitId = `${uid}-limit`
@@ -447,17 +451,39 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
     setPlan(step.plan)
     return step.done && queueRef.current === null
   }, [])
+  // Between two steps the runner yields a FRAME and then a task (schema 6.7's
+  // ladder, step 3; D-72): measured in WebKit, a zero-delay timer queued by a
+  // step's commit ran before the browser painted, so two steps' work landed in
+  // one frame. The task after the frame callback runs after that frame paints.
+  // A fallback timer keeps a run going where no frame is delivered (a hidden
+  // window), and the whole yield is cancelled on unmount.
   const schedule = useCallback(() => {
-    if (timerRef.current !== null) return
-    const tick = () => {
-      timerRef.current = null
-      if (!advance()) timerRef.current = setTimeout(tick, 0)
+    if (pendingRef.current !== null) return
+    const arm = () => {
+      let frame: number | null = null
+      let task: ReturnType<typeof setTimeout> | null = null
+      const tick = () => {
+        pendingRef.current = null
+        if (!advance()) arm()
+      }
+      const afterFrame = () => {
+        if (frame !== null) cancelAnimationFrame(frame)
+        if (task !== null) clearTimeout(task)
+        frame = null
+        task = setTimeout(tick, 0)
+      }
+      frame = requestAnimationFrame(afterFrame)
+      task = setTimeout(afterFrame, FRAME_YIELD_FALLBACK_MS)
+      pendingRef.current = () => {
+        if (frame !== null) cancelAnimationFrame(frame)
+        if (task !== null) clearTimeout(task)
+      }
     }
-    timerRef.current = setTimeout(tick, 0)
+    arm()
   }, [advance])
   /** A press's own step, in the press's own commit, then the rest in steps. */
   const stepNow = useCallback(() => { if (!advance()) schedule() }, [advance, schedule])
-  useEffect(() => () => { if (timerRef.current !== null) clearTimeout(timerRef.current) }, [])
+  useEffect(() => () => { pendingRef.current?.() }, [])
 
   // A change of the rows' snapshot or of the view starts a run, nearest the
   // viewport first; a change of the model also ends a running Expand all.
@@ -578,7 +604,16 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
   const revealPending = tableReveal !== null && revealDone !== tableReveal.seq ? tableReveal : null
   useEffect(() => {
     const host = hostRef.current
-    if (revealPending === null || host === null) return
+    if (revealPending === null || host === null || rowSnap === null) return
+    // Only on what the table now draws (D-72): a reveal that changes the sort
+    // first sees its row mounted under the old sort, which the regroup then
+    // tears down, so it waits until the table draws the requested sort and, for
+    // a species, until its family's block is complete from the current rows'
+    // snapshot. Otherwise a slow frame lets it finish on a doomed row and focus
+    // falls to the page.
+    if (shownSort !== sort) return
+    if (revealPending.family !== null && revealPending.selector.startsWith('[data-ft-sp')
+      && !isComplete(plan.get(revealPending.family), rowSnap, revealPending.family)) return
     const el = host.querySelector<HTMLElement>(revealPending.selector)
     if (el === null) return
     const block = revealPending.order ? 'start' : 'center'
@@ -596,7 +631,7 @@ export function FamilyTreeTab({ onGoToSettings, onOpenSpecies, showing }: Family
       setRevealDone(seq)
     }, 32)
     return () => clearTimeout(t)
-  }, [revealPending, plan])
+  }, [revealPending, plan, rowSnap, shownSort, sort])
 
   const revealInTable = (row: FindRow) => {
     if (!ready) return

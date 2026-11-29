@@ -6988,10 +6988,15 @@ select:focus-visible {
    engine skip layout and paint for an open family that is off screen, with its
    rows still in the DOM, the tab order and the accessibility tree; until it has
    been drawn once its height is an estimate, its mounted row count
-   (`--sr-ft-rows`, written on the block) times one row's pitch for the form the
-   list is in (`--sr-ft-pitch`, set below by the container queries that choose
-   the form, in rem so it follows the in-app text scale), and `auto` keeps its
-   real height once drawn. A block a Find reveal is landing in is drawn in full
+   (`--sr-ft-rows`, written on the block) times one row's pitch (`--sr-ft-pitch`)
+   plus a block's own furniture (`--sr-ft-pitch-base`), and `auto` keeps its
+   real height once drawn. Both are a rem term and a px term, fitted to the
+   true heights of all 249 open blocks with containment off at 100% and 200%
+   text, Names on Both, the wide form without media marks, in WebKit and Inter
+   (family-tree-unseen-branches D-72): the rows carry px padding that does not
+   scale, so a rem-only pitch could not hold at both scales. The estimate is
+   that form's; in a one-line Names state or a narrow form a block is shorter
+   than estimated until it is first drawn. A block a Find reveal is landing in is drawn in full
    for the reveal. An engine without the property ignores both declarations and
    lays every block out, as before (`tableSkipsOffscreenLayout()`). */
 .sr-ft-open { padding: 0 18px 12px calc(18px + 1rem + 16px); background: var(--sr-surface-faint); border-top: 1px solid var(--sr-border-subtle); contain: layout paint; content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--sr-ft-rows, 0) * var(--sr-ft-pitch) + var(--sr-ft-pitch-base)); }
@@ -7001,7 +7006,7 @@ select:focus-visible {
    changes on (measured in WebKit 26.5: every species row of a 448-row block,
    about 50 ms a step; D-68). Nothing beneath the block reads it. */
 @property --sr-ft-rows { syntax: '<number>'; inherits: false; initial-value: 0; }
-.sr-ft-list { --sr-ft-pitch: 2.75rem; --sr-ft-pitch-base: 3rem; }
+.sr-ft-list { --sr-ft-pitch: calc(2.58rem + 19px); --sr-ft-pitch-base: calc(1.275rem + 26px); }
 .sr-ft-open.is-new { animation: sr-ft-row-in 180ms cubic-bezier(0.2, 0, 0, 1) both; }
 @keyframes sr-ft-row-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 /* `overflow-wrap: anywhere` on the line, so every name in it (the lead, the

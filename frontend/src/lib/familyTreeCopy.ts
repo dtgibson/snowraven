@@ -8,8 +8,16 @@
 
 import { fmtSharePct } from './statsFormat'
 
+// One formatter for the module, built once: `Number.prototype.toLocaleString`
+// with a locale argument builds or looks up a formatter on every call, and at
+// the whole classification the table formats some thousands of figures per
+// commit (measured in Chromium: 1.19 s of self time across one Names change at
+// every species, the largest single cost; family-tree-unseen-branches D-72).
+// The output is the same function's by definition.
+const COUNT_FORMAT = new Intl.NumberFormat('en-US')
+
 export function formatCount(n: number): string {
-  return n.toLocaleString('en-US')
+  return COUNT_FORMAT.format(n)
 }
 
 /** One noun with count-of-one agreement. */

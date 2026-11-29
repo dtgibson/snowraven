@@ -53,6 +53,8 @@ import {
 } from '../../lib/familyTreeCopy'
 import { readFamilyIndex } from '../../test/familyTreeCorpus'
 import { SPECIES_CODE_RE } from '../../lib/speciesCode'
+import { settleRows } from '../../test/familyTreeSettle'
+import { EXPAND_CHUNK_SPECIES } from '../../lib/familyTreeModel'
 
 const INDEX = readFamilyIndex()
 
@@ -95,7 +97,7 @@ async function turnOn() {
 }
 /** Run the row plan's timer chain out. */
 async function settle() {
-  for (let i = 0; i < 40; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+  await settleRows()
 }
 const familyRow = (name: RegExp) => screen.getByRole('button', { name })
 const offWrites = () => H.setSetting.mock.calls.filter(c => c[0] === FAMILY_TREE_OFF_LIST_SETTING)
@@ -402,6 +404,42 @@ describe('Find (QA-24 to QA-26)', () => {
     const active = document.activeElement as HTMLElement
     expect(active.classList.contains('sr-birdname-link')).toBe(true)
     expect(active.textContent).toBe('Snow Goose')
+  })
+})
+
+describe('the runner yields a frame between two steps (schema 6.7 ladder step 3, D-72)', () => {
+  const rows = () => document.querySelector('.sr-ft-open:not([hidden])')!.querySelectorAll('.sr-ft-sp').length
+  async function heldFrames() {
+    await ready()
+    await turnOn()
+    await settle()
+    const held: FrameRequestCallback[] = []
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => { held.push(cb); return held.length })
+    const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    fireEvent.click(familyRow(/^Ducks, Geese, and Waterfowl/))
+    // The press's own step, and nothing more while no frame comes.
+    await act(async () => { await new Promise(r => setTimeout(r, 30)) })
+    expect(rows()).toBe(EXPAND_CHUNK_SPECIES)
+    expect(held.length).toBeGreaterThan(0)
+    return { held, restore: () => { raf.mockRestore(); caf.mockRestore() }, caf }
+  }
+  it('the next step waits for a frame, and an unmount mid-run cancels the wait', async () => {
+    const { held, restore, caf } = await heldFrames()
+    try {
+      await act(async () => { for (const cb of held.splice(0)) cb(performance.now()); await new Promise(r => setTimeout(r, 10)) })
+      expect(rows()).toBe(2 * EXPAND_CHUNK_SPECIES)
+      expect(held.length).toBeGreaterThan(0)
+      caf.mockClear()
+      cleanup()
+      expect(caf).toHaveBeenCalled()
+    } finally { restore() }
+  })
+  it('where no frame comes, the fallback takes the next step', async () => {
+    const { restore } = await heldFrames()
+    try {
+      await act(async () => { await new Promise(r => setTimeout(r, 140)) })
+      expect(rows()).toBeGreaterThan(EXPAND_CHUNK_SPECIES)
+    } finally { restore() }
   })
 })
 

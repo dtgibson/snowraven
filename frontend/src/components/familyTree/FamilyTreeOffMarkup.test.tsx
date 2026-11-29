@@ -54,6 +54,7 @@ vi.mock('../../lib/exoticProvenanceCache', () => ({
 }))
 
 import { FamilyTreeTab } from './FamilyTreeTab'
+import { settleRows } from '../../test/familyTreeSettle'
 
 const FIXTURE = resolvePath('src/components/familyTree/familyTreeOffMarkup.fixture.json')
 const GEN = process.env.SR_GEN_FT_OFF_MARKUP === '1'
@@ -137,7 +138,7 @@ async function onThenOff(): Promise<void> {
   if (sw === null) throw new Error('no option to turn on')
   for (let k = 0; k < 2; k++) {
     fireEvent.click(sw)
-    for (let i = 0; i < 60; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+    await settleRows()
   }
 }
 
@@ -147,7 +148,7 @@ async function scenarios(roundTrip = false): Promise<Record<string, string>> {
   const out: Record<string, string> = {}
   const read = async (k: string) => {
     if (roundTrip) await onThenOff()
-    await act(async () => { await new Promise(r => setTimeout(r, 20)) })
+    await settleRows()
     out[k] = cardMarkup()
   }
   await ready()
