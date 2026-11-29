@@ -222,12 +222,14 @@ function segmentsOf(entry: RowEntry): { snap: RowSnapshot; a: number; b: number 
 }
 
 /** The element an open block draws itself as: the entrance once, the reveal,
- *  the busy and closed states, and the row count the size estimate reads. One
- *  key set in every state, varying values only (testing.md v1.0.38). */
-function blockProps(isNew: boolean, busy: boolean, closed: boolean, reveal: boolean, rows: number) {
+ *  the busy and closed states, and what the size estimate reads: the row count
+ *  and how many lines a row's name takes in the Names state its newest rows
+ *  draw (two in Both, one otherwise; family-tree-unseen-branches D-74). One key
+ *  set in every state, varying values only (testing.md v1.0.38). */
+function blockProps(isNew: boolean, busy: boolean, closed: boolean, reveal: boolean, rows: number, names: NamesState) {
   return {
     className: `sr-ft-open${isNew ? ' is-new' : ''}${reveal ? ' is-reveal' : ''}`,
-    style: { '--sr-ft-rows': rows } as CSSProperties,
+    style: { '--sr-ft-rows': rows, '--sr-ft-lines': names === 'both' ? 2 : 1 } as CSSProperties,
     'aria-busy': busy || undefined,
     hidden: closed || undefined,
   }
@@ -306,7 +308,7 @@ const FamilyOpen = memo(function FamilyOpen({ entry, familyKey, index, onOpenSpe
       </>
     )
   }, [entry, familyKey, index, onOpenSpecies])
-  return <div {...blockProps(entering, busy, closed, reveal, shownRows(entry))}>{contents}</div>
+  return <div {...blockProps(entering, busy, closed, reveal, shownRows(entry), entry.snap.names)}>{contents}</div>
 }, sameOpenBlock)
 
 interface UnplacedOpenProps {
@@ -322,7 +324,7 @@ const UnplacedOpen = memo(function UnplacedOpen({ entry, onOpenSpecies, isNew, b
     ? <Fragment key={snapId(snap)}>{runs(snap, familyRows(snap.model, NOT_PLACED_KEY), a, b, true, [], onOpenSpecies)}</Fragment>
     : null)), [entry, onOpenSpecies])
   return (
-    <div {...blockProps(entering, busy, closed, reveal, shownRows(entry))}>
+    <div {...blockProps(entering, busy, closed, reveal, shownRows(entry), entry.snap.names)}>
       <p className="sr-ft-reason">{notPlacedReason(count)}</p>
       {rows}
     </div>

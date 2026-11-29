@@ -57,7 +57,7 @@ describe('colours are tokens defined in both themes (QA-81)', () => {
     // and the Android app's bottom inset, which main.tsx sets on the root, never a colour.
     // The table's size estimate (family-tree-unseen-branches schema 6.5): the row
     // count each open block writes and the pitches the form's container query sets.
-    const local = new Set(['--sr-label-ratio', '--sr-ctl-rem', '--sr-label-optical', '--sr-ctl-floor', '--sr-inset-bottom', '--sr-ft-rows', '--sr-ft-pitch', '--sr-ft-pitch-base'])
+    const local = new Set(['--sr-label-ratio', '--sr-ctl-rem', '--sr-label-optical', '--sr-ctl-floor', '--sr-inset-bottom', '--sr-ft-rows', '--sr-ft-lines', '--sr-ft-pitch', '--sr-ft-pitch-one', '--sr-ft-pitch-base'])
     for (const t of used) {
       if (local.has(t)) continue
       expect(light.has(t), `${t} in :root`).toBe(true)
@@ -146,7 +146,8 @@ describe('Show the rest of the tree\'s look (family-tree-unseen-branches design-
   it('each open block skips off-screen layout under a size estimate read from its row count, a non-inherited registered property (schema 6.5, D-68)', () => {
     const open = ft.find(r => r.selector.trim() === '.sr-ft-open' && r.atRules.length === 0)!
     expect(decl(open.body, 'content-visibility')).toBe('auto')
-    expect(decl(open.body, 'contain-intrinsic-block-size')).toMatch(/^auto calc\(var\(--sr-ft-rows, 0\) \* var\(--sr-ft-pitch\)/)
+    expect(decl(open.body, 'contain-intrinsic-block-size')).toMatch(/^auto calc\(var\(--sr-ft-rows, 0\) \* \(var\(--sr-ft-pitch-one\) \+ \(var\(--sr-ft-lines, 2\) - 1\) \* \(var\(--sr-ft-pitch\) - var\(--sr-ft-pitch-one\)\)\) \+ var\(--sr-ft-pitch-base\)\)$/)
+    expect(css).toMatch(/@property --sr-ft-lines \{ syntax: '<number>'; inherits: false; initial-value: 2; \}/)
     expect(decl(ft.find(r => r.selector.trim() === '.sr-ft-open.is-reveal')!.body, 'content-visibility')).toBe('visible')
     expect(css).toMatch(/@property --sr-ft-rows \{ syntax: '<number>'; inherits: false; initial-value: 0; \}/)
   })

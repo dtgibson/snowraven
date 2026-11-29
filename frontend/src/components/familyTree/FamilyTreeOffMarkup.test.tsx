@@ -111,7 +111,7 @@ function cardMarkup(): string {
   const option = copy.querySelectorAll('.sr-ft-viewbar > .sr-ft-resttoggle')
   if (option.length > 1) throw new Error('more than one option control')
   for (const o of option) o.remove()
-  return canonicalIds(copy.outerHTML).replace(/ style="--sr-ft-rows: \d+;"/g, '')
+  return canonicalIds(copy.outerHTML).replace(/ style="--sr-ft-rows: \d+; --sr-ft-lines: [12];"/g, '')
 }
 
 beforeEach(() => {

@@ -6999,14 +6999,18 @@ select:focus-visible {
    than estimated until it is first drawn. A block a Find reveal is landing in is drawn in full
    for the reveal. An engine without the property ignores both declarations and
    lays every block out, as before (`tableSkipsOffscreenLayout()`). */
-.sr-ft-open { padding: 0 18px 12px calc(18px + 1rem + 16px); background: var(--sr-surface-faint); border-top: 1px solid var(--sr-border-subtle); contain: layout paint; content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--sr-ft-rows, 0) * var(--sr-ft-pitch) + var(--sr-ft-pitch-base)); }
+.sr-ft-open { padding: 0 18px 12px calc(18px + 1rem + 16px); background: var(--sr-surface-faint); border-top: 1px solid var(--sr-border-subtle); contain: layout paint; content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--sr-ft-rows, 0) * (var(--sr-ft-pitch-one) + (var(--sr-ft-lines, 2) - 1) * (var(--sr-ft-pitch) - var(--sr-ft-pitch-one))) + var(--sr-ft-pitch-base)); }
 .sr-ft-open.is-reveal { content-visibility: visible; }
 /* Registered as not inherited: a step changes a block's row count, and an
    inherited custom property restyles everything beneath the element it
    changes on (measured in WebKit 26.5: every species row of a 448-row block,
    about 50 ms a step; D-68). Nothing beneath the block reads it. */
 @property --sr-ft-rows { syntax: '<number>'; inherits: false; initial-value: 0; }
-.sr-ft-list { --sr-ft-pitch: calc(2.58rem + 19px); --sr-ft-pitch-base: calc(1.275rem + 26px); }
+@property --sr-ft-lines { syntax: '<number>'; inherits: false; initial-value: 2; }
+/* The wide form's values (D-72, D-74): a two-line row (Names on Both), a
+   one-line row (Common or Scientific), and a block's own furniture. The
+   stacked and narrow forms set their own on the block, below. */
+.sr-ft-list { --sr-ft-pitch: calc(2.58rem + 19px); --sr-ft-pitch-one: calc(1.5rem + 18px); --sr-ft-pitch-base: calc(1.275rem + 26px); }
 .sr-ft-open.is-new { animation: sr-ft-row-in 180ms cubic-bezier(0.2, 0, 0, 1) both; }
 @keyframes sr-ft-row-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 /* `overflow-wrap: anywhere` on the line, so every name in it (the lead, the
@@ -7197,6 +7201,8 @@ select:focus-visible {
 .sr-ft-limit { font-size: 0.75rem; line-height: 1.5; color: var(--sr-text-muted); margin: 0; padding: 0 18px 10px; overflow-wrap: anywhere; }
 .sr-ft-emptyline { font-size: 0.8125rem; line-height: 1.5; color: var(--sr-text); margin: 0; padding: 10px 18px; border-bottom: 1px solid var(--sr-border-subtle); overflow-wrap: anywhere; }
 @container sr-ft-list (max-width: 26rem) {
+  /* The stacked form's estimate, fitted at 320px and 390px, 100% text (D-74). */
+  .sr-ft-open { --sr-ft-pitch: 4.98rem; --sr-ft-pitch-one: 3.81rem; --sr-ft-pitch-base: 3.2rem; }
   .sr-ft-tab[data-media] .sr-ft-sp.is-off { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
   .sr-ft-sp.is-off .sr-ft-offword { justify-self: start; }
 }
@@ -8484,6 +8490,8 @@ select:focus-visible {
    break-word here, so the flex line reads the longest word as the name's
    least width and decides whether it fits beside the chevron. */
 @container sr-ft-list (width < 15rem) {
+  /* The narrow form's estimate, fitted at 320px and 200% text (D-74). */
+  .sr-ft-open { --sr-ft-pitch: 5.83rem; --sr-ft-pitch-one: 4.32rem; --sr-ft-pitch-base: 0rem; }
   .sr-ft-open { padding-left: 12px; }
 
   .sr-ft-tab[data-media="on"] .sr-ft-sp, .sr-ft-tab[data-media] .sr-ft-sp.is-off { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 1px; align-content: center; }

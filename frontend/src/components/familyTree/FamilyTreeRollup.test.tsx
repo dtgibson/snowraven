@@ -271,7 +271,8 @@ describe('the open block (schema 6.4)', () => {
     const names = () => [...document.querySelectorAll('.sr-ft-open .sr-ft-sp')].map(e => e.getAttribute('data-ft-sp'))
     expect(names()).toEqual(order.slice(0, k))
     expect(document.querySelector('.sr-ft-open')!.getAttribute('aria-busy')).toBe('true')
-    expect(document.querySelector('.sr-ft-open')!.getAttribute('style')).toBe(`--sr-ft-rows: ${k};`)
+    // The size estimate's two inputs: the rows shown, and two lines a row in Both (D-74).
+    expect(document.querySelector('.sr-ft-open')!.getAttribute('style')).toBe(`--sr-ft-rows: ${k}; --sr-ft-lines: ${s.names === 'both' ? 2 : 1};`)
     act(() => { r.rerender(el(new Map([[fam.family, { snap: s, shown: order.length, behind: [] }]]))) })
     expect(names()).toEqual(order)
     expect(document.querySelector('.sr-ft-open')!.hasAttribute('aria-busy')).toBe(false)
