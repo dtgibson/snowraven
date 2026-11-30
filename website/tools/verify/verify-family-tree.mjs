@@ -92,7 +92,12 @@
 //      and the Find reveal of the last species; 16 the tree's mounted marks
 //      (after Expand all at its landing, then from Fit across a zoom sweep),
 //      its place across the toggle, its reveal, the phone path's two reveals
-//      and the phone still's name.
+//      and the phone still's name. Legs 16 and 17 read a place or a count
+//      only once what the step before it makes is drawn (the tree's plane,
+//      the box holding its scroll, the switch turned) and the reading is
+//      steady across 300 ms: the tree's first box has no plane until its
+//      first measurement, and on a slow runner a scroll set on it was lost
+//      (run 46500028358 read case 2 at the very top of the tree).
 //      Each has its forced defect under --expect-broken, listed with the legs.
 //      GITHUB DOES NOT TIME LEG 11: its 150 ms line and its completion bound
 //      gate locally only; with `CI` true or SR_SKIP_LOCAL_ONLY_TIMING set it
@@ -2106,20 +2111,29 @@ async function treeLeg(name, browser, base) {
   {
     const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { script, view: 'Tree', csv: CSV, on: false })
     try {
-      await page.evaluate(() => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); b.scrollTop = Math.round(b.scrollHeight / 2) })
-      await page.waitForTimeout(600)
+      // The scroll is set once the tree has drawn its plane, and read once the
+      // box holds it. Set on the box the tree first mounts, which has no plane
+      // until its first measurement, it could not scroll, so on a slow runner
+      // this case read the very top of the tree instead (run 46500028358).
+      await drawnTree(page)
+      const want = await page.evaluate(() => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); b.scrollTop = Math.round(b.scrollHeight / 2); return Math.round(b.scrollTop) })
+      // Held across 900 ms, the pause this case gave the tree before, so a
+      // place that moves late is still seen (the forced defect moves it 400 ms
+      // after the switch).
+      const held = await steadyRead(page, () => Math.round(document.querySelector('#panel-family-tree .sr-ft-box').scrollTop), undefined, 4)
       const top = await page.evaluate(TOP_NODE)
       const sw = page.getByRole('switch', { name: REST_LABEL })
-      const placeOf = n => page.evaluate(TOP_OF, n)
+      const placeAfter = async (on, n) => {
+        await page.waitForFunction(on => (document.querySelector('#panel-family-tree .sr-ft-box .sr-ft-node.is-off') !== null) === on, on, { timeout: 10_000 }).catch(() => {})
+        return steadyRead(page, TOP_OF, n, 4)
+      }
       await sw.click()
-      await page.waitForTimeout(900)
-      const t1 = top === null ? null : await placeOf(top.name)
+      const t1 = top === null ? null : await placeAfter(true, top.name)
       await sw.click()
-      await page.waitForTimeout(900)
-      const t2 = top === null ? null : await placeOf(top.name)
+      const t2 = top === null ? null : await placeAfter(false, top.name)
       const noActive = await page.evaluate(() => !document.querySelector('#panel-family-tree .sr-ft-box')?.getAttribute('aria-activedescendant'))
-      check(16, `${name} the tree keeps its place across the toggle on and off with no active node (case 2)`, top !== null && noActive && t1 !== null && t2 !== null && Math.abs(t1 - top.top) <= 1 && Math.abs(t2 - top.top) <= 1,
-        `${top?.name} at ${top?.top}px, then ${t1}px, then ${t2}px; no active node ${noActive}`)
+      check(16, `${name} the tree keeps its place across the toggle on and off with no active node (case 2)`, want > 0 && held === want && top !== null && noActive && t1 !== null && t2 !== null && Math.abs(t1 - top.top) <= 1 && Math.abs(t2 - top.top) <= 1,
+        `the box scrolled to ${want}px and held ${held}px; ${top?.name} at ${top?.top}px, then ${t1}px, then ${t2}px; no active node ${noActive}`)
     } finally { await ctx.close() }
   }
   // QA-26's phone path (D-81), both ways a choice reaches a tree that cannot
@@ -2176,11 +2190,16 @@ async function treeLeg(name, browser, base) {
   }
   console.log(`MEASURE ${name} tree, most marks mounted against ${MOUNTED_MAX}: ${rows.join('; ')}`)
 }
-/** The first node whose top is inside the box, with its offset. */
+/** The node the anchor rule holds at the top of the box (FR-18 case 2): the
+ *  first row inside the box, a species or a closed branch, which own the rows.
+ *  An open branch's label in the column form sits at the middle of its
+ *  children, so it moves when the option adds a child to it (at the very top
+ *  of this roster, Ostriches by half a leaf's pitch) while the row it holds
+ *  stays where it was. */
 const TOP_NODE = () => {
   const box = document.querySelector('#panel-family-tree .sr-ft-box')
   const b = box.getBoundingClientRect()
-  const n = [...box.querySelectorAll('.sr-ft-node')].map(e => ({ e, r: e.getBoundingClientRect() })).filter(x => x.r.top >= b.top && x.r.bottom <= b.bottom).sort((x, y) => x.r.top - y.r.top)[0]
+  const n = [...box.querySelectorAll('.sr-ft-node--s, .sr-ft-node[aria-expanded="false"]')].map(e => ({ e, r: e.getBoundingClientRect() })).filter(x => x.r.top >= b.top && x.r.bottom <= b.bottom).sort((x, y) => x.r.top - y.r.top)[0]
   return n ? { name: n.e.querySelector('.sr-ft-nm')?.textContent ?? '', top: Math.round((n.r.top - b.top) * 100) / 100 } : null
 }
 /** The offset in the box of the node whose label is `name`, or null. */
@@ -2189,6 +2208,23 @@ const TOP_OF = name => {
   const b = box.getBoundingClientRect()
   const e = [...box.querySelectorAll('.sr-ft-node')].find(x => (x.querySelector('.sr-ft-nm')?.textContent ?? '') === name)
   return e ? Math.round((e.getBoundingClientRect().top - b.top) * 100) / 100 : null
+}
+/** The tree drawn in its box, not the box it first mounts, which has no plane until its first measurement. */
+const drawnTree = page => page.waitForSelector('#panel-family-tree .sr-ft-box .sr-ft-plane .sr-ft-node', { timeout: 60_000 })
+/** A page reading once it has stopped moving: `agree` reads 300 ms apart in a
+ *  row agree (two by default, a span that covers the tab's own work after a
+ *  change, its 250 ms session hand-off). */
+async function steadyRead(page, fn, arg, agree = 2) {
+  let prev = await page.evaluate(fn, arg)
+  let same = 1
+  for (let i = 0; i < 20 + agree; i++) {
+    await page.waitForTimeout(300)
+    const v = await page.evaluate(fn, arg)
+    same = JSON.stringify(v) === JSON.stringify(prev) ? same + 1 : 1
+    prev = v
+    if (same >= agree) return v
+  }
+  return prev
 }
 /** The active node once it has stopped moving: two reads 300 ms apart agree (a reveal scrolls in steps). */
 async function steadyActive(page) {
@@ -2202,24 +2238,45 @@ async function steadyActive(page) {
   return prev
 }
 async function mountedSweep(name, label, page) {
-  const reads = [await page.evaluate(MOUNTED)]
-  await page.locator('.sr-ft-tools').getByRole('button', { name: 'Expand all', exact: true }).click()
-  await page.waitForTimeout(600)
+  // Each read waits for the state its press makes to be drawn, never a fixed
+  // pause: the tree drawn before the first (its first box has no plane), every
+  // drawn branch open after Expand all, the fit after Fit, a new pitch after
+  // each Zoom in, the box at its new offset, and the option's set-back marks
+  // present or gone.
+  const tool = n => page.locator('.sr-ft-tools').getByRole('button', { name: n, exact: true })
+  const reads = []
+  const until = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 10_000 }).catch(() => {})
+  const read = async () => { await settle(page); reads.push(await page.evaluate(MOUNTED)) }
+  const planeH = () => page.evaluate(() => document.querySelector('#panel-family-tree .sr-ft-plane')?.style.height ?? '')
+  await drawnTree(page)
+  await read()
+  await tool('Expand all').click()
+  await until(() => [...document.querySelectorAll('#panel-family-tree .sr-ft-box [role="treeitem"][aria-expanded]')].every(e => e.getAttribute('aria-expanded') === 'true'))
   // Expand all lands at full zoom from the top (FR-46); Fit then takes the
   // sweep to the fit, so it still zooms in from there step by step.
-  reads.push(await page.evaluate(MOUNTED))
-  await page.locator('.sr-ft-tools').getByRole('button', { name: 'Fit the whole tree', exact: true }).click()
-  await page.waitForTimeout(300)
-  reads.push(await page.evaluate(MOUNTED))
+  await read()
+  await tool('Fit the whole tree').click()
+  await until(() => document.querySelector('#panel-family-tree .sr-ft-tools [aria-label="Zoom out"]')?.getAttribute('aria-disabled') === 'true')
+  await read()
   for (let i = 0; i < 6; i++) {
-    await page.locator('.sr-ft-tools').getByRole('button', { name: 'Zoom in', exact: true }).click()
-    await page.evaluate(k => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); b.scrollTop = b.scrollHeight * k / 6 }, i)
-    await page.waitForTimeout(200)
-    reads.push(await page.evaluate(MOUNTED))
+    const h = await planeH()
+    await tool('Zoom in').click()
+    await until(h => (document.querySelector('#panel-family-tree .sr-ft-plane')?.style.height ?? '') !== h, h)
+    const y = await page.evaluate(k => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); b.scrollTop = b.scrollHeight * k / 6; return b.scrollTop }, i)
+    await until(y => Math.abs(document.querySelector('#panel-family-tree .sr-ft-box').scrollTop - y) <= 1, y)
+    await read()
   }
+  // The option's change is drawn in the commit that turns the switch (a
+  // relayout, FR-18), so the switch's own state is the observable.
   const sw = page.getByRole('switch', { name: REST_LABEL })
-  await sw.click(); await page.waitForTimeout(600); reads.push(await page.evaluate(MOUNTED))
-  await sw.click(); await page.waitForTimeout(600); reads.push(await page.evaluate(MOUNTED))
+  const toggled = async () => {
+    const was = await sw.getAttribute('aria-checked')
+    await sw.click()
+    for (let f = 0; f < 120 && (await sw.getAttribute('aria-checked')) === was; f++) await settle(page)
+    await read()
+  }
+  await toggled()
+  await toggled()
   const most = Math.max(...reads)
   check(16, `${name} the tree's mounted marks stay under the clamp, ${label}`, most <= MOUNTED_MAX && Math.min(...reads) > 0, `most ${most} of ${MOUNTED_MAX} across ${reads.length} states`)
   return `${most} (${reads.join(', ')})`
@@ -2295,12 +2352,22 @@ const EDGE_PRESSES = [['top', 40], ['top', 90], ['bottom', 40], ['bottom', 90]]
 async function pressLeg(name, browser, base) {
   const script = PRESS_LOG + (MODE === 'broken' ? `\n${BREAK_PRESS}` : '')
   const rows = []
+  // Every read waits for what the press before it makes, never a fixed pause:
+  // a press's click logged, then the state it acts on (the drawn tree, the
+  // first order's selection or its open state, Expand all's open branches,
+  // Fit's limit, the page's offset), then the reading steady across 300 ms.
+  const until = (page, fn, arg, timeout = 5000) => page.waitForFunction(fn, arg, { timeout }).catch(() => {})
   const pressAt = async (page, touch, p) => {
     await page.evaluate(() => { window.__ftPress.down = window.__ftPress.click = null })
     if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y)
-    await page.waitForTimeout(500)
+    await until(page, () => window.__ftPress.click !== null, null, 3000)
+    await settle(page)
     return page.evaluate(() => ({ ...window.__ftPress }))
   }
+  const firstOpen = page => page.evaluate(() => {
+    const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+    return box?.querySelector('[role="treeitem"][aria-level="1"][aria-posinset="1"]')?.getAttribute('aria-expanded') ?? null
+  })
   for (const cfg of PRESS_CONFIGS) {
     const { ctx, page } = await openRest(browser, base, cfg.viewport, { script, on: cfg.on, view: 'Tree', csv: CSV, touch: cfg.touch })
     try {
@@ -2308,22 +2375,24 @@ async function pressLeg(name, browser, base) {
       // Forced: a tool at its limit is aria-disabled, which Playwright reads as
       // not enabled, and a press on it is still a press (a no-op by design).
       const use = loc => (cfg.touch ? loc.tap({ force: true }) : loc.click({ force: true }))
-      // The tree drawn, not its chunk's fallback box, before reading which tier it is.
-      await page.waitForSelector('#panel-family-tree .sr-ft-box .sr-ft-node', { timeout: 60_000 })
+      // The tree drawn, not the box it first mounts, before reading which tier it is.
+      await drawnTree(page)
       if (await page.evaluate(() => !!document.querySelector('#panel-family-tree .sr-ft-boxwrap.is-still'))) {
         await page.locator('#panel-family-tree .sr-ft-boxwrap.is-still').tap()
-        await page.waitForSelector('#panel-family-tree .sr-ft-host.sr-map-fs-panel')
+        await page.waitForSelector('#panel-family-tree .sr-ft-host.sr-map-fs-panel .sr-ft-box:not([inert]) .sr-ft-plane .sr-ft-node')
       } else await page.evaluate(() => document.querySelector('#panel-family-tree .sr-ft-box').scrollIntoView({ block: 'center' }))
-      await page.waitForTimeout(500)
+      await steadyRead(page, LANDING)
       await use(tool('Reset the tree'))
-      await page.waitForTimeout(400)
-      const resetZoom = (await page.evaluate(LANDING)).zoom
+      const resetZoom = (await steadyRead(page, LANDING)).zoom
       // The first order made active, so a press on it opens or closes it (design-spec 9.7).
       const f0 = await page.evaluate(FIRST_ORDER)
-      if (f0 !== null) await pressAt(page, cfg.touch, f0)
+      if (f0 !== null) {
+        await pressAt(page, cfg.touch, f0)
+        await until(page, () => document.querySelector('#panel-family-tree .sr-ft-box [role="treeitem"][aria-level="1"][aria-posinset="1"].is-active') !== null)
+      }
       await use(tool('Expand all'))
-      await page.waitForTimeout(800)
-      const land = await page.evaluate(LANDING)
+      await until(page, () => [...document.querySelectorAll('#panel-family-tree .sr-ft-box [role="treeitem"][aria-expanded]')].every(e => e.getAttribute('aria-expanded') === 'true'))
+      const land = await steadyRead(page, LANDING)
       const f1 = await page.evaluate(FIRST_ORDER)
       check(17, `${name} ${cfg.label}: Expand all lands at the zoom Reset gives with the first node at the top (QA-47)`,
         f0 !== null && land.zoom === resetZoom && land.top <= 1 && f1 !== null && f1.inBox && f1.active && land.mounted <= MOUNTED_MAX,
@@ -2332,8 +2401,11 @@ async function pressLeg(name, browser, base) {
       for (const k of [1, 2]) {
         const before = await page.evaluate(DRAWN_NAMES)
         const p = await page.evaluate(FIRST_ORDER)
+        const open0 = await firstOpen(page)
         const pr = p === null ? { down: null, click: null } : await pressAt(page, cfg.touch, p)
-        const after = await page.evaluate(DRAWN_NAMES)
+        // The press acts on the first order's open state; the names are read once that is drawn.
+        await until(page, o => [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)?.querySelector('[role="treeitem"][aria-level="1"][aria-posinset="1"]')?.getAttribute('aria-expanded') !== o, open0, 3000)
+        const after = await steadyRead(page, DRAWN_NAMES)
         const moved = before !== after
         seen.push(`${moved ? 'changed' : 'unchanged'}`)
         // A mouse press acts on the mark its pointerdown met (the box captures
@@ -2343,8 +2415,8 @@ async function pressLeg(name, browser, base) {
           `drawn names ${moved ? 'changed' : 'unchanged'}; pressed ${p?.n}, pointerdown on ${pr.down}, click on ${pr.click}`)
       }
       await use(tool('Fit the whole tree'))
-      await page.waitForTimeout(500)
-      const fit = await page.evaluate(LANDING)
+      await until(page, () => document.querySelector('#panel-family-tree .sr-ft-tools [aria-label="Zoom out"]')?.getAttribute('aria-disabled') === 'true')
+      const fit = await steadyRead(page, LANDING)
       check(17, `${name} ${cfg.label}: Fit after Expand all holds the whole drawn tree in the box (QA-47)`, fit.planeInBox && fit.top <= 1 && fit.zoom !== resetZoom,
         `zoom ${fit.zoom}, the plane ${fit.over}px past the box's foot, box scrolled ${fit.top}px`)
       rows.push(`${cfg.label}: Expand all at ${land.zoom} (Reset ${resetZoom}), ${land.mounted} marks; presses ${seen.join(', ')}; Fit ${fit.zoom}`)
@@ -2354,29 +2426,33 @@ async function pressLeg(name, browser, base) {
   {
     const { ctx, page } = await openRest(browser, base, { width: 844, height: 390 }, { script, on: false, view: 'Tree', csv: CSV, touch: true })
     try {
-      await page.waitForSelector('#panel-family-tree .sr-ft-box .sr-ft-node', { timeout: 60_000 })
+      await drawnTree(page)
       await page.evaluate(() => document.querySelector('#panel-family-tree .sr-ft-box').scrollIntoView({ block: 'center' }))
-      await page.waitForTimeout(300)
       await page.locator('#panel-family-tree .sr-ft-tools').getByRole('button', { name: 'Expand all', exact: true }).tap()
-      await page.waitForTimeout(800)
+      await until(page, () => [...document.querySelectorAll('#panel-family-tree .sr-ft-box [role="treeitem"][aria-expanded]')].every(e => e.getAttribute('aria-expanded') === 'true'))
+      await steadyRead(page, LANDING)
+      const activeLabel = () => page.evaluate(() => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); const id = b.getAttribute('aria-activedescendant'); return id ? document.getElementById(id)?.getAttribute('aria-label') ?? null : null })
       const out = []
       for (const [edge, cut] of EDGE_PRESSES) {
         await page.evaluate(([top, cut]) => {
           const r = document.querySelector('#panel-family-tree .sr-ft-box').getBoundingClientRect()
           window.scrollBy(0, top ? r.top + cut : r.bottom - innerHeight - cut)
         }, [edge === 'top', cut])
-        await page.waitForTimeout(200)
+        await steadyRead(page, () => [Math.round(scrollY), Math.round(document.querySelector('#panel-family-tree .sr-ft-box').getBoundingClientRect().top)])
+        // The name nearest the cut, wholly in the window and the topmost thing at the point pressed.
         const p = await page.evaluate(top => {
           const box = document.querySelector('#panel-family-tree .sr-ft-box')
           const r = box.getBoundingClientRect()
           const lo = Math.max(r.top, 0), hi = Math.min(r.bottom, innerHeight)
           const c = [...box.querySelectorAll('.sr-ft-node:not(.is-active)')].map(el => ({ el, q: (el.querySelector('.sr-ft-nm') ?? el).getBoundingClientRect() }))
             .filter(({ q }) => q.top >= lo + 2 && q.bottom <= hi - 2 && q.left >= r.left && q.right <= r.right && q.height > 0)
+            .filter(({ el, q }) => document.elementFromPoint(q.left + Math.min(q.width / 2, 24), q.top + q.height / 2)?.closest('[data-n]') === el)
             .sort((a, b) => (top ? a.q.top - b.q.top : b.q.bottom - a.q.bottom))[0]
           return c ? { n: c.el.getAttribute('data-n'), label: c.el.getAttribute('aria-label'), x: c.q.left + Math.min(c.q.width / 2, 24), y: c.q.top + c.q.height / 2, cutTop: Math.round(-r.top), cutBottom: Math.round(r.bottom - innerHeight) } : null
         }, edge === 'top')
         const pr = p === null ? { down: null, click: null } : await pressAt(page, true, p)
-        const active = await page.evaluate(() => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); const id = b.getAttribute('aria-activedescendant'); return id ? document.getElementById(id)?.getAttribute('aria-label') ?? null : null })
+        if (p !== null) await until(page, label => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); const id = b.getAttribute('aria-activedescendant'); return id !== null && document.getElementById(id)?.getAttribute('aria-label') === label }, p.label, 3000)
+        const active = await activeLabel()
         out.push(`${edge} ${cut}px: ${pr.down}/${pr.click}`)
         check(17, `${name} landscape, the box cut ${cut}px at the window's ${edge}: a press on the name nearest the cut acts on that name (QA-48)`,
           p !== null && pr.down === p.n && pr.click === p.n && active === p.label,
