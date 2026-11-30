@@ -141,7 +141,7 @@ const BUDGET_MS = {
   // harnesses carry for a shared runner. CI's job bound counts it (D-12).
   'verify-hotspot-reports.mjs': 1_800_000,
   // Family Tree (family-rollups-and-tree schema 17; family-tree-unseen-branches
-  // schema 15.2): sixteen legs in both engines, focus at each tool's limit,
+  // schema 15.2): seventeen legs in both engines, focus at each tool's limit,
   // the phone full screen's caption threshold, the still and its round trip,
   // every family opened at phone widths, a failed family asset across a
   // Reload, the headline tile against tile on two rosters, Find beside Exit,
@@ -149,13 +149,15 @@ const BUDGET_MS = {
   // 100% across the tablet stretches, and, with Show the rest of the tree on,
   // the world-size table against the frame line (asserted locally only), the
   // network in the browser, the withheld Expand all, the set-back look, the
-  // estimated height and the reveal, and the tree. The text legs run once per
+  // estimated height and the reveal, the tree, and presses on the tree
+  // (family-tree-unseen-branches QA-47, QA-48). The text legs run once per
   // face the machine has (Inter only on the Linux runner; Inter and SF on a
-  // Mac with SR_VERIFY_FACE_DIR). MEASURED 1,836 s on the dev Mac with
-  // both faces at the 1.0.79 prep (989 s at ten legs, family-rollups-and-tree
-  // D-80, which GitHub's runner ran in one face in 627 to 674 s), so 7,500 s
-  // is 4.1x, the 4x-or-more the other budgeted harnesses carry for a
-  // shared runner; at 4,200 s it would have been 2.3x.
+  // Mac with SR_VERIFY_FACE_DIR). MEASURED 1,969 s on the dev Mac with both
+  // faces at the 1.0.80 prep, the seventeenth leg about 137 s of it (1,836 s
+  // at sixteen legs at the 1.0.79 prep; 989 s at ten legs,
+  // family-rollups-and-tree D-80, which GitHub's runner ran in one face in
+  // 627 to 674 s), so 7,500 s is 3.8x, just under the 4x the other budgeted
+  // harnesses carry for a shared runner; at 4,200 s it would have been 2.1x.
   'verify-family-tree.mjs': 7_500_000,
   // All-white pigeon (all-white-pigeon-stat schema 14.8): the open list on two
   // tabs at two phone sizes once per face the machine has, the play's

@@ -67,6 +67,10 @@ import {
 } from '../../lib/familyTreeCopy'
 
 const LEVELS: readonly Level[] = ['order', 'family', 'genus', 'species']
+/** How long after a touch press begins the focus it gives the box waits for
+ *  its click to bring the box into view (FR-47). Past it, a focus brings the
+ *  box at once, as a keyboard focus does. */
+const TOUCH_PRESS_MS = 2000
 
 /** What the tab keeps while the tree view is not showing. */
 export interface TreeSession {
@@ -461,6 +465,20 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
       const r = el.getBoundingClientRect()
       if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({ block: 'nearest' })
     }
+    // When the box comes into view (FR-47, D-99). A mouse press brings it as
+    // the press begins, and acts on the mark it began on (`drag.target`). A
+    // touch or pen press brings it only once the press has acted, on its
+    // click: scrolled as the press began (or on the focus the press gives the
+    // box, which comes before its click), the page moved under the finger and
+    // the click, taken where the finger lifted, landed on another mark. A
+    // touch that becomes a pan or a pinch is cancelled, and brings nothing.
+    let touchAt = -1
+    const onPress = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') { touchAt = -1; wholeIntoView() } else touchAt = performance.now()
+    }
+    const onPressCancel = () => { touchAt = -1 }
+    const onPressClick = () => { if (touchAt >= 0) { touchAt = -1; wholeIntoView() } }
+    const onFocus = () => { if (touchAt < 0 || performance.now() - touchAt > TOUCH_PRESS_MS) wholeIntoView() }
     el.addEventListener('scroll', onScroll, { passive: true })
     el.addEventListener('wheel', onWheel, { passive: false })
     el.addEventListener('gesturestart', onGestureStart)
@@ -469,8 +487,10 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     el.addEventListener('touchstart', onTouchStart, { passive: true })
     el.addEventListener('touchmove', onTouchMove, { passive: false })
     el.addEventListener('touchend', onTouchEnd, { passive: true })
-    el.addEventListener('pointerdown', wholeIntoView, true)
-    el.addEventListener('focus', wholeIntoView)
+    el.addEventListener('pointerdown', onPress, true)
+    el.addEventListener('pointercancel', onPressCancel, true)
+    el.addEventListener('click', onPressClick)
+    el.addEventListener('focus', onFocus)
     return () => {
       if (raf !== 0) cancelAnimationFrame(raf)
       el.removeEventListener('scroll', onScroll)
@@ -481,8 +501,10 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
       el.removeEventListener('touchstart', onTouchStart)
       el.removeEventListener('touchmove', onTouchMove)
       el.removeEventListener('touchend', onTouchEnd)
-      el.removeEventListener('pointerdown', wholeIntoView, true)
-      el.removeEventListener('focus', wholeIntoView)
+      el.removeEventListener('pointerdown', onPress, true)
+      el.removeEventListener('pointercancel', onPressCancel, true)
+      el.removeEventListener('click', onPressClick)
+      el.removeEventListener('focus', onFocus)
     }
   }, [box, still])
   // -- Pointer: a mouse drag pans one to one; a press that moved under 4px acts.
@@ -615,8 +637,11 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
         </Button>
       </span>
       {/* Named explicitly: the visible word is the long label or the short
-          caption by tier, and the name stays the same at every width. */}
-      <Button type="button" className="sr-ft-tool sr-touch-target" aria-label={EXPAND_ALL} onClick={() => setAll(fullExpansion(tree), true)}>
+          caption by tier, and the name stays the same at every width. Expand
+          all lands where Collapse all does, at full zoom from the top, the
+          selection kept (FR-46, D-99): at the fit a fully open tree has no
+          room to draw a branch's children, so the next press drew nothing. */}
+      <Button type="button" className="sr-ft-tool sr-touch-target" aria-label={EXPAND_ALL} onClick={() => setAll(fullExpansion(tree), false)}>
         <ChevronsUpDown size={14} strokeWidth={2.2} className="sr-ft-tool-glyph" aria-hidden="true" />
         <span className="t">{EXPAND_ALL}</span>
         <span className="cap">{EXPAND}</span>

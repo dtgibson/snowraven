@@ -89,7 +89,8 @@
 //      the switch's reflow, 320px and 1024px at 100% and 200% in both themes;
 //      14 the set-back look as drawn in both themes, with color taken away;
 //      15 the estimated page height against ESTIMATE_TOLERANCE in each form
-//      and the Find reveal of the last species; 16 the tree's mounted marks,
+//      and the Find reveal of the last species; 16 the tree's mounted marks
+//      (after Expand all at its landing, then from Fit across a zoom sweep),
 //      its place across the toggle, its reveal, the phone path's two reveals
 //      and the phone still's name.
 //      Each has its forced defect under --expect-broken, listed with the legs.
@@ -107,6 +108,21 @@
 //      the mount clamp, the tree's desktop reveal, the tree-against-table set
 //      and the still's name (its phone path has a defect of its own). Each
 //      printed its readings on its first green run.
+//  17. PRESSES ON THE TREE (family-tree-unseen-branches FR-46, FR-47; QA-47,
+//      QA-48; D-98, D-99), the device report's case. The tree's Expand all at
+//      a phone size in full screen by touch with the option off and on, at a
+//      tablet size by touch and at a desktop size with a mouse: it lands at
+//      the zoom Reset gives with the first node in the box and the box at its
+//      top, the mounted marks under the clamp; two presses on the first
+//      order's name (active from a press before Expand all) each add or remove
+//      drawn names and each act on the mark pressed; Fit after it holds the
+//      whole drawn tree in the box. Then, at a phone in landscape with the
+//      tree in the page, the box cut at the window's top or bottom edge, a
+//      press on the name nearest the cut reaches that name and selects it.
+//      Broken: Fit pressed straight after Expand all (1.0.79's landing) and
+//      the page scrolled as a touch press begins on a box partly out of view
+//      (1.0.79's press). It was also seen red, unforced, against 1.0.79's
+//      own build.
 //
 // Lines starting `MEASURE` are the readings recorded in the run's evidence. The
 // run declares how many configurations each leg measures and fails on a short
@@ -116,7 +132,7 @@
 // headline held at three columns, Find given its old 11rem basis, the still's
 // names untruncated, the rows' built form forced back, the family name held to
 // the 48px column the old threshold left it and the hovered second name to its
-// resting gray) and
+// resting gray; for legs 11 to 17, the defects listed with them) and
 // must then see a failure in EVERY leg, so the harness is shown able to see
 // what it guards.
 //
@@ -180,8 +196,8 @@ const { dismissWelcome } = await import(pathToFileURL(join(VERIFY, 'dismissWelco
 const { chromium, webkit } = requirePlaywright()
 const DIST = resolve(process.argv.slice(2).find(a => !a.startsWith('--')) ?? process.env.SR_VERIFY_DIST ?? join(ROOT, 'frontend/dist'))
 const MODE = process.argv.includes('--expect-broken') ? 'broken' : 'fixed'
-// `--legs=1,3` runs only those legs (a development aid; the gate runs all sixteen).
-const LEGS_RUN = (process.argv.find(a => a.startsWith('--legs=')) ?? '--legs=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16').slice(7).split(',').map(Number)
+// `--legs=1,3` runs only those legs (a development aid; the gate runs all seventeen).
+const LEGS_RUN = (process.argv.find(a => a.startsWith('--legs=')) ?? '--legs=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17').slice(7).split(',').map(Number)
 /** Asked to measure in the stack's first face: a page that draws another fails. */
 const ASK_FIRST = process.env.CI === 'true' || Boolean(process.env.SR_VERIFY_FACE_DIR) || process.argv.includes('--face=first')
 /** The stack without its first family resolves to a shipped platform's face here (macOS: SF). */
@@ -336,8 +352,8 @@ const BREAK_FAMILY = '.sr-ft-fname { max-width: 48px !important; } .sr-ft-fname 
 // -- Measurement ---------------------------------------------------------------
 
 const failures = []
-const legFailures = Array(16).fill(0)
-const legMeasured = Array(16).fill(0)
+const legFailures = Array(17).fill(0)
+const legMeasured = Array(17).fill(0)
 function check(leg, name, ok, detail = '') {
   legMeasured[leg - 1]++
   if (!ok) legFailures[leg - 1]++
@@ -351,8 +367,8 @@ const SCALES = [1, 1.25, 1.5, 2]
 const ENGINE_ONLY = (process.argv.find(a => a.startsWith('--engine=')) ?? '').slice(9)
 const ENGINES = [['chromium', chromium], ['webkit', webkit]].filter(([n]) => ENGINE_ONLY === '' || n === ENGINE_ONLY)
 
-async function open(browser, base, viewport, { scale = 1, css = '', script = '', routes = null, tab = true } = {}) {
-  const ctx = await browser.newContext({ viewport, hasTouch: viewport.width <= 640 })
+async function open(browser, base, viewport, { scale = 1, css = '', script = '', routes = null, tab = true, touch = viewport.width <= 640 } = {}) {
+  const ctx = await browser.newContext({ viewport, hasTouch: touch })
   await ctx.route('**/*', route => {
     if (new URL(route.request().url()).origin === base) return route.continue()
     refusedHosts++
@@ -1422,11 +1438,11 @@ async function stepOf(page, action) {
   return page.evaluate(() => { const s = window.__ftRec; s.on = false; return { gap: Math.round(s.max * 10) / 10, done: Math.round(s.lastMut - s.t0) } })
 }
 /** The option leg's page: the handful roster, the table, the recorder, and the option on unless asked not to. */
-async function openRest(browser, base, viewport, { scale = 1, css = '', script = '', ml = null, on = true, view = 'Table', theme = null, csv = HANDFUL_CSV } = {}) {
+async function openRest(browser, base, viewport, { scale = 1, css = '', script = '', ml = null, on = true, view = 'Table', theme = null, csv = HANDFUL_CSV, touch } = {}) {
   servedCsv = csv
   servedMl = ml
   servedCodes = true
-  const opened = await open(browser, base, viewport, { scale, css, script })
+  const opened = await open(browser, base, viewport, { scale, css, script, touch })
   const { page } = opened
   if (theme !== null) await page.evaluate(t => document.documentElement.setAttribute('data-theme', t), theme)
   await showView(page, view === 'Tree' ? 'Table' : view)
@@ -2189,6 +2205,11 @@ async function mountedSweep(name, label, page) {
   const reads = [await page.evaluate(MOUNTED)]
   await page.locator('.sr-ft-tools').getByRole('button', { name: 'Expand all', exact: true }).click()
   await page.waitForTimeout(600)
+  // Expand all lands at full zoom from the top (FR-46); Fit then takes the
+  // sweep to the fit, so it still zooms in from there step by step.
+  reads.push(await page.evaluate(MOUNTED))
+  await page.locator('.sr-ft-tools').getByRole('button', { name: 'Fit the whole tree', exact: true }).click()
+  await page.waitForTimeout(300)
   reads.push(await page.evaluate(MOUNTED))
   for (let i = 0; i < 6; i++) {
     await page.locator('.sr-ft-tools').getByRole('button', { name: 'Zoom in', exact: true }).click()
@@ -2202,6 +2223,169 @@ async function mountedSweep(name, label, page) {
   const most = Math.max(...reads)
   check(16, `${name} the tree's mounted marks stay under the clamp, ${label}`, most <= MOUNTED_MAX && Math.min(...reads) > 0, `most ${most} of ${MOUNTED_MAX} across ${reads.length} states`)
   return `${most} (${reads.join(', ')})`
+}
+
+// Leg 17 -------------------------------------------------------------------------
+// PRESSES ON THE TREE (family-tree-unseen-branches FR-46, FR-47; QA-47, QA-48;
+// D-98, D-99). The tree's Expand all, at a phone size in full screen by touch
+// with the option off and on, at a tablet size by touch and at a desktop size
+// with a mouse: it lands at the zoom Reset gives with the tree's first node in
+// the box at its top and the mounted marks under the clamp; two presses on the
+// first order's name (made active before Expand all, so each press opens or
+// closes it) each add or remove drawn names and each act on the mark pressed;
+// Fit after it holds the whole drawn tree inside the box. Then, at a phone in
+// landscape with the tree in the page and its box cut at the window's top or
+// bottom edge, presses on the name nearest the cut each reach that name and
+// select it (FR-47: the page used to scroll under the finger as the press
+// began, and the click landed on another mark). Broken: Fit pressed straight
+// after Expand all (1.0.79's landing), and the page scrolled as a touch press
+// begins on a box partly out of view (1.0.79's press).
+const BREAK_PRESS = `document.addEventListener('click', e => {
+  if (e.target instanceof Element && e.target.closest('.sr-ft-tools [aria-label="Expand all"]'))
+    setTimeout(() => document.querySelector('.sr-ft-tools [aria-label="Fit the whole tree"]')?.click(), 0)
+}, true)
+document.addEventListener('pointerdown', e => {
+  const box = e.target instanceof Element ? e.target.closest('.sr-ft-box') : null
+  if (!box || e.pointerType === 'mouse') return
+  const r = box.getBoundingClientRect()
+  if (r.top < 0 || r.bottom > innerHeight) box.scrollIntoView({ block: 'nearest' })
+}, true)`
+/** The mark under each pointerdown and each click, read off the event's own target. */
+const PRESS_LOG = `window.__ftPress = { down: null, click: null }
+{ const mark = t => { const m = t instanceof Element ? t.closest('[data-n]') : null; return m ? (m.classList.contains('sr-ft-bundle') ? 'count ' : '') + m.getAttribute('data-n') : 'none' }
+  window.addEventListener('pointerdown', e => { window.__ftPress.down = mark(e.target) }, true)
+  window.addEventListener('click', e => { window.__ftPress.click = mark(e.target) }, true) }`
+/** The names drawn in the live box's visible part (the phone still's own box is inert), sorted, a count as its text in brackets. */
+const DRAWN_NAMES = () => {
+  const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+  const b = box.getBoundingClientRect()
+  return [...box.querySelectorAll('.sr-ft-node, .sr-ft-bundle')].filter(e => { const r = e.getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom && r.height > 0 })
+    .map(e => (e.classList.contains('sr-ft-bundle') ? `[${e.textContent}]` : (e.querySelector('.sr-ft-nm')?.textContent ?? ''))).sort().join('|')
+}
+/** The tree's first order in the live box: its mark, label, the point of its name, and whether it sits in the box at its top. */
+const FIRST_ORDER = () => {
+  const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+  const b = box.getBoundingClientRect()
+  const e = box.querySelector('[role="treeitem"][aria-level="1"][aria-posinset="1"]')
+  if (!e) return null
+  const r = (e.querySelector('.sr-ft-nm') ?? e).getBoundingClientRect()
+  const head = box.querySelector('.sr-ft-colhead')?.getBoundingClientRect().height ?? 0
+  return {
+    n: e.getAttribute('data-n'), label: e.getAttribute('aria-label'), active: e.classList.contains('is-active'), x: r.left + Math.min(r.width / 2, 24), y: r.top + r.height / 2,
+    inBox: r.top >= b.top + head - 1 && r.bottom <= b.bottom,
+  }
+}
+/** Where the live box sits: the zoom readout, its scroll, its mounted marks, and whether the plane lies inside it. */
+const LANDING = () => {
+  const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+  const plane = box.querySelector('.sr-ft-plane').getBoundingClientRect(), b = box.getBoundingClientRect()
+  return {
+    zoom: document.querySelector('#panel-family-tree .sr-ft-zoomval')?.textContent ?? null, top: Math.round(box.scrollTop),
+    mounted: box.querySelectorAll('.sr-ft-node, .sr-ft-bundle').length,
+    planeInBox: plane.top >= b.top - 1 && plane.bottom <= b.top + box.clientHeight + 1, over: Math.round(plane.bottom - (b.top + box.clientHeight)),
+  }
+}
+const PRESS_CONFIGS = [
+  { label: 'phone, full screen, touch, option off', viewport: { width: 390, height: 844 }, touch: true, on: false },
+  { label: 'phone, full screen, touch, option on', viewport: { width: 390, height: 844 }, touch: true, on: true },
+  { label: 'tablet, touch', viewport: { width: 820, height: 1180 }, touch: true, on: false },
+  { label: 'desktop, mouse', viewport: { width: 1440, height: 900 }, touch: false, on: false },
+]
+const EDGE_PRESSES = [['top', 40], ['top', 90], ['bottom', 40], ['bottom', 90]]
+async function pressLeg(name, browser, base) {
+  const script = PRESS_LOG + (MODE === 'broken' ? `\n${BREAK_PRESS}` : '')
+  const rows = []
+  const pressAt = async (page, touch, p) => {
+    await page.evaluate(() => { window.__ftPress.down = window.__ftPress.click = null })
+    if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y)
+    await page.waitForTimeout(500)
+    return page.evaluate(() => ({ ...window.__ftPress }))
+  }
+  for (const cfg of PRESS_CONFIGS) {
+    const { ctx, page } = await openRest(browser, base, cfg.viewport, { script, on: cfg.on, view: 'Tree', csv: CSV, touch: cfg.touch })
+    try {
+      const tool = n => page.locator('#panel-family-tree .sr-ft-tools').getByRole('button', { name: n, exact: true })
+      // Forced: a tool at its limit is aria-disabled, which Playwright reads as
+      // not enabled, and a press on it is still a press (a no-op by design).
+      const use = loc => (cfg.touch ? loc.tap({ force: true }) : loc.click({ force: true }))
+      // The tree drawn, not its chunk's fallback box, before reading which tier it is.
+      await page.waitForSelector('#panel-family-tree .sr-ft-box .sr-ft-node', { timeout: 60_000 })
+      if (await page.evaluate(() => !!document.querySelector('#panel-family-tree .sr-ft-boxwrap.is-still'))) {
+        await page.locator('#panel-family-tree .sr-ft-boxwrap.is-still').tap()
+        await page.waitForSelector('#panel-family-tree .sr-ft-host.sr-map-fs-panel')
+      } else await page.evaluate(() => document.querySelector('#panel-family-tree .sr-ft-box').scrollIntoView({ block: 'center' }))
+      await page.waitForTimeout(500)
+      await use(tool('Reset the tree'))
+      await page.waitForTimeout(400)
+      const resetZoom = (await page.evaluate(LANDING)).zoom
+      // The first order made active, so a press on it opens or closes it (design-spec 9.7).
+      const f0 = await page.evaluate(FIRST_ORDER)
+      if (f0 !== null) await pressAt(page, cfg.touch, f0)
+      await use(tool('Expand all'))
+      await page.waitForTimeout(800)
+      const land = await page.evaluate(LANDING)
+      const f1 = await page.evaluate(FIRST_ORDER)
+      check(17, `${name} ${cfg.label}: Expand all lands at the zoom Reset gives with the first node at the top (QA-47)`,
+        f0 !== null && land.zoom === resetZoom && land.top <= 1 && f1 !== null && f1.inBox && f1.active && land.mounted <= MOUNTED_MAX,
+        `zoom ${land.zoom} against Reset's ${resetZoom}, box scrolled ${land.top}px, first order in the box ${f1?.inBox} and active ${f1?.active}, ${land.mounted} of ${MOUNTED_MAX} marks mounted`)
+      const seen = []
+      for (const k of [1, 2]) {
+        const before = await page.evaluate(DRAWN_NAMES)
+        const p = await page.evaluate(FIRST_ORDER)
+        const pr = p === null ? { down: null, click: null } : await pressAt(page, cfg.touch, p)
+        const after = await page.evaluate(DRAWN_NAMES)
+        const moved = before !== after
+        seen.push(`${moved ? 'changed' : 'unchanged'}`)
+        // A mouse press acts on the mark its pointerdown met (the box captures
+        // the pointer, so its click is the box's); a touch press on its click.
+        check(17, `${name} ${cfg.label}: press ${k} on the first order's name adds or removes drawn names, on the mark pressed (QA-47)`,
+          p !== null && p.inBox && moved && pr.down === p.n && (!cfg.touch || pr.click === p.n),
+          `drawn names ${moved ? 'changed' : 'unchanged'}; pressed ${p?.n}, pointerdown on ${pr.down}, click on ${pr.click}`)
+      }
+      await use(tool('Fit the whole tree'))
+      await page.waitForTimeout(500)
+      const fit = await page.evaluate(LANDING)
+      check(17, `${name} ${cfg.label}: Fit after Expand all holds the whole drawn tree in the box (QA-47)`, fit.planeInBox && fit.top <= 1 && fit.zoom !== resetZoom,
+        `zoom ${fit.zoom}, the plane ${fit.over}px past the box's foot, box scrolled ${fit.top}px`)
+      rows.push(`${cfg.label}: Expand all at ${land.zoom} (Reset ${resetZoom}), ${land.mounted} marks; presses ${seen.join(', ')}; Fit ${fit.zoom}`)
+    } finally { await ctx.close() }
+  }
+  // FR-47: the box cut at the window's edge, a press on the name nearest the cut.
+  {
+    const { ctx, page } = await openRest(browser, base, { width: 844, height: 390 }, { script, on: false, view: 'Tree', csv: CSV, touch: true })
+    try {
+      await page.waitForSelector('#panel-family-tree .sr-ft-box .sr-ft-node', { timeout: 60_000 })
+      await page.evaluate(() => document.querySelector('#panel-family-tree .sr-ft-box').scrollIntoView({ block: 'center' }))
+      await page.waitForTimeout(300)
+      await page.locator('#panel-family-tree .sr-ft-tools').getByRole('button', { name: 'Expand all', exact: true }).tap()
+      await page.waitForTimeout(800)
+      const out = []
+      for (const [edge, cut] of EDGE_PRESSES) {
+        await page.evaluate(([top, cut]) => {
+          const r = document.querySelector('#panel-family-tree .sr-ft-box').getBoundingClientRect()
+          window.scrollBy(0, top ? r.top + cut : r.bottom - innerHeight - cut)
+        }, [edge === 'top', cut])
+        await page.waitForTimeout(200)
+        const p = await page.evaluate(top => {
+          const box = document.querySelector('#panel-family-tree .sr-ft-box')
+          const r = box.getBoundingClientRect()
+          const lo = Math.max(r.top, 0), hi = Math.min(r.bottom, innerHeight)
+          const c = [...box.querySelectorAll('.sr-ft-node:not(.is-active)')].map(el => ({ el, q: (el.querySelector('.sr-ft-nm') ?? el).getBoundingClientRect() }))
+            .filter(({ q }) => q.top >= lo + 2 && q.bottom <= hi - 2 && q.left >= r.left && q.right <= r.right && q.height > 0)
+            .sort((a, b) => (top ? a.q.top - b.q.top : b.q.bottom - a.q.bottom))[0]
+          return c ? { n: c.el.getAttribute('data-n'), label: c.el.getAttribute('aria-label'), x: c.q.left + Math.min(c.q.width / 2, 24), y: c.q.top + c.q.height / 2, cutTop: Math.round(-r.top), cutBottom: Math.round(r.bottom - innerHeight) } : null
+        }, edge === 'top')
+        const pr = p === null ? { down: null, click: null } : await pressAt(page, true, p)
+        const active = await page.evaluate(() => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); const id = b.getAttribute('aria-activedescendant'); return id ? document.getElementById(id)?.getAttribute('aria-label') ?? null : null })
+        out.push(`${edge} ${cut}px: ${pr.down}/${pr.click}`)
+        check(17, `${name} landscape, the box cut ${cut}px at the window's ${edge}: a press on the name nearest the cut acts on that name (QA-48)`,
+          p !== null && pr.down === p.n && pr.click === p.n && active === p.label,
+          `pressed ${p?.n} (box cut ${edge === 'top' ? p?.cutTop : p?.cutBottom}px); pointerdown on ${pr.down}, click on ${pr.click}; selected ${active === p?.label ? 'it' : JSON.stringify(active)}`)
+      }
+      rows.push(`landscape cut presses (pointerdown/click): ${out.join(', ')}`)
+    } finally { await ctx.close() }
+  }
+  console.log(`MEASURE ${name} presses on the tree: ${rows.join('; ')}`)
 }
 
 // -- The run --------------------------------------------------------------------
@@ -2242,10 +2426,13 @@ let passCount = 0
 // settings in two themes and two once; three looks in two themes; five
 // estimate forms, the option off and a reveal; two mounted sweeps, the
 // tree-against-table set, the tree's reveal, the place both ways, two phone
-// reveals and the still's name.
+// reveals and the still's name. Leg 17: four checks at each of its four
+// Expand all configurations (the landing, two presses, Fit) and one per
+// press at a cut edge.
 const PER_ENGINE = [8, 8, 26, 8, 8, 2 * HEADLINE_WIDTHS.length * 4, 12, 8,
   NAMES_STATES.length * (NARROW_WIDTHS.length * 4 + 1), NAMES_STATES.length * TABLET_WIDTHS.length + HOVER_CHECKS,
-  (WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS) + (LINE_GATES ? WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS - 1 + WORLD_CONTROLS.length + 1 + CYCLE.length + CEILING_GATED.length : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 9]
+  (WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS) + (LINE_GATES ? WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS - 1 + WORLD_CONTROLS.length + 1 + CYCLE.length + CEILING_GATED.length : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 9,
+  PRESS_CONFIGS.length * 4 + EDGE_PRESSES.length]
 const EXPECTED = PER_ENGINE.map(() => 0)
 try {
   for (const [name, engine] of ENGINES) {
@@ -2286,6 +2473,7 @@ try {
       if (LEGS_RUN.includes(14)) await own(engine, b => lookLeg(name, b, base))
       if (LEGS_RUN.includes(15)) await own(engine, b => estimateLeg(name, b, base))
       if (LEGS_RUN.includes(16)) await own(engine, b => treeLeg(name, b, base))
+      if (LEGS_RUN.includes(17)) await own(engine, b => pressLeg(name, b, base))
       // The option legs serve their own rosters; the next engine's legs 1 to 10 read the default.
       servedCsv = CSV
       servedMl = null
@@ -2301,7 +2489,7 @@ try {
 const seconds = Math.round((Date.now() - started) / 1000)
 const LEGS = ['focus at a limit', 'tools row captions', 'still and round trip', 'table at phone widths', 'a failed family asset',
   'headline tile against tile', 'Find beside Exit', 'the still\'s figures whole', 'the table\'s narrow form', 'family names whole at 100%, and the hovered row',
-  'the table at world size', 'the network in the browser', 'the withheld Expand all and the switch', 'the set-back look as drawn', 'the estimated height and the reveal', 'the tree with the option']
+  'the table at world size', 'the network in the browser', 'the withheld Expand all and the switch', 'the set-back look as drawn', 'the estimated height and the reveal', 'the tree with the option', 'presses on the tree']
 for (let i = 0; i < LEGS.length; i++) {
   if (!LEGS_RUN.includes(i + 1)) continue
   const full = legMeasured[i] === EXPECTED[i]

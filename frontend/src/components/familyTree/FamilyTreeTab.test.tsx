@@ -5,7 +5,9 @@
 // (QA-17), the status sentence (QA-23), the controls (QA-28 to QA-31, QA-35),
 // persistence (QA-32, QA-90), the empty states (QA-34), the table (QA-37,
 // QA-41 to QA-43, QA-45), the Names control (QA-88, QA-89, QA-91's component
-// half), Expand all and Collapse all (QA-94), the request count (QA-50's
+// half), Expand all and Collapse all (QA-94), the tree's Expand all landing
+// and a touch press bringing the box into view only once it has acted
+// (family-tree-unseen-branches QA-47, QA-48), the request count (QA-50's
 // component half) and the tab lifecycle (QA-84). jsdom has no layout, so
 // nothing here claims a geometric fact; those belong to the real-engine probe.
 // The real family asset is loaded, as in the app.
@@ -105,6 +107,7 @@ import {
 import { readFamilyIndex } from '../../test/familyTreeCorpus'
 import { loadFamilyIndex } from '../../lib/familyTreeAsset'
 import { EXPAND_CHUNK_SPECIES } from '../../lib/familyTreeModel'
+import { DIAGRAM_MOUNTED_MAX } from '../../lib/familyTreeLayout'
 
 function obs(commonName: string, date: string, submissionId: string, extra: Partial<ObservationEntry> = {}): ObservationEntry {
   return {
@@ -768,6 +771,38 @@ describe('the tree (FR-55 to FR-70)', () => {
     expect(within(readout).getByText('Genus')).toBeTruthy()
     expect(within(readout).getByText('Family')).toBeTruthy()
   })
+  it('a touch press brings the box into view once it has acted, never as it begins or on the focus it gives; a mouse press as it begins (FR-47, QA-48; D-99)', async () => {
+    const t = await tree()
+    const prev = Element.prototype.scrollIntoView
+    const into = vi.fn()
+    Element.prototype.scrollIntoView = into
+    try {
+      // The box partly above the window, so bringing it into view scrolls the page.
+      vi.spyOn(t, 'getBoundingClientRect').mockReturnValue({ top: -50, bottom: 374, left: 0, right: 1100, width: 1100, height: 424, x: 0, y: -50, toJSON: () => ({}) } as DOMRect)
+      const item = [...t.querySelectorAll('[role="treeitem"]')].find(e => e.getAttribute('aria-label')?.startsWith('Species, Snow Goose'))!
+      // A touch press: its pointerdown, the focus it gives the box, then its click.
+      fireEvent.pointerDown(item, { pointerType: 'touch' })
+      fireEvent.focus(t)
+      expect(into).not.toHaveBeenCalled()
+      fireEvent.click(item)
+      expect(into).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(document.getElementById(t.getAttribute('aria-activedescendant') ?? '')?.getAttribute('aria-label')).toMatch(/^Species, Snow Goose/))
+      // A touch that becomes a pan is cancelled and brings nothing; a focus of its own still does.
+      into.mockClear()
+      fireEvent.pointerDown(item, { pointerType: 'touch' })
+      fireEvent.pointerCancel(item, { pointerType: 'touch' })
+      expect(into).not.toHaveBeenCalled()
+      fireEvent.focus(t)
+      expect(into).toHaveBeenCalledTimes(1)
+      // A mouse press brings it as the press begins: it acts on the mark it began on.
+      into.mockClear()
+      fireEvent.pointerDown(item, { pointerType: 'mouse', button: 0 })
+      expect(into).toHaveBeenCalledTimes(1)
+      fireEvent.pointerUp(item, { pointerType: 'mouse', button: 0 })
+    } finally {
+      Element.prototype.scrollIntoView = prev
+    }
+  })
   it('the tools render in the toolbar; at its limit a zoom tool is aria-disabled and stays a tab stop (D-38(b), QA-80)', async () => {
     const t = await tree()
     const tools = screen.getByRole('toolbar', { name: 'View tools' })
@@ -1051,6 +1086,50 @@ describe('the tree with the option on (QA-13, QA-14, FR-17, FR-19)', () => {
     expect(ids()).toEqual(before.ids)
     expect(zoom()).toBe(before.zoom)
     expect(t.getAttribute('aria-activedescendant')).toBe(before.active)
+  })
+  it('Expand all lands at the zoom Reset gives with the top in view, the selection kept and not scrolled to, and Fit after it fits the whole tree (FR-46, QA-47, QA-39; D-99)', async () => {
+    const t = await treeOn()
+    const tools = screen.getByRole('toolbar', { name: 'View tools' })
+    const tool = (name: string) => within(tools).getByRole('button', { name }) as HTMLButtonElement
+    const zoom = () => document.querySelector('.sr-ft-zoomval')!.textContent
+    const box = document.querySelector<HTMLElement>('.sr-ft-box')!
+    const plane = () => document.querySelector<HTMLElement>('.sr-ft-plane')!
+    fireEvent.click(tool('Reset the tree'))
+    await act(async () => { await new Promise(r => setTimeout(r, 30)) })
+    const resetZoom = zoom()
+    // A selection made away from the top, and the box scrolled sideways.
+    find('snow goose', 'Species', 'Snow Goose')
+    await waitFor(() => expect(activeLabel(t)).toMatch(/^Species, Snow Goose/))
+    await waitFor(() => expect(box.scrollTop).toBeGreaterThan(0))
+    box.scrollLeft = 37
+    const figures = [0, 1, 2].map(tileValue)
+    H.setSetting.mockClear()
+    const expand = tool('Expand all')
+    expand.focus()
+    fireEvent.click(expand)
+    await waitFor(() => expect(zoom()).toBe(resetZoom))
+    // The top in view: the tree's first order drawn at the top of the plane, the box scrolled to it.
+    expect(box.scrollTop).toBe(0)
+    const first = t.querySelector<HTMLElement>('[role="treeitem"][aria-level="1"][aria-posinset="1"]')
+    expect(first, 'the first order is drawn').not.toBeNull()
+    expect(parseFloat(first!.style.top)).toBeLessThan(424)
+    // Every branch drawn is open.
+    expect([...t.querySelectorAll('[role="treeitem"][aria-expanded]')].every(e => e.getAttribute('aria-expanded') === 'true')).toBe(true)
+    // The selection is kept and not scrolled to; the sideways scroll is where it was (design-spec 3).
+    await waitFor(() => expect(within(readout()).getByRole('button', { name: 'Snow Goose' })).toBeTruthy())
+    expect(box.scrollLeft).toBe(37)
+    // Focus stays on the press; no filter, figure or setting moves.
+    expect(document.activeElement).toBe(expand)
+    expect(H.setSetting).not.toHaveBeenCalled()
+    expect([0, 1, 2].map(tileValue)).toEqual(figures)
+    // The mounted marks stay under the constant QA-39 reads.
+    expect(t.querySelectorAll('[role="treeitem"], .sr-ft-bundle').length).toBeLessThanOrEqual(DIAGRAM_MOUNTED_MAX)
+    // Fit after Expand all: the fit, and the whole drawn tree inside the box.
+    fireEvent.click(tool('Fit the whole tree'))
+    await waitFor(() => expect(tool('Zoom out').getAttribute('aria-disabled')).toBe('true'))
+    expect(zoom()).not.toBe(resetZoom)
+    expect(box.scrollTop).toBe(0)
+    expect(parseFloat(plane().style.height)).toBeLessThanOrEqual(424)
   })
 })
 
