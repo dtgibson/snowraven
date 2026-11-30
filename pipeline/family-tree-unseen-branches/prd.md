@@ -16,6 +16,8 @@ Written hands-off (Studio Style auto-advance): nobody was interviewed. The calls
 
 **Amended 2026-11-29 by errand after QA round 2, which passed.** NFR-01 and QA-38 gain three residuals The Tester read in the same extreme state (turning the option off, an Expand all pressed again, and a Sort), each recorded as a known limit under the cap of D-90 by the coordinator (D-94) and shown to the user at the deploy sign-off; they are not yet accepted by the user and none is a pass. The evidence for the switch back to the table is corrected to what was read. Nothing else was edited.
 
+**Amended 2026-11-30 at the deploy sign-off (D-96).** The user confirmed the ship with the three residuals stated in the question, so where NFR-01 and QA-38 say they are shown to the user at the deploy sign-off, read them as known limits accepted by the user's answer of that day, as the switch back to the table was at D-90. None is a pass. Nothing else was edited.
+
 **This PRD amends `pipeline/family-rollups-and-tree/prd.md`, the PRD of the run that built the tab, and does not restate it.** That document is called **the prior PRD** below and its IDs are always written with the word "prior" (prior FR-55, prior QA-52). An ID with no "prior" is this document's. Everything in the prior PRD that this document does not name stands as written. The section "What happens to the prior PRD's requirements" lists every prior requirement the option touches and says whether it stands, becomes the option-off guarantee, or is amended.
 
 ## Feature Overview
