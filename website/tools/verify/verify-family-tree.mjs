@@ -81,8 +81,8 @@
 //      longest frame gap at world size against FRAME_LINE_MS (Names and the
 //      switch to the tree on every one of six readings; back to the table and
 //      Collapse all on the median of six, and Collapse all on every reading
-//      at QA-38's ceiling), and each control's completion against the run's
-//      own Expand all; 12 the network
+//      at QA-38's ceiling), and locally each control's completion against
+//      the run's own Expand all; 12 the network
 //      in the browser (a toggle makes only its one setting write; favicons
 //      counted apart); 13 the withheld Expand all with the capability predicate
 //      forced false (its reason line, contrast as drawn, the description) and
@@ -93,11 +93,11 @@
 //      its place across the toggle, its reveal, the phone path's two reveals
 //      and the phone still's name.
 //      Each has its forced defect under --expect-broken, listed with the legs.
-//      GITHUB DOES NOT TIME LEG 11: its 150 ms line gates locally only; with
-//      `CI` true or SR_SKIP_LOCAL_ONLY_TIMING set it prints every frame gap
-//      and asserts only that each control completes and the table settles,
-//      and each control's completion bound, a same-run quotient rather than a
-//      wall-clock line (testing.md v1.0.75, D-78, D-91).
+//      GITHUB DOES NOT TIME LEG 11: its 150 ms line and its completion bound
+//      gate locally only; with `CI` true or SR_SKIP_LOCAL_ONLY_TIMING set it
+//      prints every frame gap and every completion share and asserts only
+//      that each control completes and the table settles (testing.md v1.0.75,
+//      D-78, D-93).
 //      It is the only leg of the file that reads a wall clock, so under CI its
 //      forced defect (containment removed) is not seen; CI runs no
 //      --expect-broken. Checks a leg's one defect does not reach, and so were
@@ -1473,12 +1473,16 @@ const DRAWN = ({ sel }) => {
 //    `FamilyTreeRollup.test.tsx`: a mutation batch is not a commit (D-78), and
 //    counting the rows in each batch ran inside the frames being timed and
 //    lengthened them (D-82), so the leg counts none.
-//  - THE COMPLETION BOUND, gated everywhere: each control's completion (from
-//    the press to its last DOM change) at or under a share of the same run's
-//    first Expand all (COMPLETION_SHARE), a same-run quotient, so a slower
-//    machine moves both sides; it is not the frame line. A teardown that
+//  - THE COMPLETION BOUND, gated locally only, like the line: each control's
+//    completion (from the press to its last DOM change) at or under a share of
+//    the same run's first Expand all (COMPLETION_SHARE). A teardown that
 //    stalls for seconds (one run of D-85 read 5 to 22 s from the second sort
-//    on) fails it on any machine (D-91). Its own defect: BREAK_TEARDOWN.
+//    on) fails it here (D-91). It is a quotient of two wall-clock times whose
+//    shares were read on this Mac only, so under CI or
+//    SR_SKIP_LOCAL_ONLY_TIMING the shares are printed and not asserted
+//    (D-93); there the settle wait's own timeout (600 s) is all that bounds a
+//    control, and a 5 to 22 s teardown passes it. Its own defect:
+//    BREAK_TEARDOWN.
 //  - THE LINE, gated locally only: each control's longest frame gap at or under
 //    FRAME_LINE_MS. GitHub's shared two-core runner does not read a frame gap
 //    steadily, and a wall-clock row blocks GitHub only in a form that reads
@@ -1516,8 +1520,8 @@ const MEDIAN_GATED = ['view: the table', 'Collapse all']
 /** The median-gated controls whose every reading also gates at CEILING_MS;
  *  back to the table's are printed (D-90's known limit). */
 const CEILING_GATED = ['Collapse all']
-/** A control's completion against the same run's first Expand all, at most
- *  (D-91). Read in WebKit over six runs: the switch back to the table mounts
+/** A control's completion against the same run's first Expand all, at most,
+ *  gated locally only (D-91, D-93). Read in WebKit over six runs: the switch back to the table mounts
  *  every row again (0.96 to 2.07 of it), a sort tears down and mounts them
  *  all (1.19 to 1.36), a Names change updates them all (0.73 to 0.87), and
  *  every other control does far less (the switch to the tree and Collapse all
@@ -1597,16 +1601,17 @@ async function worldLeg(name, browser, base) {
         gateEvery(`Names (${NAMES_CYCLE.join(', ')})`, gaps, 'D-86')
       }
     }
-    // The completion bound, gated in every mode (D-91), on every reading but
-    // the first Expand all, the reference.
+    // The completion bound, gated locally only (D-91, D-93), on every reading
+    // but the first Expand all, the reference.
     const ref = done.find(d => d.label === 'Expand all')?.ms ?? NaN
-    for (const d of done.filter(x => x !== done.find(y => y.label === 'Expand all'))) {
+    if (LINE_GATES) for (const d of done.filter(x => x !== done.find(y => y.label === 'Expand all'))) {
       const limit = shareOf(d.label) * ref
       check(11, `${name} world table: ${d.label} done within ${shareOf(d.label)} of the run's Expand all`, Number.isFinite(ref) && ref > 0 && d.ms <= limit,
         `${d.ms} ms against ${Math.round(limit)} (${shareOf(d.label)} of ${ref})`)
     }
     console.log(`MEASURE ${name} world table, longest frame gap (ms), load ${load0} to ${loadNow()}${LINE_GATES ? '' : ', the line printed and not asserted (CI or SR_SKIP_LOCAL_ONLY_TIMING: a frame gap does not read steady on a shared runner)'}: ${rows.join('; ')}`)
-    console.log(`MEASURE ${name} world table, done (ms from the press to the last DOM change; the bound is a share of Expand all's ${ref}): ${done.map(d => `${d.label} ${d.ms}`).join('; ')}`)
+    const share = d => (Number.isFinite(ref) && ref > 0 ? Math.round((d.ms / ref) * 100) / 100 : NaN)
+    console.log(`MEASURE ${name} world table, done (ms from the press to the last DOM change, and its share of Expand all's ${ref})${LINE_GATES ? '' : ', the bound printed and not asserted (CI or SR_SKIP_LOCAL_ONLY_TIMING: its shares were read on this Mac only, D-93)'}: ${done.map(d => `${d.label} ${d.ms} (${share(d)})`).join('; ')}`)
   } finally { await ctx.close() }
 }
 
@@ -2231,8 +2236,8 @@ let passCount = 0
 // four box floors per face, leg 8 two widths and four scales per face. The text legs' counts are
 // set once the faces each engine offers are known (below).
 // Legs 11 to 16 (Show the rest of the tree): one reading per world-table
-// control, six of Names and of each control in the tree-and-back cycle, each
-// with its completion bound, and the local line gates and Collapse all's
+// control, six of Names and of each control in the tree-and-back cycle, and
+// locally their completion bounds, the line gates and Collapse all's
 // ceiling; seven network moments; per face, two checks at each of four
 // settings in two themes and two once; three looks in two themes; five
 // estimate forms, the option off and a reveal; two mounted sweeps, the
@@ -2240,7 +2245,7 @@ let passCount = 0
 // reveals and the still's name.
 const PER_ENGINE = [8, 8, 26, 8, 8, 2 * HEADLINE_WIDTHS.length * 4, 12, 8,
   NAMES_STATES.length * (NARROW_WIDTHS.length * 4 + 1), NAMES_STATES.length * TABLET_WIDTHS.length + HOVER_CHECKS,
-  2 * (WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS) - 1 + (LINE_GATES ? WORLD_CONTROLS.length + 1 + CYCLE.length + CEILING_GATED.length : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 9]
+  (WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS) + (LINE_GATES ? WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS - 1 + WORLD_CONTROLS.length + 1 + CYCLE.length + CEILING_GATED.length : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 9]
 const EXPECTED = PER_ENGINE.map(() => 0)
 try {
   for (const [name, engine] of ENGINES) {
