@@ -93,6 +93,11 @@ describe('the controls the passage names are the controls the tab draws', () => 
     sentenceWith(`**${EXPAND_ALL}**`, `**${COLLAPSE_ALL}**`)
     sentenceWith(`**${SORT_LABEL}**`, 'taxonomic order')
   })
+  it('the tree\'s Expand all lands at full size from the top, with Fit the overview after it (FR-46, D-99)', () => {
+    const s = sentenceWith('In the tree', `**${EXPAND_ALL}**`, `**${FIT}**`)
+    expect(s).toContain('from its top at full size')
+    expect(s).toContain('keeping what you have selected')
+  })
   it('Not placed, with the reason that no family is guessed', () => {
     sentenceWith(`**${NOT_PLACED_HEADING}**`, 'never guessed')
   })
