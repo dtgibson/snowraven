@@ -50,18 +50,21 @@ jobs:
     # the 180 s default (1,080 s), `verify-plan-readout.mjs` and
     # `verify-plan-daylabels.mjs` at 600 s each (1,200 s),
     # `verify-hotspot-reports.mjs` at 1,800 s, and `verify-family-tree.mjs` at
-    # 4,200 s (added at 1.0.76 at 1,200 s; raised to 2,400 s when it grew to
+    # 7,500 s (added at 1.0.76 at 1,200 s; raised to 2,400 s when it grew to
     # eight legs, measured 570 s on the dev Mac with both faces,
     # family-rollups-and-tree D-74; raised again at ten legs, measured 989 s,
-    # D-80), and `verify-all-white-pigeon.mjs` at 480 s (added with
+    # D-80, and at sixteen legs, measured 1,836 s, family-tree-unseen-
+    # branches), and `verify-all-white-pigeon.mjs` at 480 s (added with
     # all-white-pigeon-stat, measured 113 s on the dev Mac with both faces):
-    # 8,760 s, 146 min. The measured
+    # 12,060 s, 201 min. The measured
     # rest of this job is 944 s, about 16 min: 888 s from setup to the end of
     # the vitest step on 2026-11-11 (the run at 2253d047), plus 56 s for the
     # build, the tooling install and the browser download on the last green run
-    # (1.0.67), the newest that reached them. 146 + 16 is 162 min; 170 keeps
-    # headroom over that sum (it was 138 + 16 = 154 against 160 before the
-    # all-white pigeon harness joined, 108 + 16 = 124 against 130 at eight legs,
+    # (1.0.67), the newest that reached them. 201 + 16 is 217 min; 225 keeps
+    # headroom over that sum (it was 146 + 16 = 162 against 170 before the
+    # Family Tree harness grew to sixteen legs, 138 + 16 = 154 against 160
+    # before the all-white pigeon harness joined, 108 + 16 = 124 against 130 at
+    # eight legs,
     # 88 + 16 = 104 against 110 before the Family Tree harness grew, and
     # 68 + 16 = 84 against 90 before it joined the gate). A healthy run is now
     # about 35 to 45 min (1.0.67's
@@ -74,7 +77,7 @@ jobs:
     # so the 944 s stands; the suite now also runs the 20
     # bundle rows and skips the local-only timing rows, and the first runs on
     # the branch give the new step times.
-    timeout-minutes: 170
+    timeout-minutes: 225
     defaults:
       run:
         working-directory: frontend
