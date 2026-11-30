@@ -98,6 +98,10 @@ describe('the controls the passage names are the controls the tab draws', () => 
     expect(s).toContain('from its top at full size')
     expect(s).toContain('keeping what you have selected')
   })
+  it('a press on a branch selects it, and a second press or its arrow opens or closes it (design-spec 9.7, D-99)', () => {
+    sentenceWith('Press a branch to select it, and press it again, or press its arrow, to open or close it')
+    expect(PASSAGE).not.toContain('Press a branch, or its arrow, to open or close it')
+  })
   it('Not placed, with the reason that no family is guessed', () => {
     sentenceWith(`**${NOT_PLACED_HEADING}**`, 'never guessed')
   })
