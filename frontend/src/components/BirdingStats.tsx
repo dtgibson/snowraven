@@ -146,6 +146,12 @@ export function BirdingStats({ onGoToSettings, onGoToWeather, onOpenSpecies }: {
   onOpenSpecies?: (commonName: string) => void
 }) {
   const [phase, setPhase]           = useState<Phase>({ tag: 'loading-saved' })
+  // The files epoch the observations in `phase` were loaded under, set in the
+  // same batch as the ready phase (all-white-pigeon-stat schema 7.4). The tab
+  // reloads in place, keeping the old figures on screen until the new parse
+  // lands, and an ML-export upload moves the same epoch without replacing the
+  // observations, so "the array changed" is no signal: this is.
+  const [loadedEpoch, setLoadedEpoch] = useState<number | null>(null)
   const [includeSpuh, setIncludeSpuh] = useState(false)
   // Session-only, matching its neighbour: no storage seam, resetting on relaunch.
   // A tab stays mounted once opened, so it survives leaving and returning to
@@ -190,6 +196,7 @@ export function BirdingStats({ onGoToSettings, onGoToWeather, onOpenSpecies }: {
   const filesEpoch = useFilesEpoch()
   useEffect(() => {
     let cancelled = false
+    const epoch = filesEpoch
     async function load() {
       try {
         const status = await storage.getFilesStatus()
@@ -267,6 +274,9 @@ export function BirdingStats({ onGoToSettings, onGoToWeather, onOpenSpecies }: {
         }
 
         if (!cancelled) setEscapeeJoin(join)
+        // Unconditional, like the phase beside it: a superseded load that lands
+        // late records its own (older) epoch, which reads as not fresh.
+        setLoadedEpoch(epoch)
         setPhase({ tag: 'ready', observations, mlRows, freshness: status.ebird.filename })
       } catch {
         if (!cancelled) setPhase({ tag: 'error', message: EBIRD_BACKUP_LOAD_ERROR })
@@ -544,7 +554,7 @@ export function BirdingStats({ onGoToSettings, onGoToWeather, onOpenSpecies }: {
   // "Count all forms" DISPLAY toggle. Two things followed from that, both wrong.
   // The
   // section's denominator moved with a taxonomy checkbox: on the reference
-  // export `S290076558`'s only row is a `hawk sp.`, so the "exact number of
+  // export `S900000001`'s only row is a `hawk sp.`, so the "exact number of
   // requests" FR-49 requires the never-run state to name read 3,251 with the
   // toggle off and 3,252 with it on — for a figure that is a count of
   // CHECKLISTS, about which the toggle has nothing to say. And because the
@@ -2420,6 +2430,7 @@ export function BirdingStats({ onGoToSettings, onGoToWeather, onOpenSpecies }: {
       <SectionCard title="Frivolous Lists" icon={<Sparkles size={16} />}>
         <FrivolousListsSections
           observations={effectiveObs}
+          allWhiteFresh={phase.tag === 'ready' && loadedEpoch === filesEpoch}
           excludedNames={excludedNames}
           codeFor={codeFor}
           hasEntryFor={hasEntryFor}

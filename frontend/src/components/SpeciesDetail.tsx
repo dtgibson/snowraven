@@ -82,6 +82,8 @@ import { FsOpenRow } from './ui/FsOpenRow'
 import { MapExitStandIn } from './ui/MapExitStandIn'
 import { OPEN_MAP_LABEL, OPEN_MAP_NOTE, STILL_NAMES } from '../lib/mapStillCopy'
 import { useExportWeather } from '../lib/useExportWeather'
+import { allWhitePigeonReports } from '../lib/allWhitePigeon'
+import { AllWhitePigeonFigure } from './AllWhitePigeonFigure'
 
 // LAZY, and that is NFR-03's structural half (species-detail-weather): a user
 // whose export carries no weather block never fetches the card's chunk at all,
@@ -111,6 +113,10 @@ const EMPTY_OBSERVATIONS: ObservationEntry[] = []
 
 export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, requestedSpecies, onRequestedSpeciesConsumed, embedAllowed }: { onGoToSettings: () => void; onGoToWeather: () => void; filesVersion?: number; requestedSpecies?: string; onRequestedSpeciesConsumed?: () => void; embedAllowed: boolean }) {
   const [phase, setPhase] = useState<Phase>({ tag: 'loading-saved' })
+  // The files epoch the observations in `phase` were loaded under, set beside the
+  // ready phase (all-white-pigeon-stat schema 7.4). `null` until the first load,
+  // so an absent `filesVersion` prop still matches once that load lands.
+  const [loadedEpoch, setLoadedEpoch] = useState<number | undefined | null>(null)
   const [taxonOrders, setTaxonOrders] = useState<Record<string, number>>({})
   const [taxonMap, setTaxonMap] = useState<Record<string, string>>({})
   // All-category name→code map (species + issf/domestic/form). Drives the ML link's
@@ -239,6 +245,7 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
   // Auto-load from stored files
   useEffect(() => {
     let cancelled = false
+    const epoch = filesVersion
     async function autoLoad() {
       setPhase({ tag: 'loading-saved' })
       try {
@@ -275,6 +282,7 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
         }
 
         if (cancelled) return
+        setLoadedEpoch(epoch)
         setPhase({ tag: 'ready', observations, mediaMap, mlRows, hasML, userId: mlUserId })
         fetchTaxonData(observations)
       } catch {
@@ -740,6 +748,14 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
   // Named individuals of this species, parsed from [name:…] tags in comments.
   const namedIndividuals = useMemo(() => computeNamedBirds(speciesObs), [speciesObs])
 
+  // All-white pigeon reports among the reports this view is showing: the same
+  // rows the Comments list draws from, after Show subspecies and the county and
+  // date filters (FR-14). Every view gets the figure for its own rows, so another
+  // species' view is zero and silent with no "is this the pigeon page" test (D-21,
+  // D-30). Memoized on `speciesObs`, a verdict per parsed entry beneath it, so a
+  // filter change scans only comments never judged (schema 7.3).
+  const allWhite = useMemo(() => allWhitePigeonReports(speciesObs), [speciesObs])
+
   // Species code for the header favicons (eBird / Birds of the World). This is the
   // SPECIES code in BOTH toggle states — favicon behavior stays byte-identical to
   // before the media-catalog-taxon-links fix. taxonMap now also carries the code keyed
@@ -993,7 +1009,18 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
           {sightingsStats && (<>
           {/* Summary card */}
           <SectionCard>
-            <div className="sr-pad-x-trim" style={{ padding: '20px 22px 18px' }}>
+            {/* The Summary card's padded block. AllWhitePigeonFigure draws it, so
+                the block keeps one owner as the figure comes and goes: with no
+                counted report in view it is the block exactly as before (FR-15);
+                with one, the row of this identity block and the figure, and the
+                panel under it inside the card (all-white-pigeon-stat). */}
+            <AllWhitePigeonFigure
+              entries={allWhite}
+              fresh={phase.tag === 'ready' && loadedEpoch === filesVersion}
+              filtered={hasLocationFilter}
+              isHotspot={isHotspot}
+              surface="species-detail"
+            >
               <div style={{ marginBottom: 16 }}>
                 <div style={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.2, color: 'var(--sr-text)', wordBreak: 'break-word' }}>
                   {selectedSpecies}
@@ -1054,7 +1081,7 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
                   </span>
                 )}
               </div>
-            </div>
+            </AllWhitePigeonFigure>
           </SectionCard>
 
           {/* Sightings + Media two-column grid */}

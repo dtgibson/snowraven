@@ -1,0 +1,1 @@
+Statistics and Species Detail now count your all-white pigeon reports, read from your species comments.

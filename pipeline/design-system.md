@@ -66,6 +66,7 @@ never promotional.
   words. No text is painted on the fills, so no on-fill text pair is minted.
 - **Sticky band haze:** `--sr-sticky-shadow` — the soft drop shadow under a header that has pinned over content scrolling beneath it, paired with an inset `--sr-border-medium` bottom line. A full-value shadow token (same convention as `--sr-card-shadow`), and one of the tokens that is NOT theme-identical: dark gets its own deeper value, because a light 12% haze is invisible against `--sr-bg` `#09090B`. Both values are tinted with the app's own ink, never pure black. The band's boundary is visual reinforcement only, not the means of identifying the component or its state (the header is identified by its text, the pinned state by the control's `aria-pressed` and its visible pressed styling), so it is deliberately a hairline at about 1.65:1 rather than a 3:1 rule that would read as a divider and break the register.
 - **Planner chart:** `--sr-plan-day` / `--sr-plan-night` (the plot ground and the sunset-to-sunrise band: light `#FFFCF5` / `#CBD1DE`, dark `#3E3830` / `#121317`, chosen so the plot reads as daylight and night rather than as one tinted field), `--sr-plan-tide` (curve, high/low marks, the station glyph), `--sr-plan-sun` (sunrise/sunset marks, leaders, event tiles), `--sr-plan-halo` (the ring behind every mark and the stroke behind every chart label; on dark it is the night ground, `#121317`), `--sr-plan-grid-rgb` (gridlines at alpha 0.16 over both bands), `--sr-plan-sunline` with its `-rgb` triplet (the sun-height track above the horizon, light `#703000`, dark `#FDBA74`, filled beneath at alpha 0.14), `--sr-plan-sunline-night` (the track below the horizon, a 1px receded line, light `#6B7080`, dark `#80848F`) and `--sr-plan-pick` (the picked-moment marker and the readout's glyph, light `#0F3D22`, dark `#34D399`). Per-theme, not theme-identical: on light the night band is the shaded one; on dark the DAY is the lit band above the surface and night recedes to just under it, and the halo is the night ground itself. Both bands are always drawn and both are in the legend, so which one is shaded carries no meaning; the day/night boundary is carried by the sunrise and sunset marks, their labels and the sun line's own crossing, so the bands need only differ by the 1.4:1 visible-boundary floor (the same reasoning as the sticky band's hairline; 1.49 light, 1.60 dark). Every mark is haloed so no hue is load-bearing over the night band, and shape plus label distinguish sunrise from sunset and high from low. The contrast invariant is stated per band and guarded by a parse-the-tokens test (`planContrast.test.ts`): over each band every mark's fill or its halo clears 3:1, the tide line, the sun line, its night portion and the pick marker each clear 3:1 against both bands, and the label ink or its halo clears 4.5:1, in both themes. `--sr-plan-sun` also serves as the glyph on `--sr-surface-subtle` tiles. No text is painted on either band by the app's own text tokens, so no on-fill text pair is minted; the chart's labels carry their own halo instead.
+- **Emblem (the all-white pigeon mark):** `--sr-awp-bird` (`#FFFFFF` in both themes), `--sr-awp-sun` (light `#BF5F06`, dark `#C96A04`) and `--sr-awp-ray` (light `#D97706`, dark `#FBBF24`), per-theme: a white bird drawn wholly inside an amber disc with twelve rays, the one warm spot on Statistics and Species Detail. A white figure that must read on the light theme takes its edge from a disc it sits wholly inside (at least 1.3 viewBox units in), so the disc is its only neighbor and the pairs to hold are figure on disc (4.33:1 light, 3.79:1 dark) and disc on each surface it sits on (3.93 to 4.68:1); the rays are reinforcement, not the edge. `--sr-awp-ray` also underlines a matched phrase (3.05:1 light, 10.18:1 dark on `--sr-surface-faint`). `--sr-plan-sun` is not reused because its dark value gives a white figure about 1.4:1. No text is painted on any of the three, so no on-fill text pair is minted; `lib/allWhitePigeonCss.test.ts` holds the pairs.
 - **Rule:** every color via `var(--sr-*)`; new tokens go in BOTH themes before
   use; rgba alphas via the `-rgb` triplet pattern. **Before minting a new map
   color, check it is free on EVERY surface it will appear on** — the accent is
@@ -885,6 +886,57 @@ italic at 0.71875rem `--sr-text-gray`.
   number and no bar are drawn. A true zero keeps its own words ("No reports until
   the update") so the two states never read alike, and the text equivalent
   carries the marker in words. Splits/Lumps/Renames is the exemplar.
+- **A count of what a user happened to write down draws nothing at zero.** Where a
+  figure counts matches in the user's own free text (a comment), its absence
+  means only that nothing was written, so no label, number, mark or line is
+  drawn and no space is held; the host renders exactly as it does without the
+  feature. This is the opposite of the worded marker above, which is for a figure
+  the data should give and cannot. The all-white pigeon figure is the exemplar.
+- **A count you can press to see what it counted (the list opens in the page):**
+  the number is a real `Button` in `--sr-accent` (tabular figures) inside a faint
+  hairline that says which thing in its row takes the press (1.5px
+  `--sr-accent-border`, radius 8, on `--sr-surface`; `--sr-accent-bg` with
+  `--sr-accent-border-strong` while open), with a 16px chevron sized by its own
+  class that turns on open. Its accessible name leads with the number and flips
+  with the state ("10 all-white pigeon reports, show them" / "..., hide them"),
+  beside `aria-expanded` and an index-keyed `aria-controls`. The list is a panel
+  directly under the figure, rendered only while open, in the Subspecies and
+  forms register (`--sr-surface-faint`, 1px `--sr-border`, radius 10; a
+  full-bleed band at a card's foot): a count line that always states the whole
+  figure, the note, then one entry per item in the page's Comments-entry shape
+  (date as `ChecklistLink`, a middle dot, place as `HotspotLink`, then the whole
+  comment), and a foot with "{shown} of {total} shown", Show next {n} (100 more
+  per press through `pageList`, no Show all) and Hide the list always, so a
+  reader at the bottom can close it. The page is the only scroller and nothing
+  scrolls on the press, so no trap, lock or document listener is owed. A file
+  change closes the panel rather than showing the old file's entries, and focus
+  that falls to `<body>` goes to `<main id="sr-main">`. The all-white pigeon
+  figure (`components/AllWhitePigeonFigure.tsx`, `AllWhitePigeonView.tsx`, the
+  `.sr-awp-*` block) is the exemplar.
+- **A phrase the app matched inside a user's comment is marked by weight and an
+  underline, never by color alone:** weight 650 and a 2px underline offset 3px in
+  a token (`.sr-awp-hit`, `--sr-awp-ray`), text color unchanged. It is drawn by
+  slicing the plain comment at the matcher's ranges into text nodes and `<mark>`
+  elements whose only child is text (ascending, clamped to the string, an
+  overlapping range skipped); no markup is built from comment content and
+  nothing is decoded. A phrase past the matcher's clamp is not marked and the
+  comment is still drawn whole.
+- **A decorative emblem that plays once:** inline SVG, `aria-hidden`,
+  `focusable="false"`, `pointer-events: none`, in a fixed box sized in rem with a
+  px cap (`min(3.25rem, 72px)`), so neither its arrival nor its play shifts
+  layout. One finite play well under five seconds (2.6 s), `transform` and
+  `opacity` only, opacity moving once from clear to solid on every part while a
+  transform may return to rest. The still frame is the base style (every
+  keyframe animates from other values to it); the play is a class the component
+  adds and removes on `animationend`, with no timer, started once when the
+  emblem first comes into view with its tab showing (one `IntersectionObserver`,
+  threshold 1 with a bottom root margin of `--sr-navbar-h` so it plays clear of
+  the phone bar, disconnected after it fires) and once on each press that opens
+  what it sits beside. Under reduced motion the feature's own block sets
+  `animation: none` and the component creates no observer and adds no class. A
+  white figure on a light surface takes its edge from a disc it sits wholly
+  inside (see the emblem tokens). The all-white pigeon mark
+  (`components/AllWhitePigeonMark.tsx`) is the exemplar.
 - **Two-part partition (one whole split into two complementary parts):** a
   sub-section inside the host card, `SubLabel`, the block, then `Divider`. A
   figures row sits over one bar: each part's percentage at 1rem / 700 in tabular

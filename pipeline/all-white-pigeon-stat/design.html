@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>All-white pigeon reports: approved design (SnowRaven)</title>
+<style>
+/* ============================================================================
+   TOKENS. Copied from frontend/src/globals.css (:root and [data-theme="dark"]),
+   the subset these two tabs touch. The three --sr-awp-* tokens at the end of
+   each block are the only ones this feature mints.
+   ========================================================================== */
+:root {
+  --sr-text-scale: 1;
+  --sr-bg: #F9FAFB;
+  --sr-surface: #FFFFFF;
+  --sr-surface-subtle: #F4F4F5;
+  --sr-surface-faint: #FAFAFA;
+  --sr-text: #0F1117;
+  --sr-text-muted: #6B6B74;
+  --sr-text-disabled: #A1A1AA;
+  --sr-text-gray: #6B7280;
+  --sr-border: #E4E4E7;
+  --sr-border-subtle: #F4F4F5;
+  --sr-border-medium: #C4C4CE;
+  --sr-border-input: #8A8A91;
+  --sr-accent: #277448;
+  --sr-accent-bg: #E8F5EE;
+  --sr-accent-border: rgba(39,116,72,0.25);
+  --sr-accent-border-strong: rgba(39,116,72,0.7);
+  --sr-on-accent: #FFFFFF;
+  --sr-gray-300: #D1D5DB;
+  --sr-gray-400: #8E8E96;
+  --sr-milestone-1-check: #2D8653;
+  --sr-rainbow-red: #DC2626;
+  --sr-rainbow-orange: #EA580C;
+  --sr-rainbow-yellow: #EAB308;
+  --sr-rainbow-green: #16A34A;
+  --sr-rainbow-blue: #2563EB;
+  --sr-rainbow-indigo: #4F46E5;
+  --sr-rainbow-violet: #7C3AED;
+  --sr-card-shadow: 0 1px 4px rgba(15,17,23,0.06), 0 4px 16px rgba(15,17,23,0.04);
+  --sr-sticky-shadow: 0 3px 6px -2px rgba(15,17,23,0.12);
+  --sr-nav-bar-shadow: 0 -3px 6px -2px rgba(15,17,23,0.12);
+  --sr-switch-thumb: #FFFFFF;
+  --sr-switch-thumb-shadow: 0 1px 2px rgba(15,17,23,0.25);
+  --sr-scrim: rgba(15,17,23,0.36);
+  --sr-tier-4-rgb: 109,40,217;
+  --sr-tier-4-fg: #5B21B6;
+  --sr-tier-4: #6D28D9;
+
+  /* NEW for this feature. White bird 4.33:1 on the sun disc; disc 4.33:1 on
+     --sr-surface, 3.94:1 on --sr-surface-subtle; rays 3.19:1 on --sr-surface. */
+  --sr-awp-bird: #FFFFFF;
+  --sr-awp-sun: #BF5F06;
+  --sr-awp-ray: #D97706;
+
+  --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+[data-theme="dark"] {
+  --sr-bg: #09090B;
+  --sr-surface: #18181B;
+  --sr-surface-subtle: #27272A;
+  --sr-surface-faint: #1C1C1F;
+  --sr-text: #F4F4F5;
+  --sr-text-muted: #A1A1AA;
+  --sr-text-disabled: #52525B;
+  --sr-text-gray: #8A8A92;
+  --sr-border: #27272A;
+  --sr-border-subtle: #1F1F23;
+  --sr-border-medium: #3F3F46;
+  --sr-border-input: #707078;
+  --sr-accent: #34D399;
+  --sr-accent-bg: #052E16;
+  --sr-accent-border: rgba(52,211,153,0.2);
+  --sr-accent-border-strong: rgba(52,211,153,0.5);
+  --sr-on-accent: #052E16;
+  --sr-gray-300: #3F3F46;
+  --sr-gray-400: #6E6E78;
+  --sr-milestone-1-check: #2F9E63;
+  --sr-rainbow-red: #F87171;
+  --sr-rainbow-orange: #FB923C;
+  --sr-rainbow-yellow: #FACC15;
+  --sr-rainbow-green: #4ADE80;
+  --sr-rainbow-blue: #60A5FA;
+  --sr-rainbow-indigo: #818CF8;
+  --sr-rainbow-violet: #A78BFA;
+  --sr-card-shadow: 0 1px 4px rgba(2,2,4,0.4), 0 4px 16px rgba(2,2,4,0.25);
+  --sr-sticky-shadow: 0 3px 8px -2px rgba(2,2,4,0.60);
+  --sr-nav-bar-shadow: 0 -3px 8px -2px rgba(2,2,4,0.60);
+  --sr-switch-thumb-shadow: 0 1px 2px rgba(2,2,4,0.25);
+  --sr-scrim: rgba(9,9,11,0.6);
+  --sr-tier-4-rgb: 167,139,250;
+  --sr-tier-4-fg: #C4B5FD;
+  --sr-tier-4: #A78BFA;
+
+  /* White bird 3.79:1 on the sun disc; disc 4.68:1 on --sr-surface, 3.93:1 on
+     --sr-surface-subtle; rays 10.61:1 on --sr-surface. */
+  --sr-awp-bird: #FFFFFF;
+  --sr-awp-sun: #C96A04;
+  --sr-awp-ray: #FBBF24;
+}
+
+/* ============================================================================
+   BASE. The app's html and body rules, the global focus ring, .sr-only and the
+   global reduced-motion block.
+   ========================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+html { height: 100%; background-color: var(--sr-bg); font-size: calc(100% * var(--sr-text-scale, 1)); }
+body {
+  margin: 0; height: 100vh; height: 100dvh; overflow: hidden;
+  display: flex; flex-direction: column;
+  font-family: var(--font-sans); font-size: 1rem; line-height: 1.5;
+  color: var(--sr-text); background-color: var(--sr-bg);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
+button, input, select { font: inherit; color: inherit; }
+svg { display: block; }
+h1, h2, h3, h4, p { margin: 0; }
+ol, ul { margin: 0; padding: 0; list-style: none; }
+a { color: inherit; }
+button:focus-visible, a:focus-visible, [role="tab"]:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid var(--sr-accent); outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(45, 134, 83, 0.12);
+}
+input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--sr-accent); outline-offset: 0;
+  border-color: var(--sr-accent) !important;
+  box-shadow: 0 0 0 4px rgba(45, 134, 83, 0.12);
+}
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0; }
+.sr-wrap-anywhere { overflow-wrap: anywhere; word-break: break-word; }
+.sr-min0 { min-width: 0; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================================
+   SHELL. The responsive nav at sidebar density and at phone density.
+   ========================================================================== */
+.sr-nav-col {
+  flex: none; height: 100%; width: 13.5rem;
+  display: flex; flex-direction: column;
+  background: var(--sr-surface); border-right: 1px solid var(--sr-border);
+  padding: 14px 10px 10px; overflow-y: auto;
+}
+.sr-nav-brand { display: flex; align-items: center; gap: 9px; padding: 2px 6px 0; margin-bottom: 2px; }
+.sr-nav-word { font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.4px; white-space: nowrap; }
+.sr-nav-word span { color: var(--sr-accent); }
+.sr-nav-tagline { font-size: 0.6875rem; line-height: 1.45; color: var(--sr-text-muted); margin: 5px 6px 14px; }
+.sr-nav-search {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin: 0 0 10px; padding: 0 8px 0 9px;
+  border: 1px solid var(--sr-border-input); border-radius: 8px; background: var(--sr-surface-faint);
+  color: var(--sr-text-muted); font-size: 0.84375rem; font-weight: 500; text-align: left; cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+.sr-nav-search-label { flex: 1; min-width: 0; }
+.sr-nav-search-hint { flex-shrink: 0; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--sr-border-medium); background: var(--sr-surface-subtle); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.02em; }
+.sr-nav-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sr-nav-item {
+  position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 7px 10px;
+  border: 0; border-radius: 8px; background: none; color: var(--sr-text-muted);
+  font-size: 0.84375rem; font-weight: 500; text-align: left; cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.sr-nav-item > svg { flex-shrink: 0; }
+.sr-nav-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-nav-item--active { background: var(--sr-accent-bg); color: var(--sr-accent); font-weight: 600; }
+.sr-nav-item--active::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 60%; border-radius: 0 2px 2px 0; background: var(--sr-accent); transform: translateY(-50%); }
+.sr-nav-sep { height: 1px; background: var(--sr-border); margin: 8px 4px; border: 0; flex-shrink: 0; }
+.sr-nav-spacer { flex: 1; min-height: 18px; }
+.sr-nav-collapse { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--sr-text-muted); font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: background-color 120ms ease-out, color 120ms ease-out; }
+@media (hover: hover) {
+  .sr-nav-search:hover { background: var(--sr-surface-subtle); border-color: var(--sr-text-muted); color: var(--sr-text); }
+  .sr-nav-item:not(.sr-nav-item--active):hover, .sr-nav-collapse:hover { background: var(--sr-surface-subtle); color: var(--sr-text); }
+  .sr-navbar-cell:hover { background: var(--sr-surface-subtle); }
+}
+.sr-content { flex: 1; min-width: 0; height: 100%; overflow-y: auto; overflow-x: hidden; }
+.sr-header { display: flex; flex-direction: column; align-items: center; padding: 24px 24px 0; }
+.sr-header-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px; }
+.sr-header-title { font-size: 1.625rem; font-weight: 700; letter-spacing: -0.6px; }
+.sr-header-title .ac { color: var(--sr-accent); }
+.sr-header-tag { font-size: 0.875rem; color: var(--sr-text-muted); margin-bottom: 4px; text-align: center; }
+.sr-navbar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1100;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: var(--sr-surface); border-top: 1px solid var(--sr-border); box-shadow: var(--sr-nav-bar-shadow);
+  padding-bottom: 22px; container-type: inline-size;
+}
+.sr-navbar-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 7px 3px 8px; border: 0; background: none; cursor: pointer; color: var(--sr-text-muted); transition: background-color 120ms ease-out, color 120ms ease-out; }
+.sr-navbar-cell--active { color: var(--sr-accent); }
+.sr-navbar-cell--active .sr-navbar-glyph { background: var(--sr-accent-bg); }
+.sr-navbar-glyph { display: flex; align-items: center; justify-content: center; width: 40px; height: 26px; border-radius: 13px; }
+.sr-navbar-label { font-size: 0.625rem; font-weight: 600; line-height: 1.15; text-align: center; white-space: normal; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sr-navbar-cell--active .sr-navbar-label { font-weight: 700; }
+@container (max-width: 17rem) { .sr-navbar-label { display: none; } }
+main { outline: none; }
+.sr-panel { max-width: 1280px; margin-inline: auto; width: 100%; display: flex; flex-direction: column; align-items: center; padding: 40px 24px 24px; }
+.sr-panel > * { width: 100%; max-width: 1100px; }
+
+/* ============================================================================
+   SHARED REGISTERS drawn by both tabs (cards, labels, links, controls).
+   ========================================================================== */
+.card { background: var(--sr-surface); border: 1px solid var(--sr-border); border-radius: 12px; box-shadow: var(--sr-card-shadow); }
+.card--clip { overflow: hidden; }
+.sr-cl, .sr-hl { display: inline-flex; align-items: center; gap: 3px; color: var(--sr-accent); text-decoration: none; }
+.sr-hl { display: inline; }
+.sr-hl svg, .sr-inline-glyph { display: inline-block; margin-left: 3px; vertical-align: baseline; }
+@media (hover: hover) { .sr-cl:hover, .sr-hl:hover, .sr-birdname-link:hover { text-decoration: underline; } }
+.sr-toggle { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 8px; border-radius: 6px; border: 1.5px solid var(--sr-border); background: var(--sr-surface); cursor: pointer; font-size: 0.75rem; font-weight: 500; color: var(--sr-text-muted); white-space: nowrap; transition: border-color 120ms ease-out, background-color 120ms ease-out; }
+.sr-toggle-track { width: 28px; height: 16px; border-radius: 8px; flex-shrink: 0; position: relative; background: var(--sr-gray-400); }
+.sr-toggle-knob { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--sr-switch-thumb); box-shadow: var(--sr-switch-thumb-shadow); }
+.sr-btn-quiet { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 14px; border-radius: 6px; border: 1.5px solid var(--sr-border); background: var(--sr-surface); color: var(--sr-text); font-size: 0.8125rem; font-weight: 500; cursor: pointer; transition: background-color 120ms ease-out, border-color 120ms ease-out; }
+@media (hover: hover) {
+  .sr-toggle:hover, .sr-btn-quiet:hover { border-color: var(--sr-border-medium); background: var(--sr-surface-subtle); }
+}
+.sr-birdname { display: inline-flex; min-width: 0; }
+.sr-birdname-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sr-birdname-link { border: 0; background: none; padding: 0; cursor: pointer; font-size: 0.78125rem; font-weight: 500; color: var(--sr-text); text-align: left; }
+.sr-sl { display: inline-flex; gap: 4px; color: var(--sr-text-muted); flex-shrink: 0; }
+.sr-sl a { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; }
+.divider { height: 1px; background: var(--sr-border-subtle); margin: 16px 0; }
+.sublabel { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sr-text-muted); margin: 0 0 10px; }
+.statlabel { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--sr-text-muted); margin-bottom: 4px; }
+
+/* -- Statistics ----------------------------------------------------------- */
+.st-root { max-width: 900px !important; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; padding-bottom: 40px; }
+.st-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.st-head h2 { font-size: 1.375rem; font-weight: 700; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+.st-head h2 svg { color: var(--sr-accent); }
+.st-head p { font-size: 0.8125rem; color: var(--sr-text-muted); }
+.sr-count-rules { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+.sr-count-rule { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--sr-text-muted); cursor: pointer; }
+.sr-count-rule input { accent-color: var(--sr-accent); width: 14px; height: 14px; }
+.st-jump { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-jump a { font-size: 0.71875rem; font-weight: 500; color: var(--sr-text-muted); text-decoration: none; padding: 4px 10px; border-radius: 100px; background: var(--sr-surface-subtle); border: 1px solid var(--sr-border); white-space: nowrap; display: inline-flex; align-items: center; }
+.st-card { padding: clamp(14px, 4vw, 24px); scroll-margin-top: 16px; outline: none; }
+.st-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--sr-border-subtle); }
+.st-card-head svg { color: var(--sr-accent); }
+.st-card-head h3 { font-size: 0.9375rem; font-weight: 600; }
+.st-totals { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); }
+.st-totals > div { border-right: 1px solid var(--sr-border-subtle); border-bottom: 1px solid var(--sr-border-subtle); padding: 12px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.st-totals b { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+.st-totals span { font-size: 0.6875rem; color: var(--sr-text-muted); margin-top: 2px; }
+.hl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 16px; }
+.hl-tile { padding: 12px 16px; background: var(--sr-surface-subtle); border-radius: 8px; min-width: 0; }
+.hl-label { font-size: 0.6875rem; color: var(--sr-text-muted); margin: 0 0 4px; }
+.hl-value { font-size: 1.125rem; font-weight: 700; margin: 0 0 2px; }
+.hl-value.ac { color: var(--sr-accent); }
+.hl-sub { font-size: 0.75rem; color: var(--sr-text-muted); }
+.sr-count-rule-note { font-size: 0.6875rem; line-height: 1.6; color: var(--sr-text-muted); margin: 0 0 0.75rem; max-width: 62ch; }
+.fl-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.fl-head .sublabel { margin: 0; }
+.fl-progress { margin-left: auto; font-size: 0.75rem; font-weight: 600; color: var(--sr-text-muted); font-variant-numeric: tabular-nums; }
+.fl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 4px 18px; }
+.fl-grid li { display: flex; align-items: center; gap: 8px; padding: 4px 2px; min-height: 28px; }
+.fl-check { width: 14px; height: 14px; border-radius: 50%; background: var(--sr-milestone-1-check); color: var(--sr-on-accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.fl-check--none { background: none; }
+.rb-list { display: flex; flex-direction: column; gap: 4px; }
+.rb-row { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 8px; flex-wrap: wrap; }
+.rb-row--on { background: var(--sr-surface-subtle); }
+.rb-dot { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; border: 1px solid var(--sr-border-medium); }
+.rb-color { width: 4rem; flex-shrink: 0; font-size: 0.75rem; font-weight: 600; text-transform: capitalize; color: var(--sr-text-muted); }
+.rb-name { flex: 1; min-width: 0; }
+.rb-meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.75rem; }
+.rb-loc { font-size: 0.71875rem; color: var(--sr-text-muted); white-space: nowrap; min-width: 0; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.rb-none { flex: 1; font-size: 0.8125rem; font-style: italic; color: var(--sr-text-muted); }
+
+/* -- Species Detail ------------------------------------------------------- */
+.sd-root { display: flex; flex-direction: column; }
+.sd-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.sd-toolbar .count { margin-left: auto; font-size: 0.75rem; color: var(--sr-text-muted); }
+.sd-combo { display: flex; align-items: center; height: 38px; padding: 0 10px 0 12px; margin-bottom: 16px; border: 1.5px solid var(--sr-border); border-radius: 8px; background: var(--sr-surface); font-size: 0.875rem; font-weight: 500; }
+.sd-combo span { flex: 1; min-width: 0; }
+.sd-combo svg { color: var(--sr-text-muted); }
+.sd-taxtools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.sr-ssx-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 12px 0 8px; border-radius: 8px; border: 1.5px solid var(--sr-border); background: var(--sr-surface); font-size: 0.75rem; font-weight: 500; color: var(--sr-text); cursor: pointer; transition: background-color 140ms ease-out; }
+.sr-ssx-tile { width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0; background: var(--sr-accent-bg); color: var(--sr-accent); display: inline-flex; align-items: center; justify-content: center; }
+.sr-ssx-count, .sr-ssx-toggle > svg { color: var(--sr-text-muted); }
+.sd-filters { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.sd-county { position: relative; display: inline-flex; align-items: center; }
+.sd-county > svg { position: absolute; left: 7px; pointer-events: none; color: var(--sr-text-muted); }
+.sd-county select { min-height: 1.625rem; padding: 0 22px 0 24px; border-radius: 5px; border: 1.5px solid var(--sr-border); background: var(--sr-surface); color: var(--sr-text-muted); font-size: 0.75rem; font-weight: 500; cursor: pointer; appearance: none; -webkit-appearance: none; overflow: hidden; }
+.sd-county .caret { position: absolute; right: 6px; pointer-events: none; color: var(--sr-text-muted); font-size: 0.5625rem; }
+.sd-county.is-set select { border-color: var(--sr-accent-border-strong); background: var(--sr-accent-bg); color: var(--sr-accent); }
+.sd-county.is-set > svg, .sd-county.is-set .caret { color: var(--sr-accent); }
+.sd-date { display: inline-flex; align-items: center; gap: 6px; min-height: 1.625rem; padding: 0 8px; border: 1.5px solid var(--sr-border); border-radius: 5px; background: var(--sr-surface); font-size: 0.75rem; color: var(--sr-text-muted); }
+.sd-date b { font-weight: 600; }
+.sd-clear { background: none; border: none; cursor: pointer; font-size: 0.75rem; color: var(--sr-accent); padding: 0 2px; min-height: 24px; text-decoration: underline; }
+.sd-stack { display: flex; flex-direction: column; gap: 14px; }
+.sd-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 7px 14px; background: var(--sr-accent-bg); border-radius: 6px; font-size: 0.75rem; color: var(--sr-accent); }
+.sd-strip span { font-weight: 500; }
+.sd-name { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.sd-sci { font-size: 0.875rem; font-style: italic; color: var(--sr-text-muted); margin-top: 3px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.sd-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.sd-pill { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 500; cursor: default; border: 1.5px solid var(--sr-accent-border); background: var(--sr-accent-bg); color: var(--sr-accent); }
+.sd-pill--tier { font-weight: 600; border: 1px solid rgba(var(--sr-tier-4-rgb), 0.2); background: rgba(var(--sr-tier-4-rgb), 0.08); color: var(--sr-tier-4-fg); }
+.sd-pill--tier i { width: 7px; height: 7px; border-radius: 50%; background: var(--sr-tier-4); }
+.sr-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.sd-sechead { display: flex; align-items: center; gap: 8px; padding: 14px 18px 12px; border-bottom: 1px solid var(--sr-border-subtle); }
+.sd-sechead i { width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0; background: var(--sr-accent-bg); color: var(--sr-accent); display: flex; align-items: center; justify-content: center; }
+.sd-sechead span { font-size: 0.8125rem; font-weight: 600; }
+.sd-body { padding: 16px 18px; }
+.sd-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sd-val { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.sd-val.ac { color: var(--sr-accent); }
+.sd-val--sm { font-size: 0.875rem; letter-spacing: -0.01em; }
+.sd-freq { border-left: 1.5px solid var(--sr-border-subtle); padding-left: 12px; }
+.sd-freq small { display: block; font-size: 0.6875rem; color: var(--sr-text-muted); margin-top: 2px; }
+.sd-freq .bar { height: 3px; border-radius: 2px; margin-top: 6px; background: var(--sr-border); overflow: hidden; }
+.sd-freq .bar i { display: block; height: 100%; background: var(--sr-accent); }
+.sd-media { display: flex; flex-direction: column; gap: 10px; }
+.sd-media > div { display: flex; align-items: center; gap: 10px; }
+.sd-media i { width: 22px; height: 22px; border-radius: 5px; flex-shrink: 0; background: var(--sr-surface-subtle); display: flex; align-items: center; justify-content: center; color: var(--sr-text-muted); }
+.sd-media span { font-size: 0.8125rem; font-weight: 500; flex: 1; }
+.sd-media a { font-size: 0.84375rem; font-weight: 600; }
+.cm-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 18px; border-bottom: 1px solid var(--sr-border-subtle); background: var(--sr-surface-faint); }
+.cm-filter { position: relative; flex: 1; min-width: 160px; }
+.cm-filter svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--sr-text-muted); pointer-events: none; }
+.cm-filter input { width: 100%; height: 32px; padding: 0 10px 0 30px; border: 1.5px solid var(--sr-border); border-radius: 6px; font-size: 0.8125rem; background: var(--sr-surface); }
+.sr-segbar { display: inline-flex; border: 1.5px solid var(--sr-accent-border); border-radius: 15px; overflow: hidden; background: var(--sr-surface); }
+.sr-segbar-btn { min-height: 30px; padding: 0 12px; border: none; background: transparent; color: var(--sr-text-muted); font-size: 0.75rem; font-weight: 500; cursor: pointer; }
+.sr-segbar-btn + .sr-segbar-btn { border-left: 1.5px solid var(--sr-accent-border); }
+.sr-segbar-btn[aria-pressed="true"] { background: var(--sr-accent-bg); color: var(--sr-accent); font-weight: 600; }
+.sr-segbar-btn:focus-visible { outline-offset: -3px; }
+.cm-count { font-size: 0.75rem; color: var(--sr-text-muted); font-weight: 500; }
+.cm-row { padding: 14px 18px; border-bottom: 1px solid var(--sr-border-subtle); }
+.cm-more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 13px 18px; border: none; background: var(--sr-surface-faint); font-size: 0.8125rem; font-weight: 500; color: var(--sr-accent); cursor: pointer; }
+
+/* ============================================================================
+   THE FEATURE. One .sr-awp-* block, as it would join globals.css.
+   ========================================================================== */
+
+/* The figure: the pigeon, the label, the pressable number. The pigeon is
+   decorative and takes no press, so the number carries a quiet accent hairline
+   that says which of the two is the control.
+   The row wraps: where the text cannot keep 11rem beside the pigeon (a narrow
+   phone at a large text size), the text takes a row of its own under it. The
+   row is the same at rest and after the press; only the number's fill and
+   hairline color change. */
+.sr-awp-fig { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
+.sr-awp-fig-text { min-width: 0; flex: 1 1 11rem; }
+.sr-awp-label { margin: 0 0 6px; }
+.sr-awp-fig-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.sr-awp-about { font-size: 0.75rem; line-height: 1.5; color: var(--sr-text-muted); flex: 1 1 16rem; min-width: 0; }
+.sr-awp-num {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 10px; border: 1.5px solid var(--sr-accent-border); border-radius: 8px;
+  background: var(--sr-surface); color: var(--sr-accent); cursor: pointer;
+  font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+.sr-awp-num-glyph { display: inline-block; flex: none; transition: transform 200ms ease-out; }
+@media (hover: hover) {
+  .sr-awp-num:where(:not(:disabled):not([aria-disabled="true"])):hover { background: var(--sr-accent-bg); }
+}
+.sr-awp-num[aria-expanded="true"] { background: var(--sr-accent-bg); border-color: var(--sr-accent-border-strong); }
+.sr-awp-num[aria-expanded="true"] .sr-awp-num-glyph { transform: rotate(180deg); }
+
+/* Species Detail: the figure sits at the trailing edge of the Summary card. */
+.sr-sd-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; padding: 20px 22px 18px; }
+.sr-sd-ident { flex: 1 1 18rem; min-width: 0; }
+.sr-awp--species { flex: 0 1 auto; min-width: 0; }
+.sr-awp--species .sr-awp-num { font-size: 1.5rem; }
+.sr-awp--species .sr-awp-label { letter-spacing: 0.07em; }
+
+
+/* The mark. Decorative: aria-hidden, not focusable, takes no pointer. It sits
+   in the figure's row whenever the figure is shown, in a box of fixed size, so
+   neither its arrival nor its play moves anything. THE STILL
+   FRAME IS THE BASE STYLE: every keyframe set animates from other values TO
+   these, so with no animation the finished drawing is what shows. */
+.sr-awp-mark { display: inline-block; flex: none; width: min(3.25rem, 72px); height: min(3.25rem, 72px); overflow: visible; pointer-events: none; }
+.sr-awp-mark--md { width: min(3rem, 64px); height: min(3rem, 64px); }
+.sr-awp-rays { stroke: var(--sr-awp-ray); stroke-width: 2; stroke-linecap: round; fill: none; transform-origin: 32px 32px; }
+.sr-awp-sun { fill: var(--sr-awp-sun); transform-origin: 32px 32px; }
+.sr-awp-bird { transform-origin: 34px 46px; }
+.sr-awp-body { fill: var(--sr-awp-bird); }
+.sr-awp-eye { fill: var(--sr-awp-sun); }
+.sr-awp-wing { fill: none; stroke: var(--sr-awp-sun); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.sr-awp-feet { fill: none; stroke: var(--sr-awp-bird); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+
+/* One finite play, 2.6 s end to end, transform and opacity only. Opacity moves
+   once, from clear to solid, so nothing alternates between light and dark. */
+.sr-awp-mark--play .sr-awp-sun  { animation: sr-awp-sun 520ms cubic-bezier(0.2, 0, 0, 1) 1 backwards; }
+.sr-awp-mark--play .sr-awp-rays { animation: sr-awp-rays 2400ms cubic-bezier(0.16, 1, 0.3, 1) 200ms 1 backwards; }
+.sr-awp-mark--play .sr-awp-bird { animation: sr-awp-land 560ms cubic-bezier(0.2, 0, 0, 1) 420ms 1 backwards; }
+.sr-awp-mark--play .sr-awp-head { animation: sr-awp-bob 900ms cubic-bezier(0.3, 0, 0.3, 1) 1250ms 1; }
+@keyframes sr-awp-sun  { from { opacity: 0; transform: scale(0.55); } }
+@keyframes sr-awp-rays { from { opacity: 0; transform: rotate(-75deg) scale(0.7); } 30% { opacity: 1; } }
+@keyframes sr-awp-land { from { opacity: 0; transform: translate(-3px, -6px) rotate(-9deg); } }
+@keyframes sr-awp-bob  { 0%, 50%, 100% { transform: none; } 25%, 75% { transform: translate(1.5px, 0.5px); } }
+
+/* The view, in the page: a panel that is rendered only while open (the
+   Subspecies and forms register), popping in from the number above it. */
+.sr-awp-panel {
+  margin-top: 12px; border: 1px solid var(--sr-border); border-radius: 10px;
+  background: var(--sr-surface-faint); overflow: hidden;
+  transform-origin: top left; animation: sr-awp-open 200ms ease-out;
+}
+.sr-awp-panel--bleed { margin-top: 0; border-width: 1px 0 0; border-radius: 0; }
+@keyframes sr-awp-open { from { opacity: 0; transform: translateY(-4px) scale(0.985); } }
+.sr-awp-panel-head { padding: 12px 16px 10px; border-bottom: 1px solid var(--sr-border-subtle); }
+.sr-awp-count { font-size: 0.8125rem; font-weight: 600; color: var(--sr-text); }
+.sr-awp-note { font-size: 0.75rem; line-height: 1.5; color: var(--sr-text-muted); margin-top: 2px; }
+.sr-awp-scope { font-size: 0.75rem; line-height: 1.5; color: var(--sr-accent); font-weight: 500; margin-top: 4px; }
+.sr-awp-entry { padding: 13px 16px; border-bottom: 1px solid var(--sr-border-subtle); }
+.sr-awp-entry:last-child { border-bottom: 0; }
+.sr-awp-meta { display: flex; align-items: center; gap: 2px 6px; margin-bottom: 5px; flex-wrap: wrap; font-size: 0.75rem; }
+.sr-awp-meta .sr-cl { font-weight: 600; }
+.sr-awp-meta .dot { color: var(--sr-gray-300); }
+.sr-awp-meta .loc { color: var(--sr-text-muted); }
+.sr-awp-comment { font-size: 0.84375rem; line-height: 1.55; color: var(--sr-text); max-width: 78ch; }
+/* The matched phrase: weight and an underline carry it, never color alone. */
+.sr-awp-hit { background: none; color: inherit; font-weight: 650; text-decoration: underline; text-decoration-color: var(--sr-awp-ray); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.sr-awp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px 12px; border-top: 1px solid var(--sr-border-subtle); }
+.sr-awp-foot-status { font-size: 0.75rem; color: var(--sr-text-muted); margin-right: auto; }
+
+/* The view, as a dialog: CONSIDERED AND NOT CHOSEN, kept switchable for
+   reference only. The approved view is the panel in the page, above. */
+.sr-dlg-root { position: absolute; inset: 0; z-index: 1200; background: var(--sr-scrim); display: flex; align-items: center; justify-content: center; padding: 16px; opacity: 0; transition: opacity 0.16s ease-out; }
+.sr-dlg-root--open { opacity: 1; }
+.sr-dlg-root--closing { transition-duration: 0.12s; }
+.sr-dlg { width: 100%; max-width: 420px; max-height: 80%; background: var(--sr-surface); color: var(--sr-text); border: 1px solid var(--sr-border); border-radius: 14px; box-shadow: var(--sr-card-shadow); opacity: 0; transform: scale(0.94); transition: opacity 0.16s ease-out, transform 0.18s cubic-bezier(0.2, 0, 0, 1); }
+.sr-dlg-root--open .sr-dlg { opacity: 1; transform: none; }
+.sr-awp-dlg { max-width: 640px; max-height: min(86%, 46rem); display: flex; flex-direction: column; overflow: hidden; }
+.sr-awp-dlg-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 14px 12px 12px 18px; border-bottom: 1px solid var(--sr-border-subtle); }
+.sr-awp-dlg-head > div { flex: 1; min-width: 0; }
+.sr-dlg-title { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
+.sr-awp-dlg-head .sr-awp-count { font-weight: 500; color: var(--sr-text-muted); font-size: 0.75rem; }
+.sr-awp-x { flex: none; width: 2.75rem; height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; color: var(--sr-text-muted); cursor: pointer; transition: background-color 120ms ease-out; }
+@media (hover: hover) { .sr-awp-x:hover { background: var(--sr-surface-subtle); color: var(--sr-text); } }
+.sr-awp-dlg-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.sr-awp-dlg-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sr-awp-dlg-body .sr-awp-panel-head { padding: 12px 18px 10px; }
+.sr-awp-dlg-body .sr-awp-entry { padding: 13px 18px; }
+.sr-awp-dlg .sr-awp-foot { flex: none; padding: 10px 18px 14px; }
+
+/* The feature's own reduced-motion rule. The global block above only shortens
+   durations and leaves delays in force, which would hold a delayed part in its
+   pre-animation state; here every part simply does not animate. */
+@media (prefers-reduced-motion: reduce) {
+  .sr-awp-mark *, .sr-awp-panel { animation: none !important; }
+  .sr-awp-num-glyph { transition: none; }
+}
+
+/* ============================================================================
+   PHONE TIER. In the app these sit inside the established 640px block; here
+   they are scoped to .mk-phone so the phone frame shows them at any window.
+   ========================================================================== */
+.mk-phone .sr-panel { padding: 20px 12px 16px; }
+.mk-phone .sr-touch-target { min-height: 2.75rem; }
+.mk-phone .sr-two-col { grid-template-columns: 1fr; }
+/* Rainbow Connection's shipped phone repair (.sr-fl-name): the name wraps inside its cell. */
+.mk-phone .rb-name .sr-birdname { width: 100%; max-width: 100%; }
+.mk-phone .rb-name .sr-birdname-row { flex-wrap: wrap; }
+.mk-phone .rb-loc { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+.mk-phone .sd-grid2 { grid-template-columns: 1fr; }
+.mk-phone .sd-freq { border-left: 0; padding-left: 0; }
+.mk-phone .sr-ssx-toggle { max-width: 100%; flex-wrap: wrap; padding-top: 4px; padding-bottom: 4px; }
+.mk-phone .sd-combo { min-height: 2.75rem; height: auto; }
+.mk-phone .sr-sd-summary { padding: 20px 14px 18px; }
+.mk-phone .sd-sechead, .mk-phone .sd-body, .mk-phone .cm-controls, .mk-phone .cm-row { padding-left: 14px; padding-right: 14px; }
+.mk-phone .sd-toolbar .count { margin-left: 0; flex-basis: 100%; }
+/* The feature on a phone: a 44px target on the number, the figure on a row of
+   its own under the species pills, tighter panel gutters. */
+.mk-phone .sr-awp-num { min-height: 2.75rem; min-width: 2.75rem; }
+.mk-phone .sr-awp--species { flex: 1 1 100%; padding-top: 14px; border-top: 1px solid var(--sr-border-subtle); }
+.mk-phone .sr-awp-panel-head, .mk-phone .sr-awp-entry, .mk-phone .sr-awp-foot { padding-left: 12px; padding-right: 12px; }
+.mk-phone .sr-awp-foot .sr-btn-quiet, .mk-phone .cm-more { min-height: 2.75rem; }
+.mk-phone .sr-awp-meta .sr-cl { min-height: 1.75rem; }
+/* On a phone the dialog's heading scrolls with the list, so a large text size
+   cannot leave the list with no room; Close stays in the fixed foot. */
+.mk-phone .sr-awp-dlg-main { display: block; overflow-y: auto; overscroll-behavior: contain; }
+.mk-phone .sr-awp-dlg-body { overflow: visible; }
+.mk-phone .sr-awp-dlg-head { flex-wrap: wrap; }
+.mk-phone .sr-awp-dlg-head > div { flex: 1 1 9rem; }
+.mk-phone .sr-dlg-root { padding: 12px; }
+.mk-phone .sr-awp-dlg-head { padding-left: 14px; }
+.mk-phone .sr-awp-dlg-body .sr-awp-panel-head, .mk-phone .sr-awp-dlg-body .sr-awp-entry, .mk-phone .sr-awp-dlg .sr-awp-foot { padding-left: 14px; padding-right: 14px; }
+
+/* ============================================================================
+   MOCKUP CHROME (.mk-*). Not part of the app: the review bar, the phone frame,
+   the markers for sections this mockup does not draw.
+   ========================================================================== */
+.mk-bar { flex: none; z-index: 2000; display: flex; flex-direction: column; gap: 5px; padding: 7px 14px 8px; background: var(--sr-surface); border-bottom: 1px solid var(--sr-border-medium); box-shadow: var(--sr-sticky-shadow); font-size: 11px; line-height: 1.4; color: var(--sr-text-muted); max-height: 46vh; overflow-y: auto; }
+.mk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; }
+.mk-bar-title { font-weight: 700; color: var(--sr-text); letter-spacing: 0.04em; text-transform: uppercase; font-size: 10px; min-width: 58px; }
+.mk-group { display: inline-flex; align-items: center; gap: 5px; }
+.mk-seg { display: inline-flex; border: 1px solid var(--sr-border-medium); border-radius: 6px; overflow: hidden; background: var(--sr-surface); }
+.mk-seg button, .mk-btn { border: 0; background: none; padding: 3px 8px; font-size: 11px; font-weight: 500; color: var(--sr-text-muted); cursor: pointer; }
+.mk-seg button + button { border-left: 1px solid var(--sr-border-medium); }
+.mk-seg button[aria-pressed="true"] { background: var(--sr-accent-bg); color: var(--sr-accent); font-weight: 600; }
+.mk-seg button:focus-visible, .mk-btn:focus-visible { outline-offset: -3px; }
+.mk-btn { border: 1px solid var(--sr-border-medium); border-radius: 6px; background: var(--sr-surface); color: var(--sr-text); font-weight: 600; }
+.mk-approved { font-weight: 700; color: var(--sr-accent); background: var(--sr-accent-bg); border: 1px solid var(--sr-accent-border-strong); border-radius: 6px; padding: 2px 8px; }
+.mk-stage { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: stretch; }
+.mk-stage.is-phone { align-items: center; padding: 14px; background: var(--sr-surface-subtle); }
+.mk-screen { position: relative; display: flex; flex: 1; min-width: 0; overflow: hidden; background: var(--sr-bg); }
+.mk-phone.mk-screen { flex: none; width: 390px; max-width: 100%; height: min(844px, 100%); border: 1px solid var(--sr-border-medium); border-radius: 28px; box-shadow: var(--sr-card-shadow); }
+.mk-phone.mk-screen[data-w="320"] { width: 320px; height: min(568px, 100%); border-radius: 18px; }
+.mk-phone .sr-nav-col { display: none; }
+.mk-screen:not(.mk-phone) .sr-header, .mk-screen:not(.mk-phone) .sr-navbar { display: none; }
+.mk-phone .sr-content { padding-bottom: 84px; }
+.mk-phone::after { content: ""; position: absolute; left: 50%; bottom: 8px; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--sr-text); opacity: 0.85; z-index: 1300; pointer-events: none; }
+.mk-fluid .mk-stage.is-phone { padding: 0; }
+.mk-fluid .mk-phone.mk-screen { width: 100%; height: 100%; border: 0; border-radius: 0; }
+.mk-locked .sr-content { overflow: hidden; }
+.mk-gap { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--sr-text-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.mk-gap::before, .mk-gap::after { content: ""; flex: 1; border-top: 1px dashed var(--sr-border-medium); }
+.mk-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 3000; max-width: min(34rem, 92vw); padding: 8px 14px; border-radius: 8px; background: var(--sr-text); color: var(--sr-bg); font-size: 12px; line-height: 1.45; box-shadow: var(--sr-card-shadow); opacity: 0; pointer-events: none; transition: opacity 160ms ease-out; }
+.mk-toast.is-on { opacity: 1; }
+/* The toolbar's Reduced motion switch stands in for the device setting. */
+.mk-rm .sr-awp-mark *, .mk-rm .sr-awp-panel { animation: none !important; }
+.mk-rm *, .mk-rm *::before, .mk-rm *::after { transition-duration: 0.001ms !important; }
+</style>
+</head>
+<body>
+
+<div class="mk-bar" role="region" aria-label="Mockup controls">
+  <div class="mk-row">
+    <span class="mk-approved">Approved design, 2026-11-28</span>
+    <span>What opens first is the design that was approved. The other option in each choice was considered and not chosen; it stays switchable for reference. Sample data, not your backup.</span>
+  </div>
+  <div class="mk-row">
+    <span class="mk-bar-title">Look at</span>
+    <span class="mk-group"><span>Tab</span><span class="mk-seg" role="group" aria-label="Tab" data-opt="screen"><button aria-pressed="true" data-v="stats">Statistics</button><button aria-pressed="false" data-v="species">Species Detail (Rock Pigeon)</button></span></span>
+    <span class="mk-group"><span>Width</span><span class="mk-seg" role="group" aria-label="Width" data-opt="width"><button aria-pressed="true" data-v="desktop">Desktop</button><button aria-pressed="false" data-v="390">Phone 390</button><button aria-pressed="false" data-v="320">Phone 320</button></span></span>
+    <span class="mk-group"><span>Theme</span><span class="mk-seg" role="group" aria-label="Theme" data-opt="theme"><button aria-pressed="true" data-v="light">Light</button><button aria-pressed="false" data-v="dark">Dark</button></span></span>
+    <span class="mk-group"><span>Text</span><span class="mk-seg" role="group" aria-label="Text size" data-opt="scale"><button aria-pressed="true" data-v="1">100%</button><button aria-pressed="false" data-v="2">200%</button></span></span>
+    <span class="mk-group"><span>Matching reports</span><span class="mk-seg" role="group" aria-label="Matching reports" data-opt="data"><button aria-pressed="true" data-v="12">12</button><button aria-pressed="false" data-v="1">1</button><button aria-pressed="false" data-v="137">137</button><button aria-pressed="false" data-v="0">None</button></span></span>
+  </div>
+  <div class="mk-row">
+    <span class="mk-bar-title">Approved</span>
+    <span class="mk-group"><span>List opens</span><span class="mk-seg" role="group" aria-label="How the list opens" data-opt="view"><button aria-pressed="true" data-v="inpage">In the page</button><button aria-pressed="false" data-v="dialog">Dialog</button></span></span>
+    <span class="mk-group"><span>Pigeon plays</span><span class="mk-seg" role="group" aria-label="When the animation plays" data-opt="anim"><button aria-pressed="true" data-v="view">In view and on press</button><button aria-pressed="false" data-v="press">On press only</button></span></span>
+    <span class="mk-group"><span>Matched phrase</span><span class="mk-seg" role="group" aria-label="Matched phrase" data-opt="hit"><button aria-pressed="true" data-v="on">Marked</button><button aria-pressed="false" data-v="off">Plain</button></span></span>
+  </div>
+  <div class="mk-row">
+    <span class="mk-bar-title">Motion</span>
+    <button type="button" class="mk-btn" id="mkReplay">Replay the pigeon</button>
+    <span class="mk-group"><span>Reduced motion</span><span class="mk-seg" role="group" aria-label="Reduced motion" data-opt="rm"><button aria-pressed="true" data-v="off">Off</button><button aria-pressed="false" data-v="on">On</button></span></span>
+    <button type="button" class="mk-btn" id="mkFind">Scroll to the figure</button>
+  </div>
+</div>
+
+<div class="mk-stage" id="stage">
+  <div class="mk-screen" id="screen">
+    <div class="sr-nav-col">
+      <div class="sr-nav-brand"><span data-raven="22"></span><h1 class="sr-nav-word">Snow<span>Raven</span></h1></div>
+      <p class="sr-nav-tagline">Self-hosted birding tools and data explorer</p>
+      <button type="button" class="sr-nav-search"><span data-icon="search" data-size="15" data-sw="2.25"></span><span class="sr-nav-search-label">Search</span><span class="sr-nav-search-hint" aria-hidden="true">&#8984;K</span></button>
+      <nav aria-label="Main navigation" class="sr-nav-list" id="navDesktop"></nav>
+      <div class="sr-nav-spacer"></div>
+      <button type="button" class="sr-nav-collapse"><span data-icon="panelleft" data-size="16" data-sw="2"></span><span>Collapse</span></button>
+    </div>
+    <div class="sr-content" id="scroll">
+      <header class="sr-header">
+        <div class="sr-header-brand"><span data-raven="30"></span><h1 class="sr-header-title">Snow<span class="ac">Raven</span></h1></div>
+        <p class="sr-header-tag">Self-hosted birding tools and data explorer</p>
+      </header>
+      <main id="sr-main" tabindex="-1"><div class="sr-panel" id="mount"></div></main>
+    </div>
+    <div class="sr-navbar" id="navPhone"></div>
+    <div id="dlgHost"></div>
+  </div>
+</div>
+<div class="mk-toast" id="toast" role="status"></div>
+
+<script>
+/* ============================================================================
+   Icons: lucide paths (24 viewBox, round caps), inlined. Nothing is fetched.
+   ========================================================================== */
+const ICONS = {
+  listchecks: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+  clipboard: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+  mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
+  video: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+  image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+  external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  weather: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  stats: '<line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/>',
+  map: '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>',
+  book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  images: '<path d="M18 22H4a2 2 0 0 1-2-2V6"/><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"/><circle cx="12" cy="8" r="2"/><rect width="16" height="16" x="6" y="2" rx="2"/>',
+  dna: '<path d="m10 16 1.5 1.5"/><path d="m14 8-1.5-1.5"/><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"/><path d="m16.5 10.5 1 1"/><path d="m17 6-2.891-2.891"/><path d="M2 15c6.667-6 13.333 0 20-6"/><path d="m20 9 .891.891"/><path d="M3.109 14.109 4 15"/><path d="m6.5 12.5 1 1"/><path d="m7 18 2.891 2.891"/><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"/>',
+  comparer: '<path d="M21 6H3"/><path d="M10 12H3"/><path d="M10 18H3"/><polyline points="15 12 18 15 21 12"/><path d="M18 6v9"/>',
+  tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  panelleft: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  library: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 7v10"/><path d="M11 7v10"/><path d="m15 7 2 10"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  mappin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  mappinned: '<path d="M18 8c0 3.613-3.869 7.429-5.393 8.795a1 1 0 0 1-1.214 0C9.87 15.429 6 11.613 6 8a6 6 0 0 1 12 0"/><circle cx="12" cy="8" r="2"/><path d="M8.714 14h-3.71a1 1 0 0 0-.948.683l-2.004 6A1 1 0 0 0 3 22h18a1 1 0 0 0 .948-1.316l-2-6a1 1 0 0 0-.949-.684h-3.712"/>',
+  network: '<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/>',
+  award: '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
+  list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  listtree: '<path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/>',
+};
+const RAVEN = 'M 150.79 440.77 L 176.47 435.39 L 197.48 429.33 L 213.04 423.88 L 245.73 409.97 L 270.63 397.28 L 296.30 381.80 L 318.09 366.18 L 336.57 350.44 L 352.33 334.58 L 367.31 316.20 L 379.08 297.53 L 385.19 285.08 L 389.91 273.41 L 395.34 253.95 L 396.99 244.61 L 398.12 232.16 L 397.64 214.27 L 393.73 194.04 L 386.46 169.91 L 384.84 159.02 L 385.60 149.68 L 388.70 139.57 L 394.35 130.77 L 399.02 125.85 L 405.25 120.87 L 417.70 113.66 L 430.15 109.05 L 445.71 105.74 L 451.93 105.05 L 464.38 105.06 L 473.72 106.67 L 484.62 111.08 L 485.38 110.77 L 485.11 101.44 L 483.21 95.21 L 479.17 87.44 L 473.72 81.39 L 464.38 74.65 L 449.60 68.35 L 437.93 65.33 L 410.69 60.66 L 402.71 53.19 L 392.02 45.17 L 381.12 38.75 L 373.34 35.08 L 354.67 28.85 L 339.10 26.17 L 322.76 25.37 L 311.09 26.27 L 297.08 28.66 L 288.52 31.10 L 273.74 37.43 L 262.07 44.46 L 253.51 51.19 L 244.65 60.19 L 234.69 73.42 L 226.06 88.21 L 215.97 110.77 L 198.93 152.79 L 199.81 153.14 L 210.71 148.11 L 230.16 141.75 L 241.83 139.37 L 254.28 138.31 L 267.51 138.63 L 281.50 141.12 L 293.19 144.94 L 303.31 150.17 L 311.57 155.91 L 321.42 166.02 L 327.70 175.36 L 332.88 187.08 L 335.35 196.37 L 336.92 208.82 L 336.90 218.94 L 334.38 236.06 L 328.50 255.51 L 319.29 274.96 L 307.20 294.01 L 289.43 316.20 L 271.40 335.03 L 248.84 355.96 L 146.83 440.71 L 147.68 441.18 Z M 361.37 83.54 L 355.44 83.04 L 349.39 79.65 L 345.70 75.76 L 340.28 67.20 L 335.99 63.61 L 331.05 60.97 L 331.32 60.45 L 343.77 60.10 L 354.67 61.50 L 367.12 66.26 L 376.07 72.64 L 374.90 74.46 L 367.89 80.74 Z M 384.80 96.77 L 381.12 97.22 L 379.95 96.77 L 389.68 89.61 L 398.24 84.87 L 409.14 81.06 L 423.14 79.17 L 436.37 79.99 L 446.49 82.49 L 458.16 88.01 L 465.16 93.23 L 467.68 95.99 L 466.72 96.57 L 440.26 94.09 L 416.92 93.78 L 399.02 94.86 Z M 27.07 486.63 L 42.63 480.11 L 57.41 472.78 L 83.87 457.96 L 111.11 441.03 L 146.90 416.35 L 188.78 384.68 L 227.05 353.61 L 252.69 330.99 L 266.74 317.42 L 278.01 305.31 L 291.95 288.19 L 298.64 278.72 L 306.04 266.40 L 311.49 255.51 L 315.26 246.17 L 317.53 239.17 L 319.92 228.27 L 321.08 218.94 L 321.06 210.38 L 320.04 201.82 L 318.42 194.81 L 315.25 187.03 L 311.19 180.03 L 307.72 175.36 L 302.53 170.13 L 295.53 164.95 L 286.97 160.39 L 276.07 156.55 L 269.07 154.98 L 260.51 153.84 L 248.84 153.69 L 231.72 155.87 L 220.82 158.88 L 212.26 162.07 L 203.81 166.02 L 195.15 171.24 L 186.59 177.15 L 176.64 185.48 L 162.41 200.26 L 153.88 211.15 L 143.79 226.74 L 136.73 239.17 L 125.74 261.73 L 109.38 300.64 L 78.90 379.23 L 79.98 379.55 L 90.87 375.49 L 106.44 367.80 L 123.56 357.64 L 148.46 339.41 L 149.24 339.06 L 149.37 339.55 L 133.67 359.67 L 120.96 373.01 L 107.66 384.68 L 87.69 397.91 L 62.88 436.82 L 44.33 463.27 L 26.62 485.84 Z';
+function icon(name, size, sw, cls) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"${cls ? ` class="${cls}"` : ''}>${ICONS[name]}</svg>`;
+}
+document.querySelectorAll('[data-icon]').forEach(el => { el.outerHTML = icon(el.dataset.icon, el.dataset.size, el.dataset.sw); });
+document.querySelectorAll('[data-raven]').forEach(el => { const s = el.dataset.raven; el.outerHTML = `<svg width="${s}" height="${s}" viewBox="0 0 512 512" aria-hidden="true" focusable="false" style="color: var(--sr-accent); flex-shrink: 0"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="${RAVEN}"/></svg>`; });
+
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('en-US');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let toastTimer = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('is-on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('is-on'), 3200); }
+
+/* ============================================================================
+   THE MARK. A white pigeon standing in a sun, twelve rays around it. Static
+   markup: 12 lines, one circle, the bird in one group, its head in another.
+   The folded wing is a closed teardrop: its rounded leading edge sits at the
+   shoulder behind the breast and its point trails back over the rump, away
+   from the head.
+   ========================================================================== */
+function markSvg(sizeClass) {
+  return `<svg class="sr-awp-mark${sizeClass ? ' ' + sizeClass : ''}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+<g class="sr-awp-rays"><line x1="54.02" y1="37.90" x2="60.98" y2="39.76"/><line x1="48.12" y1="48.12" x2="50.95" y2="50.95"/><line x1="37.90" y1="54.02" x2="39.76" y2="60.98"/><line x1="26.10" y1="54.02" x2="25.06" y2="57.89"/><line x1="15.88" y1="48.12" x2="10.79" y2="53.21"/><line x1="9.98" y1="37.90" x2="6.11" y2="38.94"/><line x1="9.98" y1="26.10" x2="3.02" y2="24.24"/><line x1="15.88" y1="15.88" x2="13.05" y2="13.05"/><line x1="26.10" y1="9.98" x2="24.24" y2="3.02"/><line x1="37.90" y1="9.98" x2="38.94" y2="6.11"/><line x1="48.12" y1="15.88" x2="53.21" y2="10.79"/><line x1="54.02" y1="26.10" x2="57.89" y2="25.06"/></g>
+<circle class="sr-awp-sun" cx="32" cy="32" r="19"/>
+<g class="sr-awp-bird">
+<path class="sr-awp-feet" d="M32.2 43.4V46.6H34.5M36.7 43V46.6H39"/>
+<path class="sr-awp-body" d="M36.6 24.2C34.8 27.4 30.6 28.2 26.8 30.2C23 32.2 20 35.6 16.4 40.4L18.8 43.2C21.6 42 24.4 42 27.2 42.8C31.4 44.4 37 43.8 40.6 40.8C44.6 37.4 46 32 43.8 27.4C43.2 25.8 42.8 24.8 42.6 23.6Z"/>
+<path class="sr-awp-wing" d="M19.6 39.8C24.8 35.8 29.4 32.5 33.6 31.4C37.6 30.4 40.4 32.6 39 35.4C37.2 38.9 29.4 40.7 19.6 39.8Z"/>
+<g class="sr-awp-head"><circle class="sr-awp-body" cx="39.8" cy="22.2" r="4.3"/><path class="sr-awp-body" d="M43.5 20.8L47 22.8L43.5 24.1Z"/><circle class="sr-awp-eye" cx="41" cy="21.4" r="0.95"/></g>
+</g></svg>`;
+}
+
+/* ============================================================================
+   COPY. Every string the feature renders, as the copy module would hold it.
+   ========================================================================== */
+const COPY = {
+  label: 'All-white pigeon reports',
+  about: 'Reports where your species comment describes an all-white pigeon.',
+  numberName: (n, open) => `${fmt(n)} all-white pigeon ${n === 1 ? 'report' : 'reports'}, ${open ? 'hide' : 'show'} ${n === 1 ? 'it' : 'them'}`,
+  heading: 'All-white pigeon reports',
+  count: n => (n === 1 ? '1 report' : `${fmt(n)} reports, newest first`),
+  note: 'Counted from your species comments. A report counts once, however many birds it describes.',
+  scope: "Following this page's county and date filters.",
+  shown: (shown, total) => `${fmt(shown)} of ${fmt(total)} shown`,
+  showNext: n => `Show next ${fmt(n)}`,
+  hide: 'Hide the list',
+  close: 'Close',
+};
+
+/* ============================================================================
+   SAMPLE DATA. Written for this mockup; nothing here is from a real backup.
+   [[ ]] marks the phrase the rule matched. Checklist ids are made up.
+   ========================================================================== */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtDate = iso => { const [y, m, d] = iso.split('-').map(Number); return `${MONTHS[m - 1]} ${d}, ${y}`; };
+const BASE = [
+  { d: '2026-10-03', loc: 'Tom McCall Waterfront Park', hot: true, county: 'Multnomah', id: 'S900000001', t: 'One [[all-white]] bird in with the usual crowd by the fountain. Pink bill, dark eye, not a feather out of place.' },
+  { d: '2026-08-17', loc: 'Pioneer Courthouse Square', hot: false, county: 'Multnomah', id: 'S900000002', t: 'Flock of about thirty on the steps, including one [[completely white]] bird that kept to the edge.' },
+  { d: '2026-05-22', loc: 'Oaks Bottom Wildlife Refuge', hot: true, county: 'Multnomah', id: 'S900000003', t: '[[Albino]]? Could not see the eye color at this distance, but the bill and feet were pale. Same bird as the [[all white]] one here in March, I think.' },
+  { d: '2026-03-09', loc: 'Oaks Bottom Wildlife Refuge', hot: true, county: 'Multnomah', id: 'S900000004', t: '1 [[all white]], the rest ordinary gray and checkered.' },
+  { d: '2026-01-11', loc: 'Fernhill Wetlands', hot: true, county: 'Washington', id: 'S900000005', t: 'Two [[white pigeons]] on the barn roof across the road with the regular flock of forty or so.' },
+  { d: '2025-11-28', loc: 'Westmoreland Park', hot: true, county: 'Multnomah', id: 'S900000006', t: "Counted from the footbridge while the flock circled, so the total is a best effort. Mostly blue-bar and checker birds with a few red ones, plus a single [[pure white]] bird that landed last and stood apart on the light pole for most of ten minutes. No bands that I could see. A Cooper's Hawk came through twice and the white one was always the first to lift and the last to settle, which makes me wonder how long it will last here. Worth checking again next week." },
+  { d: '2025-09-14', loc: 'St. Johns Bridge, east end', hot: false, county: 'Multnomah', id: 'S900000007', t: 'The [[all-white]] bird is still under the bridge, third visit in a row.' },
+  { d: '2025-06-30', loc: 'Tualatin Hills Nature Park', hot: true, county: 'Washington', id: 'S900000008', t: 'Flyover group of nine. One [[totally white]], very easy to pick out against the firs.' },
+  { d: '2025-02-08', loc: 'Laurelhurst Park', hot: true, county: 'Multnomah', id: 'S900000009', t: 'Looked like a [[white dove]] at first, but it was feeding with the pigeons and had the same shape and size.' },
+  { d: '2024-07-19', loc: 'Clackamette Park', hot: true, county: 'Clackamas', id: 'S900000010', t: '[[Entirely white]] bird on the gravel bar with six others.' },
+  { d: '2024-05-04', loc: 'Smith and Bybee Wetlands', hot: true, county: 'Multnomah', id: 'S900000011', t: 'A [[solid white]] bird with the flock on the transmission tower.' },
+  { d: '2024-03-16', loc: 'Kelley Point Park', hot: true, county: 'Multnomah', id: 'S900000012', t: 'Is the pale one an [[albino]]? Too far for a photo.' },
+];
+const MANY = (() => {
+  const out = []; const start = Date.UTC(2026, 9, 3);
+  for (let i = 0; i < 137; i++) {
+    const src = BASE[(i * 5) % BASE.length], place = BASE[(i * 7 + 3) % BASE.length];
+    const dt = new Date(start - i * 6 * 86400000);
+    const d = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+    out.push({ d, loc: place.loc, hot: place.hot, county: place.county, id: 'S' + (301846275 - i * 48211), t: src.t });
+  }
+  return out;
+})();
+const SIGHT = {
+  '': { checklists: 486, individuals: 11204, freq: 33, best: 260, first: '2024-03-02', last: '2026-11-21', all: 486 },
+  Clackamas: { checklists: 21, individuals: 388, freq: 12, best: 46, first: '2024-07-19', last: '2026-09-27', all: 486 },
+  Columbia: { checklists: 6, individuals: 52, freq: 5, best: 14, first: '2025-04-12', last: '2026-06-06', all: 486 },
+  Multnomah: { checklists: 407, individuals: 9716, freq: 44, best: 260, first: '2024-03-02', last: '2026-11-21', all: 486 },
+  Washington: { checklists: 52, individuals: 1048, freq: 14, best: 85, first: '2024-04-27', last: '2026-10-18', all: 486 },
+};
+
+/* ============================================================================
+   STATE
+   ========================================================================== */
+const S = { screen: 'stats', width: 'desktop', theme: 'light', scale: '1', data: '12', view: 'inpage', anim: 'view', hit: 'on', rm: 'off', county: '', open: false, shown: 100 };
+const mount = $('mount'), scroller = $('scroll'), screenEl = $('screen');
+
+function entries() {
+  let list = S.data === '0' ? [] : S.data === '1' ? BASE.slice(0, 1) : S.data === '137' ? MANY : BASE;
+  if (S.screen === 'species' && S.county) list = list.filter(e => e.county === S.county);
+  return list;
+}
+const filtered = () => S.screen === 'species' && !!S.county;
+
+/* -- Shared link drawings (ChecklistLink, HotspotLink, BirdName) ----------- */
+function checklistLink(e) {
+  const label = fmtDate(e.d);
+  return `<a href="#" class="sr-cl" data-mock="checklist ${e.id}" aria-label="${label}: open checklist on eBird (opens in a new tab)">${label}${icon('external', 10, 2.5)}</a>`;
+}
+function place(e) {
+  if (!e.hot) return `<span class="loc sr-wrap-anywhere">${esc(e.loc)}</span>`;
+  const cut = e.loc.lastIndexOf(' ');
+  return `<a href="#" class="sr-hl sr-wrap-anywhere" data-mock="hotspot page" aria-label="Open ${esc(e.loc)} on eBird (opens in a new tab)"><span>${esc(e.loc.slice(0, cut + 1))}</span><span style="display:inline-block">${esc(e.loc.slice(cut + 1))}${icon('external', 10, 2.5, 'sr-inline-glyph')}</span></a>`;
+}
+function birdName(name) {
+  return `<span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link" data-mock="${esc(name)} on Species Detail">${esc(name)}</button><span class="sr-sl"><a href="#" data-mock="eBird species page" aria-label="${esc(name)} on eBird (opens in a new tab)">${icon('globe', 12, 2)}</a><a href="#" data-mock="Birds of the World account" aria-label="${esc(name)} on Birds of the World (opens in a new tab)">${icon('library', 12, 2)}</a></span></span></span>`;
+}
+function commentHtml(t, marked) {
+  return t.split(/\[\[|\]\]/).map((part, i) => (i % 2 && marked ? `<mark class="sr-awp-hit">${esc(part)}</mark>` : esc(part))).join('');
+}
+
+/* -- The feature's drawings ------------------------------------------------ */
+function numberButton(n) {
+  const dialog = S.view === 'dialog';
+  const attrs = dialog ? 'aria-haspopup="dialog"' : `aria-expanded="false" aria-controls="awp-panel-0"`;
+  const glyph = dialog ? icon('list', 16, 2.4, 'sr-awp-num-glyph') : icon('chevron', 16, 2.6, 'sr-awp-num-glyph');
+  return `<button type="button" class="sr-awp-num sr-touch-target" id="awpNum" ${attrs} aria-label="${COPY.numberName(n, false)}">${fmt(n)}${glyph}</button>`;
+}
+function figure(surface) {
+  const n = entries().length;
+  if (!n) return '';
+  if (surface === 'species') {
+    return `<div class="sr-awp sr-awp--species" data-awp><div class="sr-awp-fig">${markSvg('sr-awp-mark--md')}
+      <div class="sr-awp-fig-text"><p class="statlabel sr-awp-label">${COPY.label}</p>${numberButton(n)}</div></div></div>`;
+  }
+  return `<div class="sr-awp" data-awp><div class="sr-awp-fig">${markSvg('')}
+      <div class="sr-awp-fig-text"><p class="sublabel sr-awp-label">${COPY.label}</p>
+        <div class="sr-awp-fig-line">${numberButton(n)}<p class="sr-awp-about">${COPY.about}</p></div>
+      </div></div>
+    <div id="awpSlot"></div></div>`;
+}
+function listHtml() {
+  const all = entries(), vis = all.slice(0, S.shown), marked = S.hit === 'on';
+  return `<ul role="list" class="sr-awp-list">${vis.map(e => `<li class="sr-awp-entry">
+      <div class="sr-awp-meta">${checklistLink(e)}<span class="dot" aria-hidden="true">&middot;</span>${place(e)}</div>
+      <div class="sr-awp-comment sr-wrap-anywhere">${commentHtml(e.t, marked)}</div></li>`).join('')}</ul>`;
+}
+function headHtml() {
+  return `<p class="sr-awp-note">${COPY.note}</p>${filtered() ? `<p class="sr-awp-scope">${COPY.scope}</p>` : ''}`;
+}
+function footHtml(closeLabel) {
+  const total = entries().length, shown = Math.min(S.shown, total), more = total - shown;
+  return `<div class="sr-awp-foot">${more > 0 ? `<span class="sr-awp-foot-status">${COPY.shown(shown, total)}</span><button type="button" class="sr-btn-quiet" data-awp-next>${COPY.showNext(Math.min(100, more))}</button>` : '<span class="sr-awp-foot-status"></span>'}<button type="button" class="sr-btn-quiet" data-awp-close>${closeLabel}</button></div>`;
+}
+function panelHtml(bleed) {
+  const n = entries().length;
+  return `<div class="sr-awp-panel${bleed ? ' sr-awp-panel--bleed' : ''}" id="awp-panel-0" role="region" aria-label="${COPY.heading}">
+    <div class="sr-awp-panel-head"><p class="sr-awp-count">${COPY.count(n)}</p>${headHtml()}</div>
+    <div data-awp-body>${listHtml()}${footHtml(COPY.hide)}</div></div>`;
+}
+function dialogHtml() {
+  const n = entries().length;
+  return `<div class="sr-dlg-root" id="dlgRoot"><div class="sr-dlg sr-awp-dlg" role="dialog" aria-modal="true" aria-labelledby="awp-dlg-title">
+    <div class="sr-awp-dlg-main"><div class="sr-awp-dlg-head"><div><h2 class="sr-dlg-title" id="awp-dlg-title">${COPY.heading}</h2><p class="sr-awp-count">${COPY.count(n)}</p></div>
+      <button type="button" class="sr-awp-x" data-awp-close aria-label="${COPY.close}">${icon('x', 18, 2.2)}</button></div>
+    <div class="sr-awp-dlg-body"><div class="sr-awp-panel-head">${headHtml()}</div><div data-awp-list>${listHtml()}</div></div></div>
+    <div data-awp-foot>${footHtml(COPY.close)}</div></div></div>`;
+}
+
+/* -- Statistics ------------------------------------------------------------ */
+const AVIAN = [['American Avocet', 1], ['American Barn Owl', 1], ['American Bittern', 1], ['American Black Duck', 0], ['American Coot', 1], ['American Crow', 1], ['American Dipper', 1], ['American Flamingo', 0], ['American Golden-Plover', 0], ['American Goldfinch', 1], ['American Goshawk', 0], ['American Herring Gull', 1], ['American Kestrel', 1], ['American Oystercatcher', 0], ['American Pipit', 1], ['American Redstart', 0], ['American Robin', 1], ['American Three-toed Woodpecker', 0], ['American Tree Sparrow', 0], ['American White Pelican', 1], ['American Wigeon', 1], ['American Woodcock', 0]];
+const CALIF = [['California Condor', 0], ['California Gnatcatcher', 0], ['California Gull', 1], ['California Quail', 1], ['California Scrub-Jay', 1], ['California Thrasher', 0], ['California Towhee', 0]];
+const PHOEBE = [['Eastern Phoebe', 0], ['Black Phoebe', 1], ["Say's Phoebe", 1]];
+function nameList(title, items) {
+  const rec = items.filter(i => i[1]).length;
+  return `<div><div class="fl-head"><p class="sublabel">${title}</p><span class="fl-progress" aria-label="${rec} of ${items.length} recorded">${rec} / ${items.length}</span></div>
+    <ul role="list" class="fl-grid">${items.map(([n, r]) => `<li>${r ? `<span class="fl-check" aria-hidden="true">${icon('check', 9, 3.5)}</span>` : '<span class="fl-check fl-check--none" aria-hidden="true"></span>'}<span class="sr-only">${r ? 'Recorded.' : 'Not yet recorded.'}</span>${birdName(n)}</li>`).join('')}</ul></div>`;
+}
+const RAINBOW = [['red', 'Red-tailed Hawk', BASE[11]], ['orange', 'Orange-crowned Warbler', BASE[3]], ['yellow', 'Yellow Warbler', BASE[10]], ['green', 'Green Heron', BASE[5]], ['blue', 'Great Blue Heron', BASE[11]], ['indigo', null, null], ['violet', 'Violet-green Swallow', BASE[4]]];
+function rainbowHtml() {
+  const found = RAINBOW.filter(r => r[1]).length;
+  return `<div><div class="fl-head"><p class="sublabel">Rainbow Connection</p><span class="fl-progress" aria-label="${found} of ${RAINBOW.length} colors found">${found} / ${RAINBOW.length}</span></div>
+    <ul role="list" class="rb-list">${RAINBOW.map(([color, name, at], i) => `<li class="rb-row${name ? ' rb-row--on' : ''}"><span class="rb-dot" aria-hidden="true" style="background: var(--sr-rainbow-${color}); opacity: ${name ? 1 : 0.3}"></span><span class="rb-color">${color}</span>${name
+      ? `<span class="rb-name">${birdName(name)}</span><span class="rb-meta"><a href="#" class="sr-cl" data-mock="checklist" aria-label="${fmtDate('2024-0' + (3 + i) + '-1' + i)}: open checklist on eBird (opens in a new tab)">${fmtDate('2024-0' + (3 + i) + '-1' + i)}${icon('external', 10, 2.5)}</a><span class="rb-loc">${esc(at.loc)}</span></span>`
+      : `<span class="rb-none">no ${color} bird yet</span>`}</li>`).join('')}</ul></div>`;
+}
+const JUMP = ['Life List Totals', 'Top Species', 'Firsts & Milestones', 'Temporal Stats', 'Geographic Stats', 'Effort & Outings', 'Projects', 'Data Quality', 'Highlights & Records', 'Breeding Stats', 'Frivolous Lists'];
+const slug = t => t.toLowerCase().replace(/[^a-z]+/g, '-');
+function statsHtml() {
+  const friv = figure('stats');
+  return `<div class="st-root">
+    <div class="st-head"><div><h2>${icon('stats', 20, 2)}Statistics</h2><p>1,473 checklists &middot; eBird backup: MyEBirdData.csv</p></div>
+      <div class="sr-count-rules"><label class="sr-count-rule"><input type="checkbox">Count all forms</label><label class="sr-count-rule"><input type="checkbox">Count escapees</label></div></div>
+    <nav aria-label="Jump to section" class="st-jump">${JUMP.map(t => `<a href="#" class="sr-touch-target" data-jump="${slug(t)}">${esc(t)}</a>`).join('')}</nav>
+    <div class="card st-card" id="life-list-totals" tabindex="-1"><div class="st-card-head">${icon('stats', 16, 2)}<h3>Life List Totals</h3></div>
+      <div class="st-totals">${[['318', 'Species'], ['1,473', 'Checklists'], ['212', 'Locations'], ['3', 'Years Active'], ['4', 'States/Provinces'], ['2', 'Countries']].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div></div>
+    <div class="mk-gap">Top Species through Data Quality: not drawn in this mockup</div>
+    <div class="card st-card" id="highlights-records" tabindex="-1"><div class="st-card-head">${icon('award', 16, 2)}<h3>Highlights &amp; Records</h3></div>
+      <div class="hl-grid">
+        <div class="hl-tile"><p class="hl-label">Biggest single day</p><p class="hl-value"><a href="#" class="sr-cl" data-mock="checklist S900000013" aria-label="74 species: open checklist on eBird (opens in a new tab)">74 species${icon('external', 11, 2.5)}</a></p><p class="hl-sub">May 9, 2026</p></div>
+        <div class="hl-tile"><p class="hl-label">Longest streak</p><p class="hl-value ac">41 days</p><p class="hl-sub">Apr 2 &ndash; May 12, 2025</p></div>
+        <div class="hl-tile"><p class="hl-label">Longest dry spell</p><p class="hl-value">9 days</p><p class="hl-sub">Dec 21 &ndash; Dec 29, 2024</p></div>
+        <div class="hl-tile"><p class="hl-label">Shannon diversity (H&prime;)</p><p class="hl-value">4.12</p><p class="hl-sub">from numeric counts</p></div>
+      </div></div>
+    <div class="mk-gap">Breeding Stats and Media: not drawn in this mockup</div>
+    <div class="card st-card" id="frivolous-lists" tabindex="-1"><div class="st-card-head">${icon('sparkles', 16, 2)}<h3>Frivolous Lists</h3></div>
+      <p class="sr-count-rule-note">Counts leave out forms that don't count toward a life list, including escapees. This figure always uses countable species, whichever way Count all forms is set.</p>
+      ${nameList('Avian American', AVIAN)}<div class="divider"></div>${nameList('California Dreamer', CALIF)}<div class="divider"></div>${nameList('Phoebe Phanatic', PHOEBE)}
+      <div class="divider"></div><div class="mk-gap">Scrub Jay All Day through Best of the Crest: not drawn in this mockup</div><div class="divider"></div>
+      ${rainbowHtml()}
+      ${friv ? '<div class="divider"></div>' : ''}${friv}</div>
+  </div>`;
+}
+
+/* -- Species Detail, Rock Pigeon ------------------------------------------- */
+function speciesHtml() {
+  const st = SIGHT[S.county], fig = figure('species');
+  const toggle = l => `<button type="button" role="switch" aria-checked="false" class="sr-toggle"><span class="sr-toggle-track"><span class="sr-toggle-knob"></span></span>${l}</button>`;
+  return `<div class="sd-root">
+    <div class="sd-toolbar">${toggle('Show subspecies')}${toggle('Show all forms')}${toggle('Show escapees')}<span class="count">318 species</span></div>
+    <div class="sd-combo" role="combobox" aria-label="Select species" aria-expanded="false" tabindex="0"><span>Rock Pigeon</span>${icon('chevron', 15, 2.2)}</div>
+    <div class="sd-taxtools"><button type="button" class="sr-ssx-toggle" aria-expanded="false"><span class="sr-ssx-tile" aria-hidden="true">${icon('listtree', 12, 2.2)}</span>Subspecies and forms<span class="sr-ssx-count">2 forms</span>${icon('chevron', 13, 2.2)}</button>
+      <button type="button" class="sr-ssx-toggle" aria-expanded="false"><span class="sr-ssx-tile" aria-hidden="true">${icon('network', 12, 2.2)}</span>Splits/Lumps/Renames${icon('chevron', 13, 2.2)}</button></div>
+    <div class="sd-filters"><span class="sd-county${S.county ? ' is-set' : ''}">${icon('mappin', 12, 2)}<select aria-label="County" id="countySel">${['', 'Clackamas', 'Columbia', 'Multnomah', 'Washington'].map(c => `<option value="${c}"${c === S.county ? ' selected' : ''}>${c || 'All Counties'}</option>`).join('')}</select><span class="caret" aria-hidden="true">&#9662;</span></span>
+      <span class="sd-date"><b>From</b> mm/dd/yyyy</span><span class="sd-date"><b>To</b> mm/dd/yyyy</span>
+      ${S.county ? '<button type="button" class="sd-clear" data-clear>Clear filter</button>' : ''}</div>
+    <div class="sd-stack">
+      ${S.county ? `<div class="sd-strip"><span class="sr-min0">${S.county} &middot; ${fmt(st.checklists)} of ${fmt(st.all)} checklists</span><button type="button" class="sd-clear" data-clear>Clear filter</button></div>` : ''}
+      <div class="card card--clip"><div class="sr-sd-summary">
+        <div class="sr-sd-ident"><div class="sd-name">Rock Pigeon</div>
+          <div class="sd-sci"><span>Columba livia</span><span class="sr-sl"><a href="#" data-mock="eBird species page" aria-label="Rock Pigeon on eBird (opens in a new tab)">${icon('globe', 12, 2)}</a><a href="#" data-mock="Birds of the World account" aria-label="Rock Pigeon on Birds of the World (opens in a new tab)">${icon('library', 12, 2)}</a></span></div>
+          <div class="sd-pills"><button type="button" class="sd-pill">${icon('image', 12, 2.2)}Photo</button><button type="button" class="sd-pill">${icon('mic', 12, 2.2)}Audio</button><button type="button" class="sd-pill">${icon('video', 12, 2.2)}Video</button><span class="sd-pill sd-pill--tier"><i></i>Confirmed</span></div></div>
+        ${fig}</div>${fig ? '<div id="awpSlot"></div>' : ''}</div>
+      <div class="sr-two-col">
+        <div class="card card--clip"><div class="sd-sechead"><i>${icon('eye', 14, 2.2)}</i><span>Sightings</span></div><div class="sd-body"><div class="sd-grid2">
+          <div><div class="statlabel">Checklists</div><div class="sd-val">${st.checklists}</div></div>
+          <div><div class="statlabel">Individuals</div><div class="sd-val">${st.individuals}</div></div>
+          <div class="sd-freq"><div class="statlabel">Frequency</div><div class="sd-val ac">${st.freq}%</div><small>of your checklists</small><div class="bar"><i style="width:${st.freq}%"></i></div></div>
+          <div style="grid-column:1 / -1"><div class="statlabel">Personal best</div><a href="#" class="sr-cl sd-val" data-mock="checklist S900000006" aria-label="${st.best}: open checklist on eBird (opens in a new tab)">${st.best}${icon('external', 11, 2.5)}</a></div>
+          <div><div class="statlabel">First seen</div><a href="#" class="sr-cl sd-val sd-val--sm" data-mock="checklist" aria-label="${fmtDate(st.first)}: open checklist on eBird (opens in a new tab)">${fmtDate(st.first)}${icon('external', 10, 2.5)}</a></div>
+          <div><div class="statlabel">Last seen</div><a href="#" class="sr-cl sd-val sd-val--sm" data-mock="checklist" aria-label="${fmtDate(st.last)}: open checklist on eBird (opens in a new tab)">${fmtDate(st.last)}${icon('external', 10, 2.5)}</a></div>
+        </div></div></div>
+        <div class="card card--clip"><div class="sd-sechead"><i>${icon('image', 14, 2.2)}</i><span>Media</span></div><div class="sd-body"><div class="sd-media">
+          <div><i>${icon('image', 11, 2.2)}</i><span>Photos</span><a href="#" class="sr-cl" data-mock="Macaulay Library" aria-label="14 photo on the Macaulay Library (opens in a new tab)">14${icon('external', 10, 2.5)}</a></div>
+          <div><i>${icon('mic', 11, 2.2)}</i><span>Audios</span><a href="#" class="sr-cl" data-mock="Macaulay Library" aria-label="2 audio on the Macaulay Library (opens in a new tab)">2${icon('external', 10, 2.5)}</a></div>
+          <div><i>${icon('video', 11, 2.2)}</i><span>Videos</span><a href="#" class="sr-cl" data-mock="Macaulay Library" aria-label="1 video on the Macaulay Library (opens in a new tab)">1${icon('external', 10, 2.5)}</a></div>
+        </div></div></div>
+      </div>
+      <div class="mk-gap">First of Year through the observation map: not drawn in this mockup</div>
+      <div class="card card--clip"><div class="sd-sechead"><i>${icon('message', 14, 2.2)}</i><span>Comments</span></div>
+        <div class="cm-controls"><div class="cm-filter">${icon('search', 12, 2.5)}<input type="text" placeholder="Filter comments&hellip;" aria-label="Filter comments"></div>
+          <div class="sr-segbar" role="group" aria-label="Sort order"><button type="button" class="sr-segbar-btn" aria-pressed="true">Newest</button><button type="button" class="sr-segbar-btn" aria-pressed="false">Oldest</button></div><span class="cm-count">64 comments</span></div>
+        <div class="cm-row"><div class="sr-awp-meta"><a href="#" class="sr-cl" data-mock="checklist S900000014" aria-label="Nov 21, 2026: open checklist on eBird (opens in a new tab)">Nov 21, 2026${icon('external', 10, 2.5)}</a><span class="dot" aria-hidden="true">&middot;</span>${place(BASE[0])}</div><div class="sr-awp-comment">About sixty on the seawall, two of them banded.</div></div>
+        <div class="cm-row"><div class="sr-awp-meta">${checklistLink(BASE[0])}<span class="dot" aria-hidden="true">&middot;</span>${place(BASE[0])}</div><div class="sr-awp-comment">${commentHtml(BASE[0].t, false)}</div></div>
+        <div class="cm-row"><div class="sr-awp-meta"><a href="#" class="sr-cl" data-mock="checklist S900000015" aria-label="Sep 12, 2026: open checklist on eBird (opens in a new tab)">Sep 12, 2026${icon('external', 10, 2.5)}</a><span class="dot" aria-hidden="true">&middot;</span>${place(BASE[8])}</div><div class="sr-awp-comment">Mostly white bird with a gray head and tail, in with the regulars.</div></div>
+        <button type="button" class="cm-more">${icon('chevron', 13, 2.5)}Show all 64 comments</button></div>
+    </div></div>`;
+}
+
+/* ============================================================================
+   BEHAVIOR
+   ========================================================================== */
+const reduced = () => S.rm === 'on' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+function play(mark) {
+  if (!mark || reduced()) return;
+  mark.classList.remove('sr-awp-mark--play');
+  void mark.getBoundingClientRect();
+  mark.classList.add('sr-awp-mark--play');
+}
+document.addEventListener('animationend', e => {
+  if (e.animationName === 'sr-awp-rays') { const m = e.target.closest('.sr-awp-mark'); if (m) m.classList.remove('sr-awp-mark--play'); }
+});
+/* The approved trigger: one play when the figure first comes into view while
+   its tab is showing (once per mount of the figure), and one more on each
+   press that opens the list. One observer, disconnected once it has fired. */
+let io = null;
+function watchMark() {
+  if (io) io.disconnect();
+  const mark = mount.querySelector('[data-awp] .sr-awp-mark');
+  if (!mark || S.anim !== 'view') return;
+  io = new IntersectionObserver(list => { if (list.some(x => x.isIntersecting)) { play(mark); io.disconnect(); } }, { root: scroller, threshold: 0.9 });
+  io.observe(mark);
+}
+function scrollToFigure() {
+  const el = mount.querySelector('[data-awp]');
+  /* With no figure, Statistics shows where it would have been: the foot of Frivolous Lists. */
+  if (!el) { scroller.scrollTop = S.screen === 'stats' ? scroller.scrollHeight : 0; return; }
+  const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  /* A figure already inside the first screenful (Species Detail) stays at the top of the page. */
+  scroller.scrollTop = top + el.offsetHeight < scroller.clientHeight * 0.85 ? 0 : Math.max(0, top - Math.min(150, scroller.clientHeight * 0.28));
+}
+
+function renderNav() {
+  const TABS = [['weather', 'Weather', 'weather'], ['stats', 'Statistics', 'stats'], ['map', 'Map Explorer', 'map'], ['species', 'Species Detail', 'book'], ['calendar', 'Calendar', 'calendar'], ['targets', 'Targets', 'target'], ['multimedia', 'Multimedia', 'images'], ['breeding', 'Breeding Codes', 'dna'], ['family', 'Family Tree', 'network'], ['hotspots', 'Hotspot Reports', 'mappinned'], ['checklists', 'Checklists', 'clipboard'], ['lifelists', 'Life Lists', 'listchecks'], ['comparer', 'List Comparer', 'comparer'], ['named', 'Named Birds', 'tag']];
+  const row = ([id, label, ic]) => `<button type="button" class="sr-nav-item${id === S.screen ? ' sr-nav-item--active' : ''}" data-nav="${id}">${icon(ic, 15, 2.25)}<span>${label}</span></button>`;
+  $('navDesktop').innerHTML = TABS.map(row).join('') + '<hr class="sr-nav-sep" aria-hidden="true">' + `<button type="button" class="sr-nav-item" data-nav="settings">${icon('settings', 15, 2.25)}<span>Settings</span></button>`;
+  $('navPhone').innerHTML = TABS.slice(0, 4).map(([id, label, ic]) => `<button type="button" class="sr-navbar-cell${id === S.screen ? ' sr-navbar-cell--active' : ''}" data-nav="${id}" aria-label="${label}"><span class="sr-navbar-glyph">${icon(ic, 20, 2)}</span><span class="sr-navbar-label" aria-hidden="true">${label}</span></button>`).join('')
+    + `<button type="button" class="sr-navbar-cell" data-nav="more" aria-label="More destinations"><span class="sr-navbar-glyph">${icon('more', 20, 2)}</span><span class="sr-navbar-label" aria-hidden="true">More</span></button>`;
+}
+
+function render(opts) {
+  closeDialog(true);
+  S.open = false; S.shown = 100;
+  mount.innerHTML = S.screen === 'stats' ? statsHtml() : speciesHtml();
+  renderNav();
+  if (!opts || opts.scroll !== false) scrollToFigure();
+  /* A filter change that keeps the figure on screen does not remount it in the
+     app, so it does not play again; only a figure that newly appears is watched. */
+  if (!opts || !opts.keepMark) watchMark();
+}
+
+/* The view, in the page. Rendered only while open; focus stays on the number,
+   which carries aria-expanded. Closing from the foot returns focus to it. The
+   press that opens it plays the row's pigeon once more; nothing scrolls. */
+function setPanel(open, focusNumber, quiet) {
+  const num = $('awpNum'), slot = $('awpSlot');
+  if (!num || !slot) return;
+  S.open = open; if (open) S.shown = 100;
+  slot.innerHTML = open ? panelHtml(S.screen === 'species') : '';
+  num.setAttribute('aria-expanded', String(open));
+  num.setAttribute('aria-label', COPY.numberName(entries().length, open));
+  if (open && !quiet) play(mount.querySelector('[data-awp] .sr-awp-mark'));
+  if (focusNumber) num.focus();
+}
+function showNext(container) {
+  const before = Math.min(S.shown, entries().length);
+  S.shown += 100;
+  if (container.matches('.sr-awp-dlg')) {
+    container.querySelector('[data-awp-list]').innerHTML = listHtml();
+    container.querySelector('[data-awp-foot]').innerHTML = footHtml(COPY.close);
+  } else {
+    container.querySelector('[data-awp-body]').innerHTML = listHtml() + footHtml(COPY.hide);
+  }
+  const next = container.querySelector('[data-awp-next]');
+  const firstNew = container.querySelectorAll('.sr-awp-entry')[before];
+  (next || (firstNew && firstNew.querySelector('a')) || container).focus();
+}
+
+/* The view, as a dialog. One close path for Escape, the backdrop and both
+   Close controls; the page behind does not scroll while it is open; focus is
+   trapped inside and returns to the number. */
+let dlgOpen = false;
+function openDialog() {
+  $('dlgHost').innerHTML = dialogHtml();
+  const root = $('dlgRoot');
+  dlgOpen = true; S.shown = 100;
+  screenEl.classList.add('mk-locked');
+  void root.getBoundingClientRect();
+  root.classList.add('sr-dlg-root--open');
+  root.querySelector('.sr-awp-x').focus();
+  play(mount.querySelector('[data-awp] .sr-awp-mark'));
+}
+function closeDialog(instant) {
+  const root = $('dlgRoot');
+  if (!root) return;
+  dlgOpen = false;
+  screenEl.classList.remove('mk-locked');
+  if (instant) { $('dlgHost').innerHTML = ''; return; }
+  root.classList.remove('sr-dlg-root--open'); root.classList.add('sr-dlg-root--closing');
+  setTimeout(() => { $('dlgHost').innerHTML = ''; }, 130);
+  const num = $('awpNum'); (num || $('sr-main')).focus();
+}
+document.addEventListener('keydown', e => {
+  if (!dlgOpen) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeDialog(); return; }
+  if (e.key !== 'Tab') return;
+  const f = [...$('dlgRoot').querySelectorAll('button, a[href]')];
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  else if (!$('dlgRoot').contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+});
+
+screenEl.addEventListener('click', e => {
+  const t = e.target;
+  if (t.id === 'dlgRoot') { closeDialog(); return; }
+  const num = t.closest('#awpNum');
+  if (num) { if (S.view === 'dialog') openDialog(); else setPanel(!S.open, false); return; }
+  const next = t.closest('[data-awp-next]');
+  if (next) { showNext(next.closest('.sr-awp-dlg, .sr-awp-panel')); return; }
+  const close = t.closest('[data-awp-close]');
+  if (close) { if (dlgOpen) closeDialog(); else setPanel(false, true); return; }
+  if (t.closest('[data-clear]')) { S.county = ''; render({ scroll: false }); $('countySel').focus(); return; }
+  const nav = t.closest('[data-nav]');
+  if (nav) { const id = nav.dataset.nav; if (id === 'stats' || id === 'species') setOpt('screen', id); else toast('Only Statistics and Species Detail are drawn in this mockup.'); return; }
+  const jump = t.closest('[data-jump]');
+  if (jump) { e.preventDefault(); const el = $(jump.dataset.jump); if (el) { scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 16; el.focus({ preventScroll: true }); } else toast('That section is not drawn in this mockup.'); return; }
+  const mock = t.closest('[data-mock]');
+  if (mock) { e.preventDefault(); toast(`In the app this opens the ${mock.dataset.mock}.`); }
+});
+screenEl.addEventListener('change', e => {
+  if (e.target.id !== 'countySel') return;
+  S.county = e.target.value;
+  const wasOpen = S.open && S.view === 'inpage', had = !!$('awpNum');
+  render({ scroll: false, keepMark: had });
+  /* A filter change that leaves the figure above zero keeps the list open on
+     the new entries; one that takes it to zero closes it (schema 8.4). */
+  if (wasOpen && entries().length) setPanel(true, false, true);
+  $('countySel').focus();
+  if (!entries().length) toast('No counted report in this county: the page shows nothing about the figure, and holds no space for it.');
+});
+
+/* -- Toolbar --------------------------------------------------------------- */
+function applyChrome() {
+  document.documentElement.dataset.theme = S.theme;
+  document.documentElement.style.setProperty('--sr-text-scale', S.scale);
+  document.documentElement.classList.toggle('mk-rm', S.rm === 'on');
+  const phone = S.width !== 'desktop';
+  screenEl.classList.toggle('mk-phone', phone);
+  screenEl.dataset.w = S.width;
+  $('stage').classList.toggle('is-phone', phone);
+}
+function setOpt(opt, v) {
+  S[opt] = v;
+  document.querySelectorAll(`.mk-seg[data-opt="${opt}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  if (opt === 'screen') S.county = '';
+  applyChrome();
+  if (opt === 'theme' || opt === 'rm') return;
+  if (opt === 'hit') { const wasOpen = S.open; const wasDlg = dlgOpen; if (wasOpen) { $('awpSlot').querySelector('[data-awp-body]').innerHTML = listHtml() + footHtml(COPY.hide); } if (wasDlg) $('dlgRoot').querySelector('[data-awp-list]').innerHTML = listHtml(); return; }
+  render();
+  if (opt === 'data' && v === '0') toast('No matching reports: nothing about the figure is drawn on either tab, and no space is held for it.');
+}
+function replay() {
+  const marks = [...document.querySelectorAll('.sr-awp-mark')];
+  if (!marks.length) { toast('No figure is drawn in this state, so there is no pigeon to play.'); return; }
+  marks.forEach(play);
+  if (reduced()) toast('Reduced motion is on: the pigeon holds its still frame.');
+}
+document.querySelector('.mk-bar').addEventListener('click', e => {
+  const b = e.target.closest('.mk-seg button');
+  if (b) setOpt(b.parentElement.dataset.opt, b.dataset.v);
+});
+$('mkReplay').addEventListener('click', replay);
+$('mkFind').addEventListener('click', () => { scrollToFigure(); replay(); });
+
+/* A real phone opening this page gets the phone tier full bleed, no frame. */
+if (window.innerWidth <= 520) { document.documentElement.classList.add('mk-fluid'); S.width = '390'; document.querySelectorAll('.mk-seg[data-opt="width"] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === '390'))); }
+/* Review links may preset any option: design.html#screen=species&theme=dark */
+location.hash.slice(1).split('&').forEach(kv => { const [k, v] = kv.split('='); if (k in S && v) { S[k] = decodeURIComponent(v); document.querySelectorAll(`.mk-seg[data-opt="${k}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S[k]))); } });
+applyChrome();
+render();
+</script>
+</body>
+</html>

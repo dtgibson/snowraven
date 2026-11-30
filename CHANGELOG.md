@@ -2,6 +2,18 @@
 
 All notable changes to SnowRaven are documented here.
 
+## [1.0.78] - 2026-11-28
+
+### Added
+- **All-white pigeon reports, on Statistics and on the Rock Pigeon view in Species Detail.** A number counts your Rock Pigeon reports whose species comment describes an all-white bird: all white (with a space or a hyphen), white made stronger by a word such as totally, completely or pure, albino, or a white pigeon or white dove. A weakening word just before the phrase (such as mostly or partly), white naming a part or a pattern, and leucistic by itself do not count. It counts reports, not birds, and reads English phrasing in species comments only. On Statistics it is the last item in Frivolous Lists and covers your whole backup; on Species Detail it sits in the Summary card and follows Show subspecies and the county and date filters. Pressing the number lists the counted reports under it, newest first, each with its date linked to its checklist, the place and the whole comment with the counted phrase underlined. A small white pigeon in a sunburst plays beside the number when it first comes into view and each time the list opens, and holds still when your device is set to reduce motion. When no comment counts, nothing about it is shown. Nothing is stored and nothing is looked up online.
+
+### Internal
+- The comment scan is one forward pass with no regular expression, reading at most 4,096 characters of each comment, and is declared in `.claude/rules/security.md`, whose paths gain the feature's modules and two existing ones its declaration relies on (`lib/formatDate.ts` and `components/speciesDetail/ui.tsx`); `ui.md` and `bird-names.md` gain the copy and scan modules.
+- A browser check for the figure, `website/tools/verify/verify-all-white-pigeon.mjs`, joins the real-engine gate with a 480 s budget, and the Frontend job's bound rises from 160 to 170 minutes.
+- Two stylesheet guards (`AlertsInboxEntry.test.tsx`, `TabNav.test.tsx`) skip `@keyframes` blocks, which hold keyframe stops rather than selectors.
+- A code comment in `BirdingStats.tsx` names a made-up checklist id in place of a real one.
+- The F-Droid changelog for this release is three identical files (`10000781.txt`, `10000782.txt`, `10000784.txt`), and the in-repo F-Droid recipe names 1.0.78.
+
 ## [1.0.77] - 2026-11-23
 
 1.0.76 was tagged but never released: no Mac, Windows, Android or App Store build of it went out. 1.0.77 carries everything listed under 1.0.76 below, the Family Tree tab and maps on phones included, with these changes to the Family Tree made before its first release.

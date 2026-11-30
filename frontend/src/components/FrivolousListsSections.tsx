@@ -1,7 +1,8 @@
 // The Frivolous Lists section — eight playful, self-completing collections at the
 // bottom of the Statistics page (Avian American, California Dreamer, Phoebe Phanatic,
 // Scrub Jay All Day, Crow Pro / Raven Maven, the grouped Heron is Carin' and Best of
-// the Crest, and Rainbow Connection). Pure presentation over computeFrivolousLists; species names render
+// the Crest, and Rainbow Connection), then the all-white pigeon figure as the
+// section's last item (all-white-pigeon-stat, D-55). Pure presentation over computeFrivolousLists; species names render
 // through BirdName, the Rainbow first-sighting dates through ChecklistLink. Kept
 // out of BirdingStats.tsx to keep that file manageable (the MediaStatsSections
 // pattern). No charts here, so no recharts test caveat applies.
@@ -19,6 +20,8 @@ import { computeFrivolousLists } from '../lib/frivolousLists'
 import type { NameListResult, GroupedListResult, RainbowEntry, SpeciesTick } from '../lib/frivolousLists'
 import type { ObservationEntry } from '../types'
 import { COUNT_RULE_SENTENCE, COUNT_RULE_SENTENCE_NO_ESCAPEES, ALWAYS_COUNTABLE_NOTE } from '../lib/exoticCopy'
+import { allWhitePigeonReports } from '../lib/allWhitePigeon'
+import { AllWhitePigeonFigure } from './AllWhitePigeonFigure'
 
 interface Props {
   observations: ObservationEntry[]
@@ -28,6 +31,10 @@ interface Props {
   /** Normalized names classified eBird Exotic: Escapee. Applied unconditionally
    *  (FR-36); an empty set is a no-op. */
   excludedNames: ReadonlySet<string>
+  /** The tab's reload has landed for the file now stored (all-white-pigeon-stat
+   *  schema 7.4): the all-white pigeon figure draws nothing while it is false.
+   *  Absent reads as false, the fail-safe side: no figure. */
+  allWhiteFresh?: boolean
 }
 
 const HEAD_ROW: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }
@@ -190,12 +197,18 @@ function RainbowList({ rows, complete, codeFor, hasEntryFor, onOpenSpecies, isHo
   )
 }
 
-export function FrivolousListsSections({ observations, codeFor, hasEntryFor, onOpenSpecies, excludedNames }: Props) {
+export function FrivolousListsSections({ observations, codeFor, hasEntryFor, onOpenSpecies, excludedNames, allWhiteFresh = false }: Props) {
   // The escapee exclusion applies UNCONDITIONALLY here, independent of the
   // Statistics "Count escapees" toggle, exactly as these lists already ignore
   // the include-spuh toggle (FR-36, QA-41).
   const data = useMemo(() => computeFrivolousLists(observations, excludedNames), [observations, excludedNames])
   const { isHotspot } = useHotspotSet()
+  // All-time over the whole backup, untouched by the tab's two switches and by
+  // the escapee check (FR-11, D-09): `observations` is `effectiveObs`, which
+  // depends on neither. Memoized on the array, with a verdict per parsed entry
+  // beneath it, so a re-render scans nothing (schema 7.1, D-40).
+  const allWhite = useMemo(() => allWhitePigeonReports(observations), [observations])
+  const allWhiteShown = allWhiteFresh && allWhite.length > 0
   return (
     <>
       {/* Where a count reflects a count rule, the surface makes the rule legible.
@@ -221,6 +234,10 @@ export function FrivolousListsSections({ observations, codeFor, hasEntryFor, onO
       <GroupedNameList title="Best of the Crest" list={data.bestOfTheCrest} codeFor={codeFor} hasEntryFor={hasEntryFor} onOpenSpecies={onOpenSpecies} />
       <Divider />
       <RainbowList rows={data.rainbowConnection.rows} complete={data.rainbowConnection.complete} codeFor={codeFor} hasEntryFor={hasEntryFor} onOpenSpecies={onOpenSpecies} isHotspot={isHotspot} />
+      {/* At zero the divider and the item are both absent, and the card ends
+          with Rainbow Connection exactly as before (FR-13, D-49). */}
+      {allWhiteShown && <Divider />}
+      <AllWhitePigeonFigure entries={allWhite} fresh={allWhiteFresh} filtered={false} isHotspot={isHotspot} surface="statistics" />
     </>
   )
 }
