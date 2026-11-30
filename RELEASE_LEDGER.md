@@ -246,10 +246,10 @@ The entries below are the text as it stood in `CLAUDE.md`, split per ship and ot
 
 ### 1.0.79 SHIP (2026-11-30)
 
-**ENTRY FROM THE 1.0.79 SHIP (2026-11-30 UTC and PST): TestFlight build VALID, record not yet created, awaiting the user's device check.** 1.0.78 is RESOLVED (above), so nothing is in review and no rollup or deferral is needed.
+**ENTRY FROM THE 1.0.79 SHIP (2026-11-30 UTC and PST): TestFlight build VALID; the user's device check reported a problem; no version record created; disposition pending.** 1.0.78 is RESOLVED (above), so nothing is in review.
 - **The build:** exactly one build on the new 1.0.79 train: **1.0.79 (1.0.79.1), delivery and build id `269851c5-5323-4dca-81a0-a2e5463d61e2`**, `VALID` (read at 19:11:51 UTC), min OS 16.0, `usesNonExemptEncryption` false. `altool` uploaded it from 19:07:00 to 19:08:02 UTC (11:08 PST), with `--validate-app` clean before it (19:02:38 to 19:03:21 UTC), from the archive built on the release commit `4bc0391b` (tag `v1.0.79`) before any push, with Xcode 27.2 against the iOS 27.2 SDK; the uploaded IPA's SHA-256 is `77d5ae7367c6482b5a49655472957b775420cd1e55106e911af49ae50b518bee`.
-- **No version record is created and nothing is submitted yet:** the user's iPhone check of this exact build comes first (CLAUDE.md, Versioning). The record's What's New will be the approved sentence the three F-Droid files hold, without their newline (90 characters).
-- **The read before the record (19:15 UTC, GET only):** 40 version records, all `READY_FOR_SALE`, the newest 1.0.78; the review submission listing returned 10, all `COMPLETE` (the 1.0.78 reconciliation counted 11; not reconciled here).
+- **The user's device check (2026-11-30, family-tree-unseen-branches D-98):** build 1.0.79 (1) was uploaded at 19:08 UTC (delivery `269851c5-5323-4dca-81a0-a2e5463d61e2`) and read `VALID`; the user's check of it on their iPhone reported a problem, not yet described. **No version record is created and nothing is submitted.** The disposition is pending the report: a 1.0.80 on every platform with 1.0.79 rolled up, a second TestFlight build of 1.0.79, or 1.0.79 resumed as is. It is written in this ledger when decided.
+- **The read after the upload (19:15 UTC, GET only):** 40 version records, all `READY_FOR_SALE`, the newest 1.0.78; the review submission listing returned 10, all `COMPLETE` (the 1.0.78 reconciliation counted 11; not reconciled here).
 
 ## Android (GitHub APK and F-Droid)
 
