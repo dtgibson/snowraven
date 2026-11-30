@@ -1915,7 +1915,12 @@ function toggle(n) {
   if (wasFit && T.k < T.M.L) { T.k = 0; setK(kFit()); } else { T.k = clamp(T.k, kFit(), T.M.kMax); T.atFit = T.k === kFit(); sizePlane(); box.scrollTop = Math.max(0, T.M.padTop + n.first * T.k - before); }
   render(); renderReadout(false);
 }
-function expandAll(open) { T.exp.clear(); if (open) for (const [id, n] of MODEL.byId) if (n.kids) T.exp.add(id); assignSlots(); T.k = 0; setK(open ? kFit() : T.M.kMax); box.scrollTop = 0; render(); renderReadout(false); }
+/* Expand all and Collapse all both land at full zoom from the top, where a
+   press on a branch has room to draw what it opens (2026-11-30,
+   family-tree-unseen-branches D-99; Expand all used to land at the fit). Fit
+   is the one-press overview of the whole tree. The selection is kept and the
+   tree is not scrolled to it. */
+function expandAll(open) { T.exp.clear(); if (open) for (const [id, n] of MODEL.byId) if (n.kids) T.exp.add(id); assignSlots(); T.k = 0; setK(T.M.kMax); box.scrollTop = 0; render(); renderReadout(false); }
 /* The arrival state, at full zoom from the top. Wide: every branch open, so
    the first thing read is species by name. Narrow: orders open to families.
    It is set once, and again only by Reset: a change of form, of text size or
