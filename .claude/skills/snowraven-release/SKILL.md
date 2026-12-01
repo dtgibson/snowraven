@@ -21,6 +21,13 @@ instructions below.
 
 Moved verbatim from CLAUDE.md's release sections (2026-08-26, /doctor context cleanup) so the mechanics load at ship time instead of riding every session. The always-resident rules stay in CLAUDE.md's `## Versioning` section: bump BOTH version files, changelog on every bump, the dev-only exemption, run `release.sh` (never `gh release create`), the updater relaunch contract, the all-platforms rhythm, the cross-platform Rust deps rule, and the opaque iOS icon rule. Everything below is the how.
 
+### Two ships at once (two sessions on one `main`; 1.0.80 and 1.0.81)
+
+- **Order every push to `main`, records pushes included.** `pipeline.yml`'s `cancel-in-progress` group cancels the run in progress on `main` at the next push, so a records-only commit from one session cancels the other's run of record. While another session's run of record is in progress, commit locally and push only after it reads green, rebased onto that session's `main` (family-tree-unseen-branches D-104, D-107).
+- **One `./release.sh` and one iOS archive build at a time on this Mac.** `release.sh` shares `~/.snowraven-build` across every checkout (macOS section below), and the iOS builds share the swift shim folder `/tmp/xcshim` (iOS section) and the CPU: 1.0.80's `release.sh` started at a one-minute load of 271 beside another session's iOS build. Check for the other session's build before starting either.
+- **A version number two builds planned goes to the build the user directed to ship it first; the other renumbers** and says so in its records (D-106: an Improve build gave up 1.0.80 and follows as 1.0.81).
+- **One iPhone check can cover two versions only while the earlier one has no App Store record.** The earlier version's VALID TestFlight build then rolls up into the later one in `RELEASE_LEDGER.md` and stays the fallback if the later version is delayed. It is the user's choice, asked in the run that ships; a relay from the other session is not the user's word (D-106).
+
 ### macOS desktop (`release.sh`)
 
 - **macOS ships a UNIVERSAL binary (v0.5.5+).** `release.sh` builds `--target universal-apple-darwin`, so one DMG (`SnowRaven_<ver>_universal.dmg`) and one updater bundle (`SnowRaven.app.tar.gz`) run on both Apple Silicon and Intel. With an explicit `--target`, Tauri nests the bundle under the target triple — `$CARGO_TARGET_DIR/universal-apple-darwin/release/bundle/...`, not `release/bundle/...`. The build needs BOTH Rust targets installed (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`); `release.sh` preflights this and aborts with the install command if either is missing.

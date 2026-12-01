@@ -786,7 +786,12 @@ italic at 0.71875rem `--sr-text-gray`.
   threshold stays under the list's width at 100% text on the narrowest phone the
   user approved, so the forms change only at larger text or at the widths named
   above, and both are checked by a real-engine leg that counts words broken
-  inside a word that fits its row. The Family Tree table (`.sr-ft-list`,
+  inside a word that fits its row. **A block that fills in over several frames**
+  shows the rows it has and nothing in place of the rest (no spinner, no
+  placeholder rows, `aria-busy` while it is short), plays its entrance motion
+  on its first step only, and while rows are off screen the page height is an
+  estimate from each block's row count, accepted on two conditions: no jump
+  under a scrollbar drag, and Find lands on its row. The Family Tree table (`.sr-ft-list`,
   `@container sr-ft-list`) is the exemplar.
 - **A hovered or selected row needs no color swap for its quieter text.** Since
   1.0.81 `--sr-text-gray` clears 4.5:1 on the hover fill (`--sr-surface-subtle`,
@@ -794,6 +799,34 @@ italic at 0.71875rem `--sr-text-gray`.
   4.64:1), so the Family Tree's 1.0.77 swap to `--sr-text-muted` under the
   pointer was retired (sci-name-contrast-docs-tauri D-03). Every piece of text
   on a hovered row is still read against 4.5:1 in both themes.
+- **What is not the user's, drawn in place beside what is (a set-back state).**
+  Where a view can show the rest of a known set around the user's own entries
+  (the whole classification around their list), the rest is drawn in its place
+  and set back three ways at once, never by color alone: its names, second
+  names and figures in `--sr-text-muted`, at regular weight
+  (400, where the user's own are 500 to 700, zeros unbolded), and with a dashed
+  line wherever a line leads to it (a branch, a leader, a count's edge, the
+  active path over it); the dashes reinforce and keep the existing lines' token.
+  Its state is said in words wherever a row has room ("Not on this list" at a
+  row's end, and in place of a genus line's count) and in every accessible name
+  (", not on this list"); an empty branch says it with its zero ("0 of
+  {world}") and adds no word. The phrase stays true under every filter, so it
+  never says "unseen". An active set-back node takes the same fill and ring as
+  any node and keeps its quiet name, stepping up in weight only. A folded count
+  says how many of what it stands for are the user's ("{seen} of {m} species").
+  It is a remembered display choice, off by default, that changes none of the
+  view's figures, and nothing is minted for it. The Family Tree's Show the rest
+  of the tree (`.is-off` on `.sr-ft-node`, `.sr-ft-sp`, `.sr-ft-frow`) is the
+  exemplar.
+- **A zoomable surface's bulk controls land where the next press can be read.**
+  Expand all, Collapse all and Reset land at full zoom from the top, and Fit is
+  the one control that shows the whole surface. No control that changes what is
+  drawn leaves the view at a zoom where a press on what it shows has no room to
+  draw its result: at the fit of a large expanded tree a branch opened or closed
+  draws nothing, and on a phone the presses read as dead. Expand all keeps the
+  selection and does not scroll to it, as Collapse all does; Reset alone clears
+  it. The Family Tree's tree (`components/familyTree/FamilyTreeDiagram.tsx`) is
+  the exemplar.
 
 - **An expensive answer the app must go and FETCH is a thing you run, not a number
   that appears.** Where a section's figure costs thousands of provider requests, it
