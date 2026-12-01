@@ -223,9 +223,10 @@ definition of "collect" and none changing the answer:
 
 - **Exotic escapee provenance (v0.5.87):** the Statistics tab's Count
   escapees rule sends a small covering subset of the user's own checklist IDs
-  to eBird, with the user's own key, only when the user turns it on; the
-  answer is cached on the device. Device-to-provider, user-initiated, nothing
-  reaches the developer.
+  to eBird, with the user's own key; it starts on its own when the Statistics
+  tab opens with a key set and the stored answers do not cover every species.
+  The answer is cached on the device. Device-to-provider, nothing reaches the
+  developer.
 - **Hotspot Recent activity coloring (v0.5.92):** per-hotspot recent species
   counts fetched from eBird with the user's own key, opt-in, bounded, cached
   on the device for six hours. Same posture.
