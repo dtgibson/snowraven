@@ -63,6 +63,13 @@ describe('control names match the controls', () => {
     expect(TARGETS).toContain(bold(copy.THRESHOLD_CONFIRMED))
   })
 
+  it('the picker\'s remembered county is SnowRaven\'s to remember, never "on this device" (it goes through the storage seam, so a self-hosted install keeps it on its server; idea 479b925e)', () => {
+    const picker = TARGETS.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-Z*])/).filter(x => x.includes('county you last chose'))
+    expect(picker, 'the sentence that says the county is remembered').toHaveLength(1)
+    expect(picker[0]).toContain('SnowRaven remembers the county you last chose')
+    expect(picker[0]).not.toMatch(/on (this|your) device/)
+  })
+
   it('the bar-chart section and its actions', () => {
     for (const s of [copy.FILE_SECTION_LABEL, copy.ADD_FILE, copy.REPLACE_FILE, copy.REMOVE_FILE, copy.SHOW_UNMATCHED, copy.ADD_FILE_DETAIL_ACTION]) {
       expect(TARGETS, s).toContain(bold(s))

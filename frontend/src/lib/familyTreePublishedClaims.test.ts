@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs'
 import { DEFAULT_TAB_ORDER, TAB_LABELS } from './tabLayout'
 import { SWITCH_LABELS, EVERYWHERE_LABEL, REGION_CONTROL_LABEL } from './lifeListsCopy'
 import { OPEN_TREE_LABEL, COLLAPSE, COLLAPSE_ALL, EXPAND, EXPAND_ALL, FIT, FOCUS, KIND_COPY, MEDIA_LABEL, NOT_PLACED_HEADING, RESET, SORT_LABEL, VIEW_LABELS, YEAR_LABEL } from './familyTreeCopy'
-import { EMPTY_FILTERED, NOT_ON_LIST_LABEL, OFF_LIST_FILTER_NOTE, REST_OF_TREE_LABEL, countOnListParts, expandAllLimit, genusOnList } from './familyTreeCopy'
+import { EMPTY_FILTERED, NOT_ON_LIST_LABEL, OFF_LIST_FILTER_NOTE, READOUT_LABEL, REST_OF_TREE_LABEL, countOnListParts, expandAllLimit, genusOnList } from './familyTreeCopy'
 import { BOW_FAMILY_LINK_VERIFIED, ML_FAMILY_LINK_VERIFIED } from './familyTreeLinks'
 import { DEFAULT_NAMES, FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_OFF_LIST_SETTING, FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING, defaultViewFor } from './familyTreeSettings'
 
@@ -229,5 +229,43 @@ describe('Show the rest of the tree, in ACCESSIBILITY.md (FR-43, QA-37)', () => 
     expect(tab).toContain('aria-describedby={expandAllWithheld ? limitId : undefined}')
     expect(tab).toContain('onClick={expandAllWithheld ? undefined : expandAll}')
     expect(tab).toMatch(/const expandAllWithheld = model !== null && model\.offList === true && !tableSkipsOffscreenLayout\(\)/)
+  })
+})
+
+// sci-name-contrast-docs-tauri (ROADMAP, family-rollups-and-tree item 1): the
+// statement's Family Tree paragraph, held to the code that draws the tree. It
+// reads the paragraph by its opener and asserts it exists before checking it.
+describe('the Family Tree\'s keyboard model, in ACCESSIBILITY.md', () => {
+  const A11Y_RAW = readFileSync(new URL('../../../ACCESSIBILITY.md', import.meta.url), 'utf8')
+  const para = (A11Y_RAW.split('\n\n').find(b => b.startsWith('**The Family Tree.**')) ?? '').replace(/\s+/g, ' ')
+  const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  const diagram = strip(readFileSync(new URL('../components/familyTree/FamilyTreeDiagram.tsx', import.meta.url), 'utf8'))
+  const layout = strip(readFileSync(new URL('./familyTreeLayout.ts', import.meta.url), 'utf8'))
+  it('the paragraph exists and states the one-stop tree, its keys, the readout and the phone still', () => {
+    expect(para, 'ACCESSIBILITY.md has a "**The Family Tree.**" paragraph').not.toBe('')
+    expect(para).toContain('the tree itself is the one thing Tab reaches')
+    expect(para).toContain('`aria-activedescendant`')
+    for (const keys of ['Up and Down', 'Home and End', 'Right opens a closed branch', 'Left moves to the branch above', 'Enter or Space', 'plus, minus and zero']) {
+      expect(para, keys).toContain(keys)
+    }
+    expect(para).toContain(`a region named "${READOUT_LABEL}"`)
+    expect(para).toContain('it is not a live region')
+    expect(para).toContain(`**${OPEN_TREE_LABEL}**`)
+    expect(para).not.toMatch(/\b\d+ (tab stops|keys|items)\b/)
+  })
+  it('the tree draws it so: one role="tree" with the only tab stop and aria-activedescendant, items with no tab stop of their own', () => {
+    expect(diagram).toMatch(/role="tree"\s+aria-label=\{TREE_LABEL\}[\s\S]{0,400}aria-activedescendant=[\s\S]{0,300}tabIndex=\{still \? undefined : 0\}/)
+    const item = diagram.slice(diagram.indexOf('role="treeitem"'), diagram.indexOf('role="treeitem"') + 900)
+    for (const attr of ['aria-level=', 'aria-expanded=', 'aria-selected=', 'aria-setsize=', 'aria-posinset=', 'aria-label=']) expect(item, attr).toContain(attr)
+    expect(item).not.toContain('tabIndex')
+  })
+  it('the keys are the ones the tree acts on, and the readout is a named region with no live semantics', () => {
+    expect(layout).toMatch(/const MOVE_KEYS = new Set\(\['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', ' ', 'Home', 'End'\]\)/)
+    expect(layout).toContain("if (key === '+' || key === '=') return { kind: 'zoom', dir: 1 }")
+    expect(layout).toContain("if (key === '-' || key === '_') return { kind: 'zoom', dir: -1 }")
+    expect(layout).toContain("if (key === '0') return { kind: 'fit' }")
+    const ro = diagram.slice(diagram.indexOf('function Readout('))
+    expect(ro).toContain('role="region" aria-label={READOUT_LABEL}')
+    expect(ro.slice(0, ro.indexOf('\nfunction ', 10))).not.toMatch(/aria-live|role="status"|role="alert"/)
   })
 })

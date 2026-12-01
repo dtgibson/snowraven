@@ -12,7 +12,9 @@
 // the location paragraph's Targets clause and its page parity,
 // icloudBarChartPublishedClaims for the iCloud Sync section, weatherStatsPublishedClaims
 // for the GRAPHIC and ROWS OF TEXT chart rule); this file carries only the
-// sentences this change wrote.
+// sentences this change wrote, plus later statement-only additions
+// (sci-name-contrast-docs-tauri's pickers sentence, below; its Family Tree
+// paragraph is held in familyTreePublishedClaims.test.ts).
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { metricNoun } from './calendar'
@@ -20,6 +22,9 @@ import { mediaFormatPhrases } from './calendarOverlays'
 import { BREEDING_CATEGORY_LABELS } from './breedingCodes'
 import { PLAN_COPY } from './planCopy'
 import { TAB_LABELS } from './tabLayout'
+import { COUNTY_LABEL } from './targets/targetsCopy'
+import { REGION_CONTROL_LABEL } from './lifeListsCopy'
+import { PICKER_LABEL } from './hotspotReportsCopy'
 
 const read = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8')
 /** Source with comments stripped (testing.md v1.0.14): a mention is not a call. */
@@ -262,6 +267,31 @@ describe('H-A1: the opening names every platform the statement goes on to descri
     // added Android to the mobile capability, so the statement names it).
     expect(read('src-tauri/capabilities/desktop.json')).toMatch(/"platforms": \[[^\]]*"macOS"[^\]]*"windows"/)
     expect(read('src-tauri/capabilities/mobile.json')).toContain('"platforms": ["iOS", "android"]')
+  })
+})
+
+describe('sci-name-contrast-docs-tauri: the newer pickers are named as comboboxes of the species selector\'s kind', () => {
+  const para = A11Y.split('\n\n').find(p => p.startsWith('Every button, link, filter pill')) ?? ''
+  const sentence = para.split(/(?<=[.!?])\s+(?=[A-Z*])/).find(x => x.startsWith('The other pickers that narrow a list as you type')) ?? ''
+  const PICKERS: Array<[string, string, string]> = [
+    [COUNTY_LABEL, TAB_LABELS.targets, 'components/targets/TargetsCountyPicker.tsx'],
+    [REGION_CONTROL_LABEL, TAB_LABELS['life-lists'], 'components/lifeLists/LifeListsRegionPicker.tsx'],
+    [PICKER_LABEL, TAB_LABELS['hotspot-reports'], 'components/hotspotReports/HotspotReportsPicker.tsx'],
+    ['Find', TAB_LABELS['family-tree'], 'components/familyTree/FamilyTreeFind.tsx'],
+  ]
+  it('the sentence is found, says the list is examples, and names each picker on its tab by its on-screen label', () => {
+    expect(sentence, 'the pickers sentence').not.toBe('')
+    expect(sentence).toContain('for example')
+    for (const [label, tab] of PICKERS) expect(sentence, label).toContain(`**${label}** on ${tab === TAB_LABELS['family-tree'] ? 'the ' : ''}${tab}`)
+  })
+  it('each named picker is an aria-activedescendant combobox over a listbox, with the arrow keys, Enter and Escape', () => {
+    for (const [label, , file] of PICKERS) {
+      const src = code(file)
+      expect(src, label).toContain('role="combobox"')
+      expect(src, label).toContain('aria-activedescendant=')
+      expect(src, label).toContain('role="listbox"')
+      for (const key of ['ArrowDown', 'ArrowUp', 'Enter', 'Escape']) expect(src, `${label} ${key}`).toContain(`'${key}'`)
+    }
   })
 })
 

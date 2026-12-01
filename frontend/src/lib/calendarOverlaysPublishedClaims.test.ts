@@ -60,6 +60,9 @@ describe('docs/HELP.md describes the Calendar overlays as shipped (QA-39)', () =
     expect(overlays).toMatch(/\*\*off by default\*\*/)
     expect(overlays).toMatch(/\*\*remembered across launches\*\*/)
     expect(overlays).not.toMatch(/per-session|resetting on relaunch/)
+    // Through the storage seam, so on a self-hosted install the choice is kept
+    // on its server for every browser: never "on this device" (idea 479b925e).
+    expect(overlays).not.toMatch(/on (this|your) device/)
   })
 
   // calendar-breeding-category-default: the default the passage names is the
