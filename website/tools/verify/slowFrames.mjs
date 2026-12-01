@@ -39,13 +39,29 @@
 // for in the same scroll event) keeps the delayed `requestAnimationFrame`,
 // whose callbacks run in the order they were asked for.
 //
+// PLAYWRIGHT'S OWN PER-FRAME WAIT IS NOT DELAYED EITHER. `page.waitForFunction`
+// checks once per frame unless told otherwise, and it asks the page's own
+// `requestAnimationFrame` for that frame, which is the delayed one. Measured
+// at 300 ms in both engines: a condition that came true 50 ms after the wait
+// began was reported at 303 to 322 ms, against 52 to 58 ms on a 50 ms timer
+// and 54 to 67 ms with the rehearsal off. That is the harness slowed in step
+// with the app again, by a route no harness wrote. So under the rehearsal a
+// `waitForFunction` that names no `polling` checks on a timer, every
+// WAIT_POLL_MS, in every page a patched browser makes (the same condition then
+// read 53 to 80 ms); one that names its own keeps it. Locator waits and
+// actions (`waitFor`, `click`, `fill`, `press`, `waitForSelector`) retry
+// outside the page's frames and measured the same with the rehearsal on and
+// off.
+//
 // WHAT A HARNESS OWES WHEN IT IS ON: a line saying so with the delay
 // (`slowBanner`), and a check per engine that a frame callback was measured
-// late (`slowProof`), so a run that silently went at full speed cannot read as
-// a rehearsal. Everything under `website/tools/` is published, so this file
-// names no machine, path or credential.
+// late (`slowCheck`, over `slowProof`), so a run that silently went at full
+// speed cannot read as a rehearsal. Everything under `website/tools/` is
+// published, so this file names no machine, path or credential.
 
 const MAX_MS = 5000
+/** How often a `waitForFunction` with no `polling` of its own checks under the rehearsal: about a frame. */
+const WAIT_POLL_MS = 16
 
 function parseSlow(raw) {
   if (raw === undefined || raw === '') return 0
@@ -61,7 +77,11 @@ export const SLOW_MS = parseSlow(process.env.SR_VERIFY_SLOW_MS)
 
 /** The init script that delays every frame callback in a page by `ms`. */
 export function slowFramesScript(ms) {
+  // Once per window: `setContent` runs a context's init scripts again in the
+  // window a navigation already patched, and a second wrap measured 606 to
+  // 616 ms for 300.
   return `(() => {
+  if (window.__srRealFrame) return
   const DELAY = ${Number(ms)}
   const raf = window.requestAnimationFrame.bind(window)
   const caf = window.cancelAnimationFrame.bind(window)
@@ -87,6 +107,13 @@ export function slowFramesScript(ms) {
 })()`
 }
 
+/** A page whose `waitForFunction` checks on a timer unless the call names its own `polling` (above). */
+function timerPolled(page) {
+  const wait = page.waitForFunction.bind(page)
+  page.waitForFunction = (fn, arg, options) => wait(fn, arg, { ...options, polling: options?.polling ?? WAIT_POLL_MS })
+  return page
+}
+
 function slowBrowser(browser) {
   const content = slowFramesScript(SLOW_MS)
   const newContext = browser.newContext.bind(browser)
@@ -94,6 +121,8 @@ function slowBrowser(browser) {
   browser.newContext = async (...args) => {
     const ctx = await newContext(...args)
     await ctx.addInitScript({ content })
+    const ctxNewPage = ctx.newPage.bind(ctx)
+    ctx.newPage = async (...a) => timerPolled(await ctxNewPage(...a))
     return ctx
   }
   // A page made straight from the browser owns a context of its own; the
@@ -101,7 +130,7 @@ function slowBrowser(browser) {
   browser.newPage = async (...args) => {
     const page = await newPage(...args)
     await page.context().addInitScript({ content })
-    return page
+    return timerPolled(page)
   }
   return browser
 }
@@ -139,12 +168,31 @@ export async function slowProof(browser, url) {
   try {
     const page = await ctx.newPage()
     await page.goto(url, { waitUntil: 'domcontentloaded' })
-    const late = await page.evaluate(() => new Promise(resolve => {
-      const t0 = performance.now()
-      requestAnimationFrame(() => resolve(Math.round(performance.now() - t0)))
-    }))
+    const late = await page.evaluate(LATE)
     return { ok: late >= SLOW_MS, late }
   } finally {
     await ctx.close()
   }
+}
+/** In the page: how long one frame callback took to come, in whole milliseconds. */
+const LATE = () => new Promise(resolve => {
+  const t0 = performance.now()
+  requestAnimationFrame(() => resolve(Math.round(performance.now() - t0)))
+})
+
+/**
+ * The check a harness owes per engine, in one call. With the rehearsal off it
+ * does nothing and prints nothing. With it on it measures one frame callback,
+ * in a page of its own in `browser` opened at `url` or, for a harness that
+ * serves nothing, in the `page` the harness already drives, and prints the
+ * reading as a PASS or FAIL line named for `name`. A rehearsal that did not
+ * apply THROWS, so the harness stops in every mode it has: an `--expect-broken`
+ * run that counts failures as its success cannot count this one.
+ */
+export async function slowCheck(name, { browser, url, page }) {
+  if (SLOW_MS === 0) return
+  const late = page ? await page.evaluate(LATE) : (await slowProof(browser, url)).late
+  const ok = late >= SLOW_MS
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} the slow-frame rehearsal applied  a frame callback came ${late} ms after it was asked for, against SR_VERIFY_SLOW_MS ${SLOW_MS}`)
+  if (!ok) throw new Error(`${name}: the slow-frame rehearsal did not apply (a frame callback came ${late} ms after it was asked for, against ${SLOW_MS})`)
 }
