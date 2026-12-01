@@ -26,11 +26,15 @@ Fill in the date.
 
 ## What's New (App Store, 1.0.81 record) and the F-Droid changelogs
 
-Approved by the user as H-12 and H-13 (`decisions.md` D-16), verbatim:
+The two differ, by the user's choice (`decisions.md` D-16, D-19, D-20).
+
+**F-Droid changelogs** (H-13, approved verbatim). At the bump, write this into `fastlane/metadata/android/en-US/changelogs/10000811.txt`, `10000812.txt` and `10000814.txt` (identical, none under the unsplit code). The 1.0.80 files belong to the Family Tree release and are not this build's.
 
 > Scientific names and other gray text are easier to read on highlighted and selected rows.
 
-At the bump, write it into `fastlane/metadata/android/en-US/changelogs/10000811.txt`, `10000812.txt` and `10000814.txt` (identical, none under the unsplit code), and onto the 1.0.81 App Store record. The 1.0.80 files belong to the Family Tree release and are not this build's.
+**App Store What's New, on the 1.0.81 record.** App Store users go from 1.0.78 to 1.0.81, because 1.0.79 and 1.0.80 roll up into it, so the text names the Family Tree feature and nothing else. It is the sentence the user approved for that feature at 1.0.79 and 1.0.80, chosen again for 1.0.81 over a two-sentence form that added the gray text sentence:
+
+> The Family Tree can now show the rest of eBird's classification around your birds, grayed.
 
 ## Order at the ship
 

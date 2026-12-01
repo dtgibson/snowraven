@@ -150,3 +150,9 @@ The iOS targets fail inside the Tauri Swift package's build (UIKit not resolved 
 **Reverses if** a lookup that starts on its own ever goes to a destination other than the services the app already asks, sends more than the lookup needs, or sends anything to the developer. Each of those is outside what was accepted here.
 
 **One iPhone check.** The parallel Family Tree build ships Mac, Windows and Android as 1.0.80 and uploads its TestFlight build, and by the user's choice in both sessions creates no App Store record: 1.0.79 and 1.0.80 roll up into 1.0.81, which gets the one device check and the one submission. This run's ship therefore owes the ledger's closing half (the 1.0.81 record and submission ids named against both versions), an App Store What's New that also carries the Family Tree feature (wording put to the user), and a device-check request that includes the other build's Expand all and press steps.
+
+## D-20: 1.0.81's App Store What's New is the Family Tree sentence alone (the user, 2026-11-30)
+
+**Decision.** Offered two forms for the 1.0.81 App Store record (the Family Tree feature sentence followed by this run's gray text sentence, or the feature sentence alone), the user chose the feature sentence alone: "The Family Tree can now show the rest of eBird's classification around your birds, grayed." It is the sentence approved for that feature at 1.0.79 and again at 1.0.80, neither of which reaches the App Store on its own (D-19). The three F-Droid changelog files for 1.0.81 keep this run's own sentence (H-13), since Android users receive the feature with 1.0.80.
+
+**Why it is recorded.** H-12 approved the gray text sentence for the App Store too; the roll-up changed what App Store users are receiving, and the user's later choice supersedes H-12 for the store record only.
