@@ -398,4 +398,23 @@ The iOS targets fail inside the Tauri Swift package's build (UIKit not resolved 
 
 **Nothing sent:** this tag changes no `scripts/android/toolchain.env` pin and no recipe build step, so the skill owes no merge request.
 
-**The ledger.** `ledger-draft-1.0.82.md` now carries every id above; what stays open is the App Store record step only. The 1.0.76 into 1.0.77 rollup item (D-29) is drafted beside the closed 1.0.79, 1.0.80 and 1.0.81 item, with a sentence saying it is the third time the list was found incomplete. `RELEASE_LEDGER.md` is not edited yet.
+**The ledger.** `ledger-draft-1.0.82.md` now carries every id above; what stays open is the App Store record step only. The 1.0.76 into 1.0.77 rollup item (D-29) is drafted beside the closed 1.0.79, 1.0.80 and 1.0.81 item, with a sentence saying it is the third time the list was found incomplete. `RELEASE_LEDGER.md` is not edited yet. (Superseded by D-37: the closed item became an open one, and the ledger was written in that errand.)
+
+## D-37: the iPhone check of 1.0.82 found a Family Tree defect; nothing is submitted, and 1.0.82 rolls up on the App Store (the user's report, 2026-12-01; recorded by The Deployer)
+
+**The check.** After TestFlight build 1.0.82 (1.0.82.1), `7ebb04cc-e26d-4aac-971e-c7c1f833d4c1`, read `VALID` (D-35), the user checked it on their iPhone on 2026-12-01 and reported a defect, relayed by the Orchestrator and recorded here in paraphrase: in the Family Tree's tree view, once Fit has been pressed, the tree stops responding to taps and other interaction until Expand all, Collapse all or Reset is pressed.
+
+**What is and is not confirmed.**
+- Implied by the report, not stated as passes: the build installed and opened, the Family Tree's tree view drew, and Expand all, Collapse all or Reset brings interaction back.
+- Not confirmed: the user has not said whether the other steps passed (this release's own steps, a Family Tree row and tree node keeping their second name readable and Search's highlighted scientific name reading clearly; and the Family Tree steps 1.0.79 and 1.0.80 owe), so none of them is recorded as passed.
+- Not reproduced. The defect is read as outside 1.0.82's own changes (the gray tokens and the Tauri patch) and as present since the tree's Fit control first shipped, which the run that shipped it would place at 1.0.79 or 1.0.80; neither reading is confirmed by a reproduction. This session's emulator check of 1.0.82 (D-34) did not press Fit, so it neither shows nor rules out the defect. At 1.0.80's emulator check (`RELEASE_LEDGER.md`, its Android entry) Fit was pressed, and the entry records no tap on a tree node between Fit and the next Expand all, so that check would not have shown it either.
+
+**Nothing submitted.** No App Store version record was created for 1.0.82, nothing was written to App Store Connect, and nothing was submitted (the v1.0.31 rule: a device check that does not pass stops the submission). Build 1.0.82.1 stays on TestFlight with no record of its own.
+
+**The hand-off.** The report goes to the other open session, which owns the Family Tree code (`frontend/src/components/familyTree/` and `website/tools/verify/verify-family-tree.mjs` stay read-only for this session). The fix ships as the next version on every platform, by standing practice for a defect found at the device check.
+
+**1.0.82's App Store disposition: a ROLLUP into the next version that reaches the App Store, planned as 1.0.83,** together with 1.0.79, 1.0.80 and 1.0.81, which roll into that version rather than into 1.0.82 (D-27, D-29). No record exists for any of the four, so nothing is withdrawn. The version that carries them writes their record and submission ids in `RELEASE_LEDGER.md`, and its sign-off names the roll-up, as D-27 asked of this one.
+
+**What stays released.** Mac and Windows 1.0.82 (D-33) and the Android APK (D-34) stay released and are not rolled back: the defect is read as older than 1.0.82, and a desktop or Android leg is never held back by the App Store leg.
+
+**The ledger.** `ledger-draft-1.0.82.md` is reworked to this disposition (the record and submission slots removed, the rollup item reopened with 1.0.82 in it), and `RELEASE_LEDGER.md` is written from it in the same errand, as the one writer until this session's records push, by agreement with the other session, which asked for the Android-line corrections to its 1.0.79 and 1.0.80 entries.
