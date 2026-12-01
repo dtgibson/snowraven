@@ -102,10 +102,12 @@
 //      46500028358 read case 2 at the very top of the tree). A scroll set on
 //      the drawn tree is written back by any render that commits before the
 //      tree's frame callback takes it (run 46603844657, the tab's 250 ms
-//      session hand-off), so case 2 sets it again, at most SCROLL_SETS times,
-//      and prints the set that took; the zoom sweep reads the clamp wherever
-//      the tree holds the box and prints how many of its six scroll sets held.
-//      Leg 17 sets no scroll on the box, only the page's.
+//      session hand-off), so case 2 and the zoom sweep set it again, at most
+//      SCROLL_SETS times, and print the sets it took (with frame callbacks
+//      300 ms late, none of the sweep's six held before that, and case 2
+//      took its third). Leg 17 sets no scroll on the box, only the page's.
+//      Under the slow-frame rehearsal the steady reads in legs 15 to 17 are
+//      STEADY_MS apart, 100 ms past the delay, printed at the start.
 //      Each has its forced defect under --expect-broken, listed with the legs.
 //      GITHUB DOES NOT TIME LEG 11: its 150 ms line and its completion bound
 //      gate locally only; with `CI` true or SR_SKIP_LOCAL_ONLY_TIMING set it
@@ -187,6 +189,15 @@
 // tracked files only: the dist, the demo exports under `website/demo/` and the
 // bundled taxonomy under `frontend/src/assets/`.
 //
+// THE SLOW-FRAME REHEARSAL: with SR_VERIFY_SLOW_MS set, every page's frame
+// callbacks run that many milliseconds late (`slowFrames.mjs`), the order a
+// loaded runner produces. The run prints the delay and checks per engine that
+// a frame callback came that late, so a run at full speed cannot pass for one.
+// The harness's own frame waits run on the engine's frames, not the delayed
+// ones, so it does not slow in step with the app. Leg 11 then prints its frame
+// gaps and completion shares and asserts neither, with or without `CI`, saying
+// why: the app's held frame callbacks make its timings the rehearsal's.
+//
 // WHERE IT LIVES (schema 17): held in `pipeline/family-rollups-and-tree/held/`
 // until the user approved the `website/` change at the 1.0.76 sign-off, then
 // moved here, where `run.mjs` picks it up. It still finds the shared helpers
@@ -206,12 +217,20 @@ const ROOT = resolve(VERIFY, '../../..')
 const { serveDist } = await import(pathToFileURL(join(VERIFY, 'serveDist.mjs')).href)
 const { requirePlaywright } = await import(pathToFileURL(join(VERIFY, 'playwright.mjs')).href)
 const { dismissWelcome } = await import(pathToFileURL(join(VERIFY, 'dismissWelcome.mjs')).href)
+const { slowPlaywright, slowBanner, slowProof, SLOW_MS } = await import(pathToFileURL(join(VERIFY, 'slowFrames.mjs')).href)
 
-const { chromium, webkit } = requirePlaywright()
+// SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
+// (`slowFrames.mjs`); unset, the run is unchanged.
+const { chromium, webkit } = slowPlaywright(requirePlaywright())
 const DIST = resolve(process.argv.slice(2).find(a => !a.startsWith('--')) ?? process.env.SR_VERIFY_DIST ?? join(ROOT, 'frontend/dist'))
 const MODE = process.argv.includes('--expect-broken') ? 'broken' : 'fixed'
 // `--legs=1,3` runs only those legs (a development aid; the gate runs all seventeen).
 const LEGS_RUN = (process.argv.find(a => a.startsWith('--legs=')) ?? '--legs=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17').slice(7).split(',').map(Number)
+// A list naming no leg ran nothing and read "0 checks ... all green".
+if (LEGS_RUN.some(n => !Number.isInteger(n) || n < 1 || n > 17)) {
+  console.error(`--legs names legs 1 to 17, comma-separated; it read ${JSON.stringify(process.argv.find(a => a.startsWith('--legs=')))}`)
+  process.exit(2)
+}
 /** Asked to measure in the stack's first face: a page that draws another fails. */
 const ASK_FIRST = process.env.CI === 'true' || Boolean(process.env.SR_VERIFY_FACE_DIR) || process.argv.includes('--face=first')
 /** The stack without its first family resolves to a shipped platform's face here (macOS: SF). */
@@ -430,7 +449,10 @@ async function showView(page, name) {
   await settle(page)
 }
 
-const settle = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+// The page has drawn: two of the engine's own frames, which the slow-frame
+// rehearsal leaves at full pace (`slowFrames.mjs`), so the harness does not
+// slow in step with the app it waits on.
+const settle = page => page.evaluate(() => new Promise(r => { const f = window.__srRealFrame || requestAnimationFrame; f(() => f(r)) }))
 
 // -- The face a text leg measured ---------------------------------------------
 
@@ -1423,8 +1445,11 @@ const NO_CONTAINMENT = `(() => { const s = CSS.supports.bind(CSS); CSS.supports 
 const RECORDER = () => {
   if (window.__ftRec) return
   const s = window.__ftRec = { on: false, max: 0, last: 0, muts: 0, t0: 0, lastMut: 0 }
-  const loop = t => { if (s.on && s.last > 0) s.max = Math.max(s.max, t - s.last); s.last = t; requestAnimationFrame(loop) }
-  requestAnimationFrame(loop)
+  // On the engine's own frames, so a gap reads how long the page was held
+  // even with the slow-frame rehearsal on.
+  const f = window.__srRealFrame || requestAnimationFrame
+  const loop = t => { if (s.on && s.last > 0) s.max = Math.max(s.max, t - s.last); s.last = t; f(loop) }
+  f(loop)
   // Only a count of mutation records, for the settle wait, and the time of the
   // last one, for the control's completion: counting the rows in each batch
   // ran inside the frames being timed and added to them (about 17 ms on the
@@ -1538,7 +1563,12 @@ const DRAWN = ({ sel }) => {
 // every row is a known limit (D-90). Every reading, the count over the line
 // and the count past the ceiling are printed, and nothing is read again.
 // Broken: containment removed (QA-38's control leg) and the slowed teardown.
-const LINE_GATES = process.env.CI !== 'true' && !process.env.SR_SKIP_LOCAL_ONLY_TIMING
+// Under the slow-frame rehearsal the app's own frame callbacks are held by
+// the delay, so the time its work takes and the frames it holds measure the
+// rehearsal, not the app: the line and the shares are printed with that
+// reason and not asserted.
+const LINE_GATES = process.env.CI !== 'true' && !process.env.SR_SKIP_LOCAL_ONLY_TIMING && SLOW_MS === 0
+const LINE_WHY = SLOW_MS > 0 ? `the slow-frame rehearsal: the app's frame callbacks run ${SLOW_MS} ms late, so its timings measure the rehearsal` : 'CI or SR_SKIP_LOCAL_ONLY_TIMING'
 const SRC_MODEL = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeModel.ts'), 'utf8')
 const SRC_ROWS = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeRows.ts'), 'utf8')
 const MOUNT_BUDGET = Number(/export const EXPAND_CHUNK_SPECIES = (\d+)/.exec(SRC_MODEL)[1])
@@ -1643,9 +1673,9 @@ async function worldLeg(name, browser, base) {
       check(11, `${name} world table: ${d.label} done within ${shareOf(d.label)} of the run's Expand all`, Number.isFinite(ref) && ref > 0 && d.ms <= limit,
         `${d.ms} ms against ${Math.round(limit)} (${shareOf(d.label)} of ${ref})`)
     }
-    console.log(`MEASURE ${name} world table, longest frame gap (ms), load ${load0} to ${loadNow()}${LINE_GATES ? '' : ', the line printed and not asserted (CI or SR_SKIP_LOCAL_ONLY_TIMING: a frame gap does not read steady on a shared runner)'}: ${rows.join('; ')}`)
+    console.log(`MEASURE ${name} world table, longest frame gap (ms), load ${load0} to ${loadNow()}${LINE_GATES ? '' : `, the line printed and not asserted (${SLOW_MS > 0 ? LINE_WHY : `${LINE_WHY}: a frame gap does not read steady on a shared runner`})`}: ${rows.join('; ')}`)
     const share = d => (Number.isFinite(ref) && ref > 0 ? Math.round((d.ms / ref) * 100) / 100 : NaN)
-    console.log(`MEASURE ${name} world table, done (ms from the press to the last DOM change, and its share of Expand all's ${ref})${LINE_GATES ? '' : ', the bound printed and not asserted (CI or SR_SKIP_LOCAL_ONLY_TIMING: its shares were read on this Mac only, D-93)'}: ${done.map(d => `${d.label} ${d.ms} (${share(d)})`).join('; ')}`)
+    console.log(`MEASURE ${name} world table, done (ms from the press to the last DOM change, and its share of Expand all's ${ref})${LINE_GATES ? '' : `, the bound printed and not asserted (${SLOW_MS > 0 ? LINE_WHY : `${LINE_WHY}: its shares were read on this Mac only, D-93`})`}: ${done.map(d => `${d.label} ${d.ms} (${share(d)})`).join('; ')}`)
   } finally { await ctx.close() }
 }
 
@@ -1943,7 +1973,7 @@ const SPY = `(() => {
   for (const k of ['scrollTo', 'scrollBy', 'scroll']) wrap(window, k)
 })()`
 const SWEEP = async () => {
-  const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+  const frame = () => new Promise(r => { const f = window.__srRealFrame || requestAnimationFrame; f(() => f(r)) })
   const se = document.scrollingElement
   window.__ftSweeping = true
   window.scrollTo(0, 0)
@@ -2018,7 +2048,7 @@ async function estimateLeg(name, browser, base) {
         return { inRow: row?.querySelector('.sr-birdname-text')?.textContent === n, inView: r ? r.top >= 0 && r.bottom <= innerHeight : false, tag: document.activeElement?.tagName, rowTab: row?.hasAttribute('tabindex') ?? null }
       }, LAST_SPECIES)
       const shift = await page.evaluate(async () => {
-        const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+        const frame = () => new Promise(r => { const f = window.__srRealFrame || requestAnimationFrame; f(() => f(r)) })
         let most = 0
         for (let i = 0; i < 20; i++) {
           const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2)
@@ -2226,8 +2256,11 @@ const TOP_OF = name => {
 }
 /** The tree drawn in its box, not the box it first mounts, which has no plane until its first measurement. */
 const drawnTree = page => page.waitForSelector('#panel-family-tree .sr-ft-box .sr-ft-plane .sr-ft-node', { timeout: 60_000 })
-/** The most times `setTreeScroll` sets the box's scroll. */
-const SCROLL_SETS = 3
+/** The most times `setTreeScroll` sets the box's scroll. Case 2 needs one
+ *  at full speed and three with frame callbacks 300 or 1000 ms late (the
+ *  tab's row-plan step on its 100 ms fallback, then the 250 ms session
+ *  hand-off, each writes a set back), so five leaves two to spare. */
+const SCROLL_SETS = 5
 /** Sets the tree box's scroll to `frac` of its height and waits until the tree
  *  has taken it: the box holds the offset and a row the anchor rule holds is
  *  drawn whole inside the box there. The tree mounts only the marks near the
@@ -2238,30 +2271,50 @@ const SCROLL_SETS = 3
  *  runner whose frames lagged, the tab's 250 ms session hand-off did (run
  *  46603844657, forced since by delaying the frame callback past it). A set
  *  thrown back is set again, at most SCROLL_SETS times; the set that took is
- *  returned so the check prints it, and 0 when none did. */
-async function setTreeScroll(page, frac) {
+ *  returned so the check prints it, and 0 when none did.
+ *  With `drawn` false (the zoom sweep, where a zoomed-in place can hold no
+ *  whole row), taken is the box holding the offset once two frame callbacks
+ *  have run after the scroll's own event: the tree's callback, asked for in
+ *  the same event, runs in the first, and the render it asks for commits
+ *  before the second. A set that does not move the box is taken at once. */
+async function setTreeScroll(page, frac, { drawn = true } = {}) {
   let want = 0
   for (let set = 1; set <= SCROLL_SETS; set++) {
-    want = await page.evaluate(f => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); b.scrollTop = Math.round(b.scrollHeight * f); return Math.round(b.scrollTop) }, frac)
-    const got = await page.waitForFunction(want => {
+    want = await page.evaluate(f => {
+      const b = document.querySelector('#panel-family-tree .sr-ft-box')
+      const from = Math.round(b.scrollTop)
+      window.__ftScrollFramed = false
+      // The page's own (delayed, with the rehearsal on) frame callbacks, which
+      // run in the order asked, so these come after the tree's.
+      b.addEventListener('scroll', () => requestAnimationFrame(() => requestAnimationFrame(() => { window.__ftScrollFramed = true })), { once: true })
+      b.scrollTop = Math.round(b.scrollHeight * f)
+      if (Math.round(b.scrollTop) === from) window.__ftScrollFramed = true
+      return Math.round(b.scrollTop)
+    }, frac)
+    const got = await page.waitForFunction(([want, drawn]) => {
       const box = document.querySelector('#panel-family-tree .sr-ft-box')
       if (Math.abs(box.scrollTop - want) > 1) return 'back'
+      if (!drawn) return window.__ftScrollFramed ? 'taken' : false
       const b = box.getBoundingClientRect()
       return [...box.querySelectorAll('.sr-ft-node--s, .sr-ft-node[aria-expanded="false"]')].some(e => { const r = e.getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom }) ? 'taken' : false
-    }, want, { polling: 20, timeout: 10_000 }).then(h => h.jsonValue(), () => 'not drawn')
+    }, [want, drawn], { polling: 20, timeout: 10_000 }).then(h => h.jsonValue(), () => 'not drawn')
     if (got === 'taken') return { want, set }
     if (got !== 'back') return { want, set: 0 }
   }
   return { want, set: 0 }
 }
-/** A page reading once it has stopped moving: `agree` reads 300 ms apart in a
- *  row agree (two by default, a span that covers the tab's own work after a
- *  change, its 250 ms session hand-off). */
+/** How far apart a steady read's reads are: 300 ms, and under the slow-frame
+ *  rehearsal 100 ms past its delay, so a change the app draws in a frame
+ *  callback it holds back lands between two reads rather than after both. */
+const STEADY_MS = Math.max(300, SLOW_MS + 100)
+/** A page reading once it has stopped moving: `agree` reads STEADY_MS apart
+ *  in a row agree (two by default, a span that covers the tab's own work
+ *  after a change, its 250 ms session hand-off). */
 async function steadyRead(page, fn, arg, agree = 2) {
   let prev = await page.evaluate(fn, arg)
   let same = 1
   for (let i = 0; i < 20 + agree; i++) {
-    await page.waitForTimeout(300)
+    await page.waitForTimeout(STEADY_MS)
     const v = await page.evaluate(fn, arg)
     same = JSON.stringify(v) === JSON.stringify(prev) ? same + 1 : 1
     prev = v
@@ -2269,11 +2322,11 @@ async function steadyRead(page, fn, arg, agree = 2) {
   }
   return prev
 }
-/** The active node once it has stopped moving: two reads 300 ms apart agree (a reveal scrolls in steps). */
+/** The active node once it has stopped moving: two reads STEADY_MS apart agree (a reveal scrolls in steps). */
 async function steadyActive(page) {
   let prev = null
   for (let i = 0; i < 20; i++) {
-    await page.waitForTimeout(300)
+    await page.waitForTimeout(STEADY_MS)
     const a = await page.evaluate(ACTIVE)
     if (a !== null && prev !== null && a.name === prev.name && Math.abs(a.top - prev.top) < 0.5) return a
     prev = a
@@ -2301,19 +2354,23 @@ async function mountedSweep(name, label, page) {
   await tool('Fit the whole tree').click()
   await until(() => document.querySelector('#panel-family-tree .sr-ft-tools [aria-label="Zoom out"]')?.getAttribute('aria-disabled') === 'true')
   await read()
-  // A scroll set here can be written back before the tree takes it, as in
-  // case 2's (`setTreeScroll`); the read is then taken where the tree holds
-  // the box, which reads the clamp as well as any other place, so it is not
-  // set again, and the sweep prints how many reads held the place set.
+  // A scroll set here is written back if a render commits before the tree
+  // takes it, as case 2's was: with frame callbacks 300 ms late none of the
+  // six held, the zoom's own 250 ms session hand-off landing first. So each is
+  // set through `setTreeScroll` (taken by frames: a zoomed-in place can hold
+  // no whole row) and the sweep prints how many reads held the place set. A
+  // read where the tree holds the box still reads the clamp, so the check
+  // does not turn on it.
   let held = 0
+  let sets = 0
   for (let i = 0; i < 6; i++) {
     const h = await planeH()
     await tool('Zoom in').click()
     await until(h => (document.querySelector('#panel-family-tree .sr-ft-plane')?.style.height ?? '') !== h, h)
-    const y = await page.evaluate(k => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); b.scrollTop = b.scrollHeight * k / 6; return b.scrollTop }, i)
-    await until(y => Math.abs(document.querySelector('#panel-family-tree .sr-ft-box').scrollTop - y) <= 1, y)
+    const { want, set } = await setTreeScroll(page, i / 6, { drawn: false })
+    sets += set || SCROLL_SETS
     await read()
-    if (await page.evaluate(y => Math.abs(document.querySelector('#panel-family-tree .sr-ft-box').scrollTop - y) <= 1, y)) held++
+    if (await page.evaluate(y => Math.abs(document.querySelector('#panel-family-tree .sr-ft-box').scrollTop - y) <= 1, want)) held++
   }
   // The option's change is drawn in the commit that turns the switch (a
   // relayout, FR-18), so the switch's own state is the observable.
@@ -2328,7 +2385,7 @@ async function mountedSweep(name, label, page) {
   await toggled()
   const most = Math.max(...reads)
   check(16, `${name} the tree's mounted marks stay under the clamp, ${label}`, most <= MOUNTED_MAX && Math.min(...reads) > 0, `most ${most} of ${MOUNTED_MAX} across ${reads.length} states`)
-  return `${most} (${reads.join(', ')}; ${held} of 6 zoom reads at the scroll set)`
+  return `${most} (${reads.join(', ')}; ${held} of 6 zoom reads at the scroll set, in ${sets} sets)`
 }
 
 // Leg 17 -------------------------------------------------------------------------
@@ -2518,6 +2575,7 @@ async function pressLeg(name, browser, base) {
 const threshold = await captionThreshold()
 const STACK = await fontStack()
 console.log(`built tools-row threshold ${threshold}rem; ${SPECIES.length} species in the backup (mode: expect-${MODE}); font stack ${STACK.first}, ${STACK.rest}; asked for ${ASK_FIRST ? STACK.first : 'no face'}${process.env.SR_VERIFY_FACE_DIR ? ' (served from SR_VERIFY_FACE_DIR)' : ''}`)
+if (slowBanner()) console.log(`${slowBanner()}; legs 15 to 17 read steady across reads ${Math.max(300, SLOW_MS + 100)} ms apart, 300 ms at full speed, so a frame callback held back lands between two reads`)
 const { base, close } = await serveDist(DIST, { routes: stubBackend, fallback: 'index' })
 const started = Date.now()
 /** Whether this machine's page has the first family at all, read once per engine. */
@@ -2564,6 +2622,12 @@ try {
     const browser = await engine.launch()
     try {
       const has = await firstAvailable(browser)
+      if (SLOW_MS > 0) {
+        // A rehearsal that went at full speed must not read as one.
+        const proof = await slowProof(browser, base)
+        console.log(`${proof.ok ? 'PASS' : 'FAIL'}  ${name} the slow-frame rehearsal applied  a frame callback came ${proof.late} ms after it was asked for, against SR_VERIFY_SLOW_MS ${SLOW_MS}`)
+        if (!proof.ok) failures.push(`${name} the slow-frame rehearsal did not apply`)
+      }
       // Two faces where both can be had and the fallback is a shipped one.
       const passes = has && FALLBACK_SHIPPED ? [FIRST, FALLBACK] : [FIRST]
       if (!has) console.log(`MEASURE ${name} face: ${STACK.first} is not available here${ASK_FIRST ? ', though the run was asked for it' : ' and the run was not asked for it'}, so the text legs measured the fallback only`)
