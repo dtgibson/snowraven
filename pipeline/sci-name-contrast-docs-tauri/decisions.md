@@ -369,3 +369,33 @@ The iOS targets fail inside the Tauri Swift package's build (UIKit not resolved 
 - **Readings method:** each value is read from the screenshot's pixels in a box over the text: the most common color as the fill, the darkest as the ink, and the WCAG ratio between them. The thirteen screenshots and the two log captures are in the session scratchpad, not committed.
 
 **The decision, written before the attach.** The user owns no Android device (CLAUDE.md, Versioning: every Android device check is Partial on emulator evidence by standing decision, as at 1.0.53 to 1.0.80). So the check of these bytes is **Partial on the API 36 emulator evidence above**, and the APK is attached with `ANDROID_DEVICE_CHECK=partial` and `ANDROID_CHECKED_SHA256` set to the signed file's SHA-256 above, which is the file installed on the emulator (its SHA-256 read immediately before the install).
+
+**Attached, after this entry was committed (`871b5e9d`).** `scripts/android/attach.sh` with `ANDROID_DEVICE_CHECK=partial`, `ANDROID_CHECKED_SHA256` and `SNOWRAVEN_ANDROID_SIGNER_SHA256` as above: the signer equals the keystore's certificate, the file is byte-identical to the checked one, package and version 1.0.82 (1000082); uploaded to `v1.0.82` and downloaded back with the same SHA-256. The release lists `SnowRaven_1.0.82_android_universal.apk` as asset `819454774`, 80,176,770 bytes, created 2026-12-01 22:10:43 UTC, digest `sha256:a936f8baa1ee846ce4423009b8657b587e6cd3427404736d3dfd82951ad00bf4`. Nothing was sent to fdroiddata: no toolchain pin or recipe build step changed.
+
+## D-35: TestFlight build 1.0.82.1 is uploaded and VALID; App Store Connect read, and no record or submission made (Stage 6 deployment record, The Deployer, 2026-12-01)
+
+**The IPA.** `src-tauri/gen/apple/build/export-1.0.82.1/SnowRaven.ipa` (gitignored), 16,782,536 bytes, SHA-256 `8c2833b5faed7b26ac1f83ca46e5e3db37eef73aa24eef794c39e5eb0f291609`, equal to D-30's, read before the validation and again before the upload. Its own plists read `com.dtgibson.snowraven` and `com.dtgibson.snowraven.widgets`, both 1.0.82 (1.0.82.1). No other `altool`, `xcodebuild` or `tauri ios` process was running.
+
+**What ran,** from a login shell with `DEVELOPER_DIR` exported and the upload key and issuer read from that shell (each present, by length only; no value printed):
+- `xcrun altool --validate-app`, 22:11:16 to 22:12:09 UTC: **VERIFY SUCCEEDED with no errors.**
+- `xcrun altool --upload-app` on the same file, 22:12:17 to 22:13:17 UTC (14:12 PST): **UPLOAD SUCCEEDED with no errors**, Delivery UUID **`7ebb04cc-e26d-4aac-971e-c7c1f833d4c1`**, 16,782,536 bytes transferred, plus the routine `CDUploaderStateInfoResumeFilePath` line earlier ships record.
+- A GET-only poll every 30 s: no build on the 1.0.82 train at 22:13:38 UTC; **build 1.0.82 (1.0.82.1), id `7ebb04cc-e26d-4aac-971e-c7c1f833d4c1`, `VALID`** at 22:15:38 UTC, `uploadedDate` 22:14:03 UTC, min OS 16.0, `usesNonExemptEncryption` false, not expired.
+
+**App Store Connect, read GET only with the metadata key** (the committed client in `pipeline/app-store-listing-polish/asc/`, driven by a read script in the session scratchpad):
+- **Before the upload (22:02:40 UTC):** 40 version records, all `READY_FOR_SALE`, the newest 1.0.78 (`9538a0ec`), so 1.0.78 is the live version; no record for 1.0.79, 1.0.80, 1.0.81 or 1.0.82; 10 review submissions, all `COMPLETE`; 104 trains and 112 builds, every build `VALID`. 1.0.79 has a train with one build, 1.0.79.1 `269851c5-5323-4dca-81a0-a2e5463d61e2`, `VALID`, unexpired, and no record; 1.0.80 likewise, 1.0.80.1 `3097f74f-4eb4-4db9-8a46-efcf5c3f0ed7`; **1.0.81 has no train and no build**. From 1.0.13 on, 68 trains, 29 with no record of their own, the 29 the ledger expects (its 27 plus 1.0.79 and 1.0.80).
+- **After the upload (22:16:02 UTC):** 40 version records, all `READY_FOR_SALE`; 10 review submissions, all `COMPLETE`; 105 trains and 113 builds, every build `VALID`; the new 1.0.82 train holds exactly one build, 1.0.82.1 `7ebb04cc`, and has no record; still no 1.0.81 train. From 1.0.13 on, 69 trains, 30 with no record, the 29 plus 1.0.82 until its record exists.
+
+**Not done, by the brief.** No App Store version record was created, nothing was written to App Store Connect, and nothing was submitted: the record, its What's New (D-20) and the listing read-back, and the submission all wait for the user's iPhone check of this exact build (the v1.0.31 rule; D-27 lists the steps).
+
+## D-36: F-Droid read for 1.0.79 to 1.0.82; nothing sent to fdroiddata (Stage 6 deployment record, The Deployer, 2026-12-01)
+
+**Read** at 22:02:58 UTC and again at 22:16:10 UTC on 2026-12-01, unchanged between the two, from fdroiddata's recipe on `master`, its commit history for the file, F-Droid's build log for each code, and f-droid.org's published list (all public; nothing was sent anywhere).
+- **The recipe:** `CurrentVersion` 1.0.79, `CurrentVersionCode` 10000794. The newest commit to the file is the bot's `523478d7`, "bot: Update SnowRaven to 10000794", 2026-12-01 08:47:53 UTC, which added 1.0.79's three entries on `4bc0391b` (the `v1.0.79` commit). There is no entry for 1.0.80, 1.0.81 or 1.0.82, though `v1.0.80` (2026-12-01 05:39 UTC) and `v1.0.81` (08:05 UTC) were pushed before that commit, so the bot's run took 1.0.79 rather than the newest tag. Before it, `9d61285b` (2026-11-29) added 1.0.78.
+- **The build logs:** 10000791/2/4, 10000801/2/4, 10000811/2/4 and 10000821/2/4 all answer 404 (not attempted). 1.0.78's 10000781/2/4 each end "Successfully built" from `80602f19`.
+- **Published:** 1.0.77, 1.0.76 and 1.0.74 (three codes each), `suggestedVersionCode` 10000774.
+
+**In the ledger's words:** 1.0.82 is **included and this tag not yet built**, and so are 1.0.80 and 1.0.81, none of them yet in the recipe; 1.0.79 is **included and this tag not yet built**, now with its own entries; 1.0.78 is **included and built, not yet published**. The bot adds the newest tag it finds, so its next run most likely adds 1.0.82, which would leave 1.0.80 and 1.0.81 superseded on F-Droid by 1.0.82; the next read records which. The 1.0.80 entry's expectation (1.0.79 superseded by 1.0.80) did not hold, and the draft corrects the 1.0.78, 1.0.79 and 1.0.80 entries in place from this read.
+
+**Nothing sent:** this tag changes no `scripts/android/toolchain.env` pin and no recipe build step, so the skill owes no merge request.
+
+**The ledger.** `ledger-draft-1.0.82.md` now carries every id above; what stays open is the App Store record step only. The 1.0.76 into 1.0.77 rollup item (D-29) is drafted beside the closed 1.0.79, 1.0.80 and 1.0.81 item, with a sentence saying it is the third time the list was found incomplete. `RELEASE_LEDGER.md` is not edited yet.
