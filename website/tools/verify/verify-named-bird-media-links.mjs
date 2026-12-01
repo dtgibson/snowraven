@@ -112,8 +112,11 @@ import { fileURLToPath } from 'node:url'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
 import { dismissWelcome } from './dismissWelcome.mjs'
+import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
-const { chromium, webkit } = requirePlaywright()
+// SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
+// (`slowFrames.mjs`); unset, the run is unchanged.
+const { chromium, webkit } = slowPlaywright(requirePlaywright())
 
 // The first argument that is not a flag, so `--expect-broken` alone is never read as the dist.
 const DIST = resolve(process.argv.slice(2).find(a => !a.startsWith('--')) ?? process.env.SR_VERIFY_DIST
@@ -497,7 +500,10 @@ const FOCUS_READ = () => {
   }
 }
 
-const settle = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+// The page has drawn: two of the engine's own frames, which the slow-frame
+// rehearsal leaves at full pace (`slowFrames.mjs`), so the harness does not
+// slow in step with the app it waits on.
+const settle = page => page.evaluate(() => new Promise(r => { const f = window.__srRealFrame || requestAnimationFrame; f(() => f(r)) }))
 const setTheme = (page, t) => page.evaluate(theme => { document.documentElement.dataset.theme = theme }, t)
 
 /** Container widths in em, the smallest seen at 100% text above the phone tier (the thresholds' evidence). */
@@ -505,6 +511,8 @@ const containerEm = { section: Infinity, row: Infinity }
 
 async function run(browserType, label, base, leg) {
   const browser = await browserType.launch()
+  // A rehearsal that went at full speed must not read as one.
+  await slowCheck(label, { browser, url: base })
   const ctx = await browser.newContext({ viewport: { width: WIDTHS[0], height: 900 }, deviceScaleFactor: 1 })
   // Hermetic: anything not served by the loopback server is aborted.
   const origin = new URL(base).origin
@@ -712,6 +720,7 @@ async function run(browserType, label, base, leg) {
 const { base, close } = await serveDist(DIST, { routes: stubBackend, fallback: 'index' })
 console.log(`serving ${DIST} at ${base} (mode: expect-${MODE})`)
 console.log(`${WIDTHS.length} widths x ${SCALES.length} in-app text scales x ${BIRDS.length} birds, per engine\n`)
+if (slowBanner()) console.log(`${slowBanner()}\n`)
 
 const legOutcomes = []
 try {

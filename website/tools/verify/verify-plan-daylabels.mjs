@@ -55,8 +55,11 @@ import { fileURLToPath } from 'node:url'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
 import { dismissWelcome } from './dismissWelcome.mjs'
+import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
-const { chromium, webkit } = requirePlaywright()
+// SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
+// (`slowFrames.mjs`); unset, the run is unchanged.
+const { chromium, webkit } = slowPlaywright(requirePlaywright())
 
 const DIST = resolve(process.argv.slice(2).find(a => !a.startsWith('--')) ?? process.env.SR_VERIFY_DIST
   ?? fileURLToPath(new URL('../../../frontend/dist/', import.meta.url)))
@@ -137,8 +140,12 @@ function check(name, ok, detail) {
   if (!ok) failures.push(name)
 }
 
+// Two of the engine's own frames, which the slow-frame rehearsal leaves at
+// full pace (`slowFrames.mjs`), so the harness does not slow in step with the
+// app it waits on.
 const settle = (page) => page.evaluate(() => new Promise(done => {
-  requestAnimationFrame(() => requestAnimationFrame(() => done()))
+  const frame = window.__srRealFrame || requestAnimationFrame
+  frame(() => frame(() => done()))
 }))
 
 /**
@@ -597,6 +604,8 @@ async function neutered(page, base, engine) {
 
 async function run(browserType, engine, base) {
   const browser = await browserType.launch()
+  // A rehearsal that went at full speed must not read as one.
+  await slowCheck(engine, { browser, url: base })
   const page = await browser.newPage()
   if (MODE === 'fixed') {
     await sweep(page, base, engine, 'phone')
@@ -612,6 +621,7 @@ console.log(`serving ${DIST} at ${base} (mode: expect-${MODE})`)
 console.log(`${PHONE_HOURS.length} first-day widths x ${PHONE_WIDTHS.length} phone widths x ${SCALES.length} text scales, `
   + `a ${BAND_HOURS.length}-step band sweep across the ladder's own thresholds at ${BAND_WIDTHS.length} widths, `
   + `${WIDE_HOURS.length} x ${WIDE_WIDTHS.length} x ${SCALES.length} on the wide tier, both engines\n`)
+if (slowBanner()) console.log(`${slowBanner()}\n`)
 
 try {
   for (const [browserType, engine] of [[chromium, 'chromium'], [webkit, 'webkit']]) {

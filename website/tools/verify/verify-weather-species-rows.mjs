@@ -93,8 +93,11 @@ import { requirePlaywright } from './playwright.mjs'
 // knows all three nav densities and THROWS on a miss, where a hand-rolled
 // matcher silently measures whatever tab happened to be open.
 import { selectTab } from '../capture-lib.mjs'
+import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
-const { chromium, webkit } = requirePlaywright()
+// SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
+// (`slowFrames.mjs`); unset, the run is unchanged.
+const { chromium, webkit } = slowPlaywright(requirePlaywright())
 
 const DIST = resolve(process.argv[2] ?? process.env.SR_VERIFY_DIST
   ?? fileURLToPath(new URL('../../../frontend/dist/', import.meta.url)))
@@ -459,6 +462,8 @@ const SURFACES = [
 async function run(browserType, engine, base, surface) {
   const label = `${engine} ${surface.label}`
   const browser = await browserType.launch()
+  // A rehearsal that went at full speed must not read as one.
+  await slowCheck(label, { browser, url: base })
   const ctx = await browser.newContext({ viewport: { width: 900, height: 1200 } })
   const page = await ctx.newPage()
   await page.goto(base)
@@ -504,9 +509,12 @@ async function run(browserType, engine, base, surface) {
       // 205px of phantom page scroll on this very harness, at widths a separate
       // slow probe measured perfectly clean -- a false finding that would have
       // sent the fix after the wrong thing. Two frames: the first is scheduled
-      // before the pending layout, the second after it.
+      // before the pending layout, the second after it. They are the engine's
+      // own frames, which the slow-frame rehearsal leaves at full pace
+      // (`slowFrames.mjs`), so the harness does not slow in step with the app.
       await page.evaluate(() => new Promise(done => {
-        requestAnimationFrame(() => requestAnimationFrame(() => done()))
+        const frame = window.__srRealFrame || requestAnimationFrame
+        frame(() => frame(() => done()))
       }))
       const r = await page.evaluate(MEASURE, { scale, cardScoped: surface.cardScoped })
       if (!r.ok) {
@@ -671,6 +679,7 @@ console.log(`serving ${DIST} at ${base} (mode: expect-${MODE})`)
 console.log(`${ALL_WIDTHS.length} widths from ${ALL_WIDTHS[0]} to ${ALL_WIDTHS[ALL_WIDTHS.length - 1]}px, `
   + `text scale ${SCALES.map(s => `${s * 100}%`).join(' / ')}, `
   + `surfaces: ${surfaces.map(s => s.label).join(' + ')}\n`)
+if (slowBanner()) console.log(`${slowBanner()}\n`)
 
 try {
   for (const [browserType, engine] of [[chromium, 'chromium'], [webkit, 'webkit']]) {

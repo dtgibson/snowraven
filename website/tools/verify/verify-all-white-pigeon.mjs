@@ -56,10 +56,13 @@ import { createRequire } from 'node:module'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
 import { dismissWelcome } from './dismissWelcome.mjs'
+import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 import { selectTab } from '../capture-lib.mjs'
 
 const sharp = createRequire(import.meta.url)('sharp')
-const { chromium, webkit } = requirePlaywright()
+// SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
+// (`slowFrames.mjs`); unset, the run is unchanged.
+const { chromium, webkit } = slowPlaywright(requirePlaywright())
 const DIST = resolve(process.argv.slice(2).find(a => !a.startsWith('--')) ?? process.env.SR_VERIFY_DIST
   ?? fileURLToPath(new URL('../../../frontend/dist/', import.meta.url)))
 const MODE = process.argv.includes('--expect-broken') ? 'broken' : 'fixed'
@@ -140,7 +143,17 @@ function check(leg, name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  ${detail}` : ''}`)
   if (!ok && MODE === 'fixed') failures.push(name)
 }
-const settle = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+// The page has drawn: two of the engine's own frames, which the slow-frame
+// rehearsal leaves at full pace (`slowFrames.mjs`), so the harness does not
+// slow in step with the app it waits on.
+const settle = page => page.evaluate(() => new Promise(r => { const f = window.__srRealFrame || requestAnimationFrame; f(() => f(r)) }))
+/** The open list has finished arriving: its panel is in the page and its 200 ms
+ *  entrance (a translate and a 0.985 scale, which would shrink every box read
+ *  during it) is no longer running. Under reduced motion it has none. */
+const panelArrived = (page, sel) => page.waitForFunction(s => {
+  const p = document.querySelector(s + ' .sr-awp-panel')
+  return !!p && p.getAnimations().every(a => a.playState !== 'running')
+}, sel)
 async function setScale(page, s) {
   await page.evaluate(v => document.documentElement.style.setProperty('--sr-text-scale', String(v)), s)
   await page.waitForFunction(v => Math.abs(parseFloat(getComputedStyle(document.documentElement).fontSize) - 16 * v) < 0.01, s)
@@ -306,7 +319,8 @@ async function layoutLeg(engine, browser, base, pass) {
         const scrollBefore = await page.evaluate(() => scrollY)
         await page.keyboard.press('Enter')
         await page.locator(`${sel} .sr-awp-panel`).waitFor()
-        await page.waitForTimeout(260)
+        // The entrance has ended (this was a 260 ms pause against a 200 ms entrance).
+        await panelArrived(page, sel)
         const after = await page.evaluate(BOXES, sel)
         const scrollAfter = await page.evaluate(() => scrollY)
         check(1, `${label} the number, mark, label and row keep their boxes on the press, and nothing scrolls`, JSON.stringify(before) === JSON.stringify(after) && scrollBefore === scrollAfter,
@@ -377,9 +391,16 @@ async function motionLeg(engine, browser, base) {
     check(2, `${engine} scrolled away and back, and the tab left and shown again: no new play`, (await starts(page)) === 1, `plays ${await starts(page)}`)
     const num = page.locator(`${ST} .sr-awp-num`)
     featureRequests.seen = []; featureRequests.armed = true
-    await num.click(); await page.locator(`${ST} .sr-awp-panel`).waitFor(); await page.waitForTimeout(300)
+    // The play the press starts is waited for itself, bounded, as the first one
+    // is above (this was a 300 ms pause); a play that never comes is read and
+    // failed below.
+    await num.click(); await page.locator(`${ST} .sr-awp-panel`).waitFor()
+    await page.waitForFunction(() => window.__awpStarts.length > 1, null, { timeout: 3000 }).catch(() => {})
     check(2, `${engine} a press that opens plays once more`, (await starts(page)) === 2, `plays ${await starts(page)}`)
-    await num.click(); await page.waitForTimeout(300)
+    // The list leaving is waited for, bounded; the pause after it is the
+    // window in which no play may start, which nothing in the page can report.
+    await num.click(); await page.locator(`${ST} .sr-awp-panel`).waitFor({ state: 'detached', timeout: 5000 }).catch(() => {})
+    await page.waitForTimeout(300)
     check(2, `${engine} a press that hides plays nothing`, (await starts(page)) === 2 && (await page.locator(`${ST} .sr-awp-panel`).count()) === 0, `plays ${await starts(page)}`)
     await page.waitForTimeout(500)
     featureRequests.armed = false
@@ -460,6 +481,7 @@ async function paintLeg(engine, browser, base) {
 
 const STACK = await fontStack()
 console.log(`all-white pigeon: ${FIGURE} counted reports in the backup (mode: expect-${MODE}); font stack ${STACK.first}, ${STACK.rest}; asked for ${ASK_FIRST ? STACK.first : 'no face'}${process.env.SR_VERIFY_FACE_DIR ? ' (served from SR_VERIFY_FACE_DIR)' : ''}`)
+if (slowBanner()) console.log(slowBanner())
 const { base, close } = await serveDist(DIST, { routes: stubBackend, fallback: 'index' })
 const started = Date.now()
 const FIRST = { id: 'first', css: '' }
@@ -476,6 +498,8 @@ try {
   for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) {
     const browser = await type.launch()
     try {
+      // A rehearsal that went at full speed must not read as one.
+      await slowCheck(name, { browser, url: base })
       const probe = await open(browser, base, { width: 800, height: 600 })
       const has = (await probe.page.evaluate(FACE_TEST, { sel: 'body', first: STACK.first }))?.available === true
       await probe.ctx.close()

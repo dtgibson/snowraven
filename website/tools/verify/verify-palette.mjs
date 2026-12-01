@@ -40,8 +40,11 @@ import { fileURLToPath } from 'node:url'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
 import { dismissWelcome } from './dismissWelcome.mjs'
+import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
-const { chromium, webkit } = requirePlaywright()
+// SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
+// (`slowFrames.mjs`); unset, the run is unchanged.
+const { chromium, webkit } = slowPlaywright(requirePlaywright())
 
 const DIST = resolve(process.argv[2] ?? process.env.SR_VERIFY_DIST
   ?? fileURLToPath(new URL('../../../frontend/dist/', import.meta.url)))
@@ -60,6 +63,8 @@ async function openPalette(page, key) {
 
 async function run(engine, launcher, url) {
   const browser = await launcher.launch()
+  // A rehearsal that went at full speed must not read as one.
+  await slowCheck(engine, { browser, url })
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
   const page = await context.newPage()
   await page.goto(url, { waitUntil: 'networkidle' })
@@ -182,7 +187,18 @@ async function run(engine, launcher, url) {
     // pseudo-class specificity beats an injected `html {}` rule at any source
     // order, so an injected rule would silently measure 100% twice.
     await page.evaluate(s => document.documentElement.style.setProperty('--sr-text-scale', s), scale)
-    await page.waitForTimeout(250)
+    // THE SCALE HAS REACHED THE OVERLAY, which is what the reading below
+    // consumes: the root's computed size, and a rem-sized part of the overlay
+    // itself (the query input is 2.5rem tall), because after an in-place
+    // change a descendant's rem lengths can lag the root's in WebKit
+    // (testing.md, v1.0.56). This was a 250 ms pause standing in for it. A
+    // scale that never arrives stops the run here rather than being measured
+    // as if it had.
+    await page.waitForFunction(s => {
+      const input = document.querySelector('.sr-palette-input')
+      return Math.abs(parseFloat(getComputedStyle(document.documentElement).fontSize) - 16 * s) < 0.01
+        && !!input && Math.abs(input.getBoundingClientRect().height - 40 * s) < 0.05
+    }, Number(scale), { timeout: 5000 })
     const m = await page.evaluate(() => {
       const panel = document.querySelector('.sr-palette-panel')
       const input = document.querySelector('.sr-palette-input')
@@ -235,7 +251,14 @@ async function run(engine, launcher, url) {
   await page.keyboard.press('Meta+k')
   await page.waitForSelector('.sr-palette-panel')
   await page.keyboard.press('Escape')
-  await page.waitForTimeout(150)
+  // The two things the row reads, each waited for by itself and bounded: the
+  // panel gone, and focus somewhere other than <body>, where the browser
+  // drops it when the focused input leaves the page and before the app has
+  // put it back. This was a 150 ms pause. Neither wait can pass the row: a
+  // panel that stays or a focus that stays on <body> runs out its bound and
+  // is then read and failed below.
+  await page.waitForSelector('.sr-palette-panel', { state: 'detached', timeout: 5000 }).catch(() => {})
+  await page.waitForFunction(() => document.activeElement !== null && document.activeElement !== document.body, null, { timeout: 2000 }).catch(() => {})
   const gone = await page.locator('.sr-palette-panel').count()
   const focusBack = await page.evaluate(() => {
     const el = document.activeElement
@@ -259,6 +282,7 @@ const override = process.env.SR_VERIFY_BASE
 const served = override ? null : await serveDist(DIST, { fallback: '404' })
 const url = override ? (override.endsWith('/') ? override : `${override}/`) : `${served.base}/`
 console.log(`driving ${override ? url : `${DIST} at ${url}`}\n`)
+if (slowBanner()) console.log(`${slowBanner()}\n`)
 
 try {
   await run('chromium', chromium, url)

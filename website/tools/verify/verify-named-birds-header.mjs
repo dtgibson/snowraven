@@ -76,8 +76,11 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
+import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
-const { chromium, webkit } = requirePlaywright()
+// SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
+// (`slowFrames.mjs`); unset, the run is unchanged.
+const { chromium, webkit } = slowPlaywright(requirePlaywright())
 
 const DIST = resolve(process.argv[2] ?? process.env.SR_VERIFY_DIST
   ?? fileURLToPath(new URL('../../../frontend/dist/', import.meta.url)))
@@ -232,6 +235,8 @@ const MEASURE = (scale) => {
 
 async function run(browserType, label, base) {
   const browser = await browserType.launch()
+  // A rehearsal that went at full speed must not read as one.
+  await slowCheck(label, { browser, url: base })
   const ctx = await browser.newContext({ viewport: { width: 320, height: 900 }, deviceScaleFactor: 1 })
   const page = await ctx.newPage()
   page.setDefaultTimeout(20000)
@@ -303,6 +308,7 @@ async function run(browserType, label, base) {
 const { base, close } = await serveDist(DIST, { routes: stubBackend, fallback: 'index' })
 console.log(`serving ${DIST} at ${base} (mode: expect-${MODE})`)
 console.log('320px viewport, in-app text scale 100 / 125 / 150 / 200%\n')
+if (slowBanner()) console.log(`${slowBanner()}\n`)
 
 try {
   await run(chromium, 'chromium', base)

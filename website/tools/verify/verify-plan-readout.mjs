@@ -49,8 +49,11 @@ import { fileURLToPath } from 'node:url'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
 import { dismissWelcome } from './dismissWelcome.mjs'
+import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
-const { chromium, webkit } = requirePlaywright()
+// SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
+// (`slowFrames.mjs`); unset, the run is unchanged.
+const { chromium, webkit } = slowPlaywright(requirePlaywright())
 
 const DIST = resolve(process.argv.slice(2).find(a => !a.startsWith('--')) ?? process.env.SR_VERIFY_DIST
   ?? fileURLToPath(new URL('../../../frontend/dist/', import.meta.url)))
@@ -92,9 +95,12 @@ function check(name, ok, detail) {
   if (!ok) failures.push(name)
 }
 
-/** Settle two frames after a resize before reading any geometry. */
+/** Settle two frames after a resize before reading any geometry: the engine's
+ *  own frames, which the slow-frame rehearsal leaves at full pace
+ *  (`slowFrames.mjs`), so the harness does not slow in step with the app. */
 const settle = (page) => page.evaluate(() => new Promise(done => {
-  requestAnimationFrame(() => requestAnimationFrame(() => done()))
+  const frame = window.__srRealFrame || requestAnimationFrame
+  frame(() => frame(() => done()))
 }))
 
 /**
@@ -381,6 +387,8 @@ async function chunkLanding(ctx, base, engine, scale) {
 
 async function run(browserType, engine, base) {
   const browser = await browserType.launch()
+  // A rehearsal that went at full speed must not read as one.
+  await slowCheck(engine, { browser, url: base })
   const ctx = await browser.newContext({ viewport: { width: 900, height: 1400 } })
   const page = await ctx.newPage()
   for (const tide of ['ok', 'too-far']) {
@@ -401,6 +409,7 @@ async function run(browserType, engine, base) {
 const { base, close } = await serveDist(DIST, { routes: stubBackend, fallback: 'index' })
 console.log(`serving ${DIST} at ${base} (mode: expect-${MODE})`)
 console.log(`${WIDTHS.length} widths from ${WIDTHS[0]} to ${WIDTHS[WIDTHS.length - 1]}px, text scale ${SCALES.map(s => `${s * 100}%`).join(' / ')}, two tide scenarios, both engines\n`)
+if (slowBanner()) console.log(`${slowBanner()}\n`)
 
 try {
   for (const [browserType, engine] of [[chromium, 'chromium'], [webkit, 'webkit']]) {

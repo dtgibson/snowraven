@@ -32,8 +32,14 @@
 //   node verify-webkit-tab-premise.mjs
 
 import { requirePlaywright } from './playwright.mjs'
+import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
-const { webkit, chromium } = requirePlaywright()
+// SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
+// (`slowFrames.mjs`); unset, the run is unchanged.
+// This harness serves nothing and its fixture asks for no frame, so the
+// rehearsal changes nothing it reads; the check that it applied is taken in
+// the fixture page itself.
+const { webkit, chromium } = slowPlaywright(requirePlaywright())
 
 const PAGE = `<!doctype html><meta charset=utf-8><title>t</title><body>
 <input id="in-first" aria-label="first">
@@ -52,6 +58,8 @@ async function run(engine, name) {
   try {
     const p = await b.newPage()
     await p.setContent(PAGE)
+    // A rehearsal that went at full speed must not read as one.
+    await slowCheck(name, { page: p })
     await p.evaluate(() => document.getElementById('in-first').focus())
     const seen = new Set(['in-first'])
     for (let i = 0; i < 24; i++) {
@@ -66,6 +74,7 @@ async function run(engine, name) {
   }
 }
 
+if (slowBanner()) console.log(slowBanner())
 const results = []
 try {
   for (const [eng, nm] of [[webkit, 'WebKit'], [chromium, 'Chromium']]) {

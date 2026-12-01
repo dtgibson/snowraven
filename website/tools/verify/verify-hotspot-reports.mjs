@@ -55,8 +55,11 @@ import { fileURLToPath } from 'node:url'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
 import { dismissWelcome } from './dismissWelcome.mjs'
+import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
-const { chromium, webkit } = requirePlaywright()
+// SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
+// (`slowFrames.mjs`); unset, the run is unchanged.
+const { chromium, webkit } = slowPlaywright(requirePlaywright())
 const DIST = resolve(process.argv.slice(2).find(a => !a.startsWith('--')) ?? process.env.SR_VERIFY_DIST
   ?? fileURLToPath(new URL('../../../frontend/dist/', import.meta.url)))
 const MODE = process.argv.includes('--expect-broken') ? 'broken' : 'fixed'
@@ -296,7 +299,8 @@ async function openPlace(page, query, heading) {
     // Read with a bound of its own: a page that cannot answer is the finding.
     const bounded = p => Promise.race([p, new Promise(r => setTimeout(() => r('no answer in 5 s'), 5000))])
     const state = await bounded(page.evaluate(PLACE_STATE).catch(err => `unreadable: ${String(err).slice(0, 80)}`))
-    const frame = await bounded(page.evaluate(() => new Promise(r => requestAnimationFrame(() => r('a frame drew')))).catch(() => 'unreadable'))
+    // Whether the ENGINE still draws: its own frame, not one the rehearsal holds back.
+    const frame = await bounded(page.evaluate(() => new Promise(r => (window.__srRealFrame || requestAnimationFrame)(() => r('a frame drew')))).catch(() => 'unreadable'))
     console.log(`MEASURE the report for "${heading}" did not arrive: ${JSON.stringify(state)}; ${frame}`)
     throw e
   }
@@ -308,7 +312,10 @@ async function openStress(page) {
   await openPlace(page, 'north channel', STRESS_NAME.slice(0, 40))
 }
 
-const settle = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+// The page has drawn: two of the engine's own frames, which the slow-frame
+// rehearsal leaves at full pace (`slowFrames.mjs`), so the harness does not
+// slow in step with the app it waits on.
+const settle = page => page.evaluate(() => new Promise(r => { const f = window.__srRealFrame || requestAnimationFrame; f(() => f(r)) }))
 
 /** The face a tile label actually rendered in: Chromium's own answer through
  *  CDP. WebKit has no such call here, so it reports the stack it was given. */
@@ -328,6 +335,7 @@ async function labelFace(page) {
 
 const t = await thresholds()
 console.log(`built thresholds: report ${t.report}em, list ${t.list}em (mode: expect-${MODE})`)
+if (slowBanner()) console.log(slowBanner())
 const NEUTER = MODE === 'broken' ? `${FORCE_WIDE_LIST} ${FORCE_TWO_COL}` : ''
 const { base, close } = await serveDist(DIST, { routes: stubBackend, fallback: 'index' })
 const started = Date.now()
@@ -365,6 +373,8 @@ try {
   for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     const browser = await engine.launch(name === 'chromium' ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {})
     try {
+      // A rehearsal that went at full speed must not read as one.
+      await slowCheck(name, { browser, url: base })
       if (MODE === 'fixed') {
         // ── 1. The More sheet ────────────────────────────────────────────────
         for (const cap of [null, 'min(70dvh, 528px)']) {
@@ -377,7 +387,15 @@ try {
           })
           await page.locator('.sr-navbar button[aria-haspopup="dialog"]').click()
           await page.waitForSelector('[role="dialog"] .sr-nav-sheet-body .sr-nav-item')
-          await page.waitForTimeout(500)
+          // The sheet has opened: it mounts closed and opens from a frame
+          // callback, then slides in, so the wait is for its open state and
+          // for the 220 ms slide and the fade to have ended. This was a 500 ms
+          // pause, which the slide outlasts once frames are 300 ms late.
+          await page.waitForFunction(() => {
+            const root = document.querySelector('.sr-nav-sheet-root'), sheet = root?.querySelector('.sr-nav-sheet')
+            return !!sheet && root.classList.contains('sr-nav-sheet-root--open')
+              && [root, sheet].every(el => el.getAnimations().every(a => a.playState !== 'running'))
+          })
           const r = await page.evaluate(cap => {
             const sheet = document.querySelector('.sr-nav-sheet')
             if (cap) sheet.style.maxHeight = cap
