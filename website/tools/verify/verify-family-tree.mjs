@@ -95,10 +95,17 @@
 //      its place across the toggle, its reveal, the phone path's two reveals
 //      and the phone still's name. Legs 16 and 17 read a place or a count
 //      only once what the step before it makes is drawn (the tree's plane,
-//      the box holding its scroll, the switch turned) and the reading is
-//      steady across 300 ms: the tree's first box has no plane until its
-//      first measurement, and on a slow runner a scroll set on it was lost
-//      (run 46500028358 read case 2 at the very top of the tree).
+//      the tree drawn at a scroll it has taken, the switch turned) and the
+//      reading is steady across 300 ms (900 ms for the place across the
+//      toggle): the tree's first box has no plane until its first
+//      measurement, and on a slow runner a scroll set on it was lost (run
+//      46500028358 read case 2 at the very top of the tree). A scroll set on
+//      the drawn tree is written back by any render that commits before the
+//      tree's frame callback takes it (run 46603844657, the tab's 250 ms
+//      session hand-off), so case 2 sets it again, at most SCROLL_SETS times,
+//      and prints the set that took; the zoom sweep reads the clamp wherever
+//      the tree holds the box and prints how many of its six scroll sets held.
+//      Leg 17 sets no scroll on the box, only the page's.
 //      Each has its forced defect under --expect-broken, listed with the legs.
 //      GITHUB DOES NOT TIME LEG 11: its 150 ms line and its completion bound
 //      gate locally only; with `CI` true or SR_SKIP_LOCAL_ONLY_TIMING set it
@@ -2118,11 +2125,13 @@ async function treeLeg(name, browser, base) {
     const { ctx, page } = await openRest(browser, base, { width: 1440, height: 900 }, { script, view: 'Tree', csv: CSV, on: false })
     try {
       // The scroll is set once the tree has drawn its plane, and read once the
-      // box holds it. Set on the box the tree first mounts, which has no plane
-      // until its first measurement, it could not scroll, so on a slow runner
-      // this case read the very top of the tree instead (run 46500028358).
+      // tree has taken it. Set on the box the tree first mounts, which has no
+      // plane until its first measurement, it could not scroll, so on a slow
+      // runner this case read the very top of the tree instead (run
+      // 46500028358); set but not yet taken, it was written back (run
+      // 46603844657; `setTreeScroll`).
       await drawnTree(page)
-      const want = await page.evaluate(() => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); b.scrollTop = Math.round(b.scrollHeight / 2); return Math.round(b.scrollTop) })
+      const { want, set } = await setTreeScroll(page, 0.5)
       // Held across 900 ms, the pause this case gave the tree before, so a
       // place that moves late is still seen (the forced defect moves it 400 ms
       // after the switch).
@@ -2138,8 +2147,8 @@ async function treeLeg(name, browser, base) {
       await sw.click()
       const t2 = top === null ? null : await placeAfter(false, top.name)
       const noActive = await page.evaluate(() => !document.querySelector('#panel-family-tree .sr-ft-box')?.getAttribute('aria-activedescendant'))
-      check(16, `${name} the tree keeps its place across the toggle on and off with no active node (case 2)`, want > 0 && held === want && top !== null && noActive && t1 !== null && t2 !== null && Math.abs(t1 - top.top) <= 1 && Math.abs(t2 - top.top) <= 1,
-        `the box scrolled to ${want}px and held ${held}px; ${top?.name} at ${top?.top}px, then ${t1}px, then ${t2}px; no active node ${noActive}`)
+      check(16, `${name} the tree keeps its place across the toggle on and off with no active node (case 2)`, set > 0 && want > 0 && held === want && top !== null && noActive && t1 !== null && t2 !== null && Math.abs(t1 - top.top) <= 1 && Math.abs(t2 - top.top) <= 1,
+        `the box scrolled to ${want}px, taken ${set > 0 ? `on set ${set} of ${SCROLL_SETS}` : `on none of ${SCROLL_SETS} sets`}, and held ${held}px; ${top?.name} at ${top?.top}px, then ${t1}px, then ${t2}px; no active node ${noActive}`)
     } finally { await ctx.close() }
   }
   // QA-26's phone path (D-81), both ways a choice reaches a tree that cannot
@@ -2217,6 +2226,34 @@ const TOP_OF = name => {
 }
 /** The tree drawn in its box, not the box it first mounts, which has no plane until its first measurement. */
 const drawnTree = page => page.waitForSelector('#panel-family-tree .sr-ft-box .sr-ft-plane .sr-ft-node', { timeout: 60_000 })
+/** The most times `setTreeScroll` sets the box's scroll. */
+const SCROLL_SETS = 3
+/** Sets the tree box's scroll to `frac` of its height and waits until the tree
+ *  has taken it: the box holds the offset and a row the anchor rule holds is
+ *  drawn whole inside the box there. The tree mounts only the marks near the
+ *  place its view holds, and its view takes a scroll in the frame callback
+ *  after the scroll's event, so that row is drawn only once the view has the
+ *  new place. Until then any render that commits writes the place the view
+ *  still holds back to the box (its layout effect runs on every render): on a
+ *  runner whose frames lagged, the tab's 250 ms session hand-off did (run
+ *  46603844657, forced since by delaying the frame callback past it). A set
+ *  thrown back is set again, at most SCROLL_SETS times; the set that took is
+ *  returned so the check prints it, and 0 when none did. */
+async function setTreeScroll(page, frac) {
+  let want = 0
+  for (let set = 1; set <= SCROLL_SETS; set++) {
+    want = await page.evaluate(f => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); b.scrollTop = Math.round(b.scrollHeight * f); return Math.round(b.scrollTop) }, frac)
+    const got = await page.waitForFunction(want => {
+      const box = document.querySelector('#panel-family-tree .sr-ft-box')
+      if (Math.abs(box.scrollTop - want) > 1) return 'back'
+      const b = box.getBoundingClientRect()
+      return [...box.querySelectorAll('.sr-ft-node--s, .sr-ft-node[aria-expanded="false"]')].some(e => { const r = e.getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom }) ? 'taken' : false
+    }, want, { polling: 20, timeout: 10_000 }).then(h => h.jsonValue(), () => 'not drawn')
+    if (got === 'taken') return { want, set }
+    if (got !== 'back') return { want, set: 0 }
+  }
+  return { want, set: 0 }
+}
 /** A page reading once it has stopped moving: `agree` reads 300 ms apart in a
  *  row agree (two by default, a span that covers the tab's own work after a
  *  change, its 250 ms session hand-off). */
@@ -2264,6 +2301,11 @@ async function mountedSweep(name, label, page) {
   await tool('Fit the whole tree').click()
   await until(() => document.querySelector('#panel-family-tree .sr-ft-tools [aria-label="Zoom out"]')?.getAttribute('aria-disabled') === 'true')
   await read()
+  // A scroll set here can be written back before the tree takes it, as in
+  // case 2's (`setTreeScroll`); the read is then taken where the tree holds
+  // the box, which reads the clamp as well as any other place, so it is not
+  // set again, and the sweep prints how many reads held the place set.
+  let held = 0
   for (let i = 0; i < 6; i++) {
     const h = await planeH()
     await tool('Zoom in').click()
@@ -2271,6 +2313,7 @@ async function mountedSweep(name, label, page) {
     const y = await page.evaluate(k => { const b = document.querySelector('#panel-family-tree .sr-ft-box'); b.scrollTop = b.scrollHeight * k / 6; return b.scrollTop }, i)
     await until(y => Math.abs(document.querySelector('#panel-family-tree .sr-ft-box').scrollTop - y) <= 1, y)
     await read()
+    if (await page.evaluate(y => Math.abs(document.querySelector('#panel-family-tree .sr-ft-box').scrollTop - y) <= 1, y)) held++
   }
   // The option's change is drawn in the commit that turns the switch (a
   // relayout, FR-18), so the switch's own state is the observable.
@@ -2285,7 +2328,7 @@ async function mountedSweep(name, label, page) {
   await toggled()
   const most = Math.max(...reads)
   check(16, `${name} the tree's mounted marks stay under the clamp, ${label}`, most <= MOUNTED_MAX && Math.min(...reads) > 0, `most ${most} of ${MOUNTED_MAX} across ${reads.length} states`)
-  return `${most} (${reads.join(', ')})`
+  return `${most} (${reads.join(', ')}; ${held} of 6 zoom reads at the scroll set)`
 }
 
 // Leg 17 -------------------------------------------------------------------------
