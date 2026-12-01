@@ -103,19 +103,53 @@ describe('each open family is contained (schema 9.2 as amended, D-43)', () => {
   })
 })
 
+// A token's hex in one theme's block, read from globals.css, and WCAG's ratio.
+const hex = (theme: 'light' | 'dark', name: string): string => {
+  const sel = theme === 'light' ? ':root' : '[data-theme="dark"]'
+  const block = rules.find(r => r.selector.trim() === sel && r.atRules.every(a => a.startsWith('@layer')) && r.body.includes(`--${name}:`))!
+  expect(block, `${name} in ${theme}`).toBeTruthy()
+  const m = new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(block.body)
+  expect(m, `${name} in ${theme}`).not.toBeNull()
+  return m![1]
+}
+const lum = (h: string) => {
+  const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+}
+const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+
+// The gray is the app's quietest text token and paints on most tabs, not only
+// this one; its row lives here beside the muted token's because this file
+// already parses the token blocks. The five fills are every solid fill the gray
+// meets, traced from all of its uses to the first fill behind each
+// (sci-name-contrast-docs-tauri design-refinement, "Measured ratios"); the
+// values are not sized for --sr-accent-bg-hover or --sr-quote-bg, which take
+// --sr-text-muted or --sr-text instead.
+describe('the gray text token clears 4.5:1 on every fill it meets (sci-name-contrast-docs-tauri D-01, D-02)', () => {
+  const FILLS = ['sr-surface', 'sr-bg', 'sr-surface-faint', 'sr-surface-subtle', 'sr-accent-bg']
+  it('--sr-text-gray is at 4.5:1 or more on each of the five fills, in both themes', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      for (const bg of FILLS) {
+        expect(ratio(hex(theme, 'sr-text-gray'), hex(theme, bg)), `${theme} text-gray on ${bg}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+  it('it stays the quietest tier: never more contrast than --sr-text-muted on any of those fills', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      for (const bg of FILLS) {
+        expect(ratio(hex(theme, 'sr-text-gray'), hex(theme, bg)), `${theme} on ${bg}`)
+          .toBeLessThanOrEqual(ratio(hex(theme, 'sr-text-muted'), hex(theme, bg)))
+      }
+    }
+  })
+  it('--sr-text-footer holds the gray\'s value in both themes (D-02)', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      expect(hex(theme, 'sr-text-footer').toUpperCase(), theme).toBe(hex(theme, 'sr-text-gray').toUpperCase())
+    }
+  })
+})
+
 describe('Show the rest of the tree\'s look (family-tree-unseen-branches design-spec 2, NFR-09, QA-11, QA-12)', () => {
-  const hex = (theme: 'light' | 'dark', name: string): string => {
-    const sel = theme === 'light' ? ':root' : '[data-theme="dark"]'
-    const block = rules.find(r => r.selector.trim() === sel && r.atRules.every(a => a.startsWith('@layer')) && r.body.includes(`--${name}:`))!
-    const m = new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(block.body)
-    expect(m, `${name} in ${theme}`).not.toBeNull()
-    return m![1]
-  }
-  const lum = (h: string) => {
-    const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-  }
-  const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
   it('every set-back text pair is at 4.5:1 and the hollow dot\'s ring at 3:1, in both themes, from the tokens', () => {
     for (const theme of ['light', 'dark'] as const) {
       for (const bg of ['sr-surface', 'sr-surface-faint', 'sr-surface-subtle', 'sr-accent-bg']) {
@@ -560,35 +594,33 @@ describe('the table\'s narrow form under 15rem, and stacking under 50em (D-80)',
 // What these rows check: the resolved `color` of a family row's second name,
 // with a pointer resting on the row or not, on a device that hovers or not,
 // both tiers, the list wide, stacked and narrow, the row collapsed and
-// expanded. The contrast itself (4.5:1 on `--sr-surface-subtle`) is measured on
-// the built app by harness leg 10, in both themes and both engines.
+// expanded. The 1.0.77 swap to the muted token under the pointer (D-86) was
+// retired by sci-name-contrast-docs-tauri D-03, once the gray itself cleared
+// 4.5:1 on the hover fill (the token row above), so the second name is gray in
+// every state. The contrast as drawn is measured on the built app by harness
+// leg 10, in both themes and both engines.
 const FAM_SECOND = (row: readonly string[]): Chain => [...TAB_ON, ['<section>', 'sr-ft-order'], ['sr-ft-fblock'], row, ['sr-ft-fname'], ['<span>', 's']]
 const ROW_REST = ['<button>', 'sr-ft-frow']
 const ROW_HOVER = ['<button>', 'sr-ft-frow', ':hover']
 const ROW_HOVER_OPEN = ['<button>', 'sr-ft-frow', '[aria-expanded="true"]', ':hover']
 
-describe('the family row\'s second name takes the muted token on the hover fill (D-86)', () => {
+describe('the family row\'s second name stays gray on the hover fill (D-86, retired by sci-name-contrast-docs-tauri D-03)', () => {
   const at = (row: readonly string[], tier: Tier, list: ListWidth, hoverDevice: boolean) =>
     resolvedAt(FAM_SECOND(row), 'color', tier, { list, inherit: false, hoverDevice })
-  it('a pointer resting on the row, collapsed or expanded: muted, at every list width on both tiers', () => {
+  it('a pointer resting on the row, collapsed or expanded, at rest, and on a touch screen: gray, at every list width on both tiers', () => {
     for (const tier of ['desktop', 'phone'] as const) for (const list of ['wide', 'stacked', 'narrow'] as const) {
-      expect(at(ROW_HOVER, tier, list, true), `${tier} ${list}`).toBe('var(--sr-text-muted)')
-      expect(at(ROW_HOVER_OPEN, tier, list, true), `${tier} ${list} open`).toBe('var(--sr-text-muted)')
-    }
-  })
-  it('at rest, and on a touch screen that keeps :hover after a tap: the gray it always had', () => {
-    for (const tier of ['desktop', 'phone'] as const) for (const list of ['wide', 'stacked', 'narrow'] as const) {
+      expect(at(ROW_HOVER, tier, list, true), `${tier} ${list}`).toBe('var(--sr-text-gray)')
+      expect(at(ROW_HOVER_OPEN, tier, list, true), `${tier} ${list} open`).toBe('var(--sr-text-gray)')
       expect(at(ROW_REST, tier, list, true), `${tier} ${list} rest`).toBe('var(--sr-text-gray)')
       expect(at(ROW_HOVER, tier, list, false), `${tier} ${list} touch`).toBe('var(--sr-text-gray)')
     }
   })
-  it('the hover look is two rules, both inside @media (hover: hover), and touches only the fill and the second name', () => {
+  it('the hover look is one rule, inside @media (hover: hover), and touches only the fill', () => {
     const hovered = rules.filter(r => splitList(r.selector).some(sel => /\.sr-ft-frow:hover\b/.test(sel)))
-    expect(hovered.map(r => r.selector).sort()).toEqual(['.sr-ft-frow:hover', '.sr-ft-frow:hover .sr-ft-fname .s'])
+    expect(hovered.map(r => r.selector).sort()).toEqual(['.sr-ft-frow:hover'])
     for (const r of hovered) expect(r.atRules.map(a => a.trim()), r.selector).toEqual(['@media (hover: hover)'])
     const props = (body: string) => body.split(';').map(d => d.split(':')[0].trim()).filter(Boolean)
-    expect(props(hovered.find(r => r.selector === '.sr-ft-frow:hover')!.body)).toEqual(['background'])
-    expect(props(hovered.find(r => r.selector !== '.sr-ft-frow:hover')!.body)).toEqual(['color'])
+    expect(props(hovered[0].body)).toEqual(['background'])
   })
   it('the matcher can fail: a hover rule does not reach a row the pointer is not on', () => {
     expect(matches('.sr-ft-frow:hover .sr-ft-fname .s', FAM_SECOND(ROW_REST))).toBe(false)

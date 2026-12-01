@@ -255,6 +255,30 @@ describe('SpeciesCombobox', () => {
     }
   })
 
+  it('the highlighted option\'s scientific name takes --sr-text; every other option keeps --sr-text-muted (sci-name-contrast-docs-tauri D-05)', () => {
+    // Muted on the highlight fill (--sr-accent-bg-hover) reads 3.79:1 in the
+    // dark theme; --sr-text reads 8.84:1. The chosen option (on --sr-accent-bg,
+    // where muted passes) keeps muted unless it is also the highlighted one.
+    const { input } = renderCombo({ value: 'Blue Jay' })
+    fireEvent.focus(input)
+    const sciOf = (text: string) => {
+      const row = within(screen.getByRole('listbox')).getAllByRole('option').find(o => o.textContent?.includes(text))!
+      return row.querySelectorAll('span')[2] as HTMLElement
+    }
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    const activeId = input.getAttribute('aria-activedescendant')
+    const options = within(screen.getByRole('listbox')).getAllByRole('option')
+    const active = options.find(o => o.id === activeId)!
+    expect(active.textContent).toContain('Turdus migratorius')
+    expect(sciOf('Turdus migratorius').style.color).toBe('var(--sr-text)')
+    expect(sciOf('Cyanocitta cristata').style.color).toBe('var(--sr-text-muted)') // chosen, not highlighted
+    expect(sciOf('Corvus brachyrhynchos').style.color).toBe('var(--sr-text-muted)')
+    // The highlight moves on; the name it leaves goes back to muted.
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(sciOf('Turdus migratorius').style.color).toBe('var(--sr-text-muted)')
+    expect(sciOf('Cyanocitta cristata').style.color).toBe('var(--sr-text)')
+  })
+
   it('useId-namespaces its listbox id so two instances do not collide', () => {
     const onChange = vi.fn()
     render(

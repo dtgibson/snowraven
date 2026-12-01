@@ -350,8 +350,11 @@ export function SpeciesCombobox({
                        (name keeps the majority) holds at every width and text
                        scale; both spans keep .sr-truncate, whose overflow
                        clipping is what makes crowding truncate rather than
-                       paint one text over the other. */
-                    <span className="sr-truncate" style={{ fontSize: '0.6875rem', fontStyle: 'italic', color: 'var(--sr-text-muted)', flex: '0 1 auto', maxWidth: '40%', textAlign: 'right' }}>
+                       paint one text over the other.
+                       On the highlighted option the name takes the full ink:
+                       muted on --sr-accent-bg-hover is 3.79:1 in the dark theme
+                       (sci-name-contrast-docs-tauri D-05, the Search rule). */
+                    <span className="sr-truncate" style={{ fontSize: '0.6875rem', fontStyle: 'italic', color: isActive ? 'var(--sr-text)' : 'var(--sr-text-muted)', flex: '0 1 auto', maxWidth: '40%', textAlign: 'right' }}>
                       {row.sciName}
                     </span>
                   )}

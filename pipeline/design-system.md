@@ -21,6 +21,12 @@ never promotional.
   hover/inset, `--sr-surface-faint` control strips and expanded panels.
 - **Text:** `--sr-text` primary, `--sr-text-muted` secondary,
   `--sr-text-gray` metadata, `--sr-text-disabled` counts/placeholders.
+  `--sr-text-gray` is sized to clear 4.5:1 on every fill it meets:
+  `--sr-surface`, `--sr-bg`, `--sr-surface-faint`, `--sr-surface-subtle` and
+  `--sr-accent-bg`, in both themes (sci-name-contrast-docs-tauri D-01, held by
+  `lib/familyTreeCss.test.ts`). It is not sized for `--sr-accent-bg-hover` or
+  `--sr-quote-bg`; text on those takes `--sr-text-muted` or `--sr-text`.
+  `--sr-text-footer` holds the same two values.
 - **Borders:** `--sr-border`, `--sr-border-subtle` (row separators),
   `--sr-border-medium` (interactive outlines).
 - **Scrim:** `--sr-scrim` is the modal backdrop, the app's own ink at an
@@ -252,8 +258,9 @@ italic at 0.71875rem `--sr-text-gray`.
   `md` (40px, the Species Detail hero scale), `sm` (30px, 220px cap), `panel`
   (34px / 0.8125rem / radius 6, full-width, the filter panel's SELECT_STYLE
   register) — pick by the host's control register, never restyle per consumer.
-  Rows are escaped plain text with the scientific name muted (never `<BirdName>`
-  inside a form control); the secondary span is capped at `max-width: 40%` with
+  Rows are escaped plain text with the scientific name muted, and in
+  `--sr-text` on the highlighted option, where muted on `--sr-accent-bg-hover`
+  is 3.79:1 in the dark theme (never `<BirdName>` inside a form control); the secondary span is capped at `max-width: 40%` with
   `.sr-truncate` on both spans, so the common name keeps the majority of the row
   at any width and text scale. The listbox opens with a 140ms ease-out entrance
   scaled from the input (`cubic-bezier(0.2, 0, 0, 1)`, transform-origin top
@@ -281,8 +288,10 @@ italic at 0.71875rem `--sr-text-gray`.
   option. It is the Hotspot Reports picker's name-over-meta option, so the row
   chosen in Search is the row met on the tab. **On the highlighted row,
   secondary text takes `--sr-text`:** `--sr-text-muted` on
-  `--sr-accent-bg-hover` is 3.79:1 in the dark theme, and the meta is what tells
-  namesakes apart. **A cap line is the last child of its own group:** a
+  `--sr-accent-bg-hover` is 3.79:1 in the dark theme. That covers the location
+  row's meta line, which is what tells namesakes apart, and a species row's
+  scientific name (sci-name-contrast-docs-tauri D-05), as in the species
+  picker. **A cap line is the last child of its own group:** a
   `div.sr-palette-note` with `role="presentation"` and an index-built id that
   the group names in `aria-describedby`, so it follows its own rows in reading
   order, describes that group to assistive technology and is never an option;
@@ -335,8 +344,10 @@ italic at 0.71875rem `--sr-text-gray`.
   The glyph is **set** to `--sr-text` rather than left on `currentColor`, and
   inherits the host anchor's existing opacity step — the muted tokens were
   measured at 0.75 and fail the 3:1 non-text floor in light theme
-  (`--sr-text-muted` 2.93:1, `--sr-text-gray` 2.77:1), so ink is the only token
-  that clears in both themes. **A substitution is not an entrance: nothing
+  (`--sr-text-muted` 2.93:1, `--sr-text-gray` 2.77:1 as measured then; the
+  1.0.81 gray computes 2.96:1 at 0.75 on `--sr-surface-subtle` from the token
+  values, against 2.82 for the old one, still under the floor), so ink is the
+  only token that clears in both themes. **A substitution is not an entrance: nothing
   animates.** `SpeciesLinks` is the exemplar.
 - **Icons:** Lucide, 11–15px, stroke ~2.2, purposeful only.
   **A direction glyph that must follow a chart's flow is hand-drawn when Lucide
@@ -777,14 +788,12 @@ italic at 0.71875rem `--sr-text-gray`.
   above, and both are checked by a real-engine leg that counts words broken
   inside a word that fits its row. The Family Tree table (`.sr-ft-list`,
   `@container sr-ft-list`) is the exemplar.
-- **A hovered row's quieter text moves to `--sr-text-muted`.** On a row whose
-  hover fill is `--sr-surface-subtle`, a secondary line in `--sr-text-gray`
-  (4.63:1 or more at rest) falls under 4.5:1 while hovered (4.40:1 light, 4.35:1
-  dark), so it takes `--sr-text-muted` (4.80:1, 5.81:1) in the same
-  `@media (hover: hover)` block as the fill; a tapped row on a touch screen keeps
-  the resting gray. Every piece of text on a hovered row is read against 4.5:1
-  in both themes. The Family Tree's family row is the instance; the same pairing
-  on other tabs' hovered rows is a known gap.
+- **A hovered or selected row needs no color swap for its quieter text.** Since
+  1.0.81 `--sr-text-gray` clears 4.5:1 on the hover fill (`--sr-surface-subtle`,
+  4.72:1 light, 4.64:1 dark) and on the accent tint (`--sr-accent-bg`, 4.62:1,
+  4.64:1), so the Family Tree's 1.0.77 swap to `--sr-text-muted` under the
+  pointer was retired (sci-name-contrast-docs-tauri D-03). Every piece of text
+  on a hovered row is still read against 4.5:1 in both themes.
 
 - **An expensive answer the app must go and FETCH is a thing you run, not a number
   that appears.** Where a section's figure costs thousands of provider requests, it

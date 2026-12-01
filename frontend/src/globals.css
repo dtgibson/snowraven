@@ -31,8 +31,8 @@
   --sr-text: #0F1117;
   --sr-text-muted: #6B6B74;    /* darkened from #71717A: now ≥4.5:1 on the tinted surfaces too (surface-subtle 4.80, quote-bg 4.66, accent-bg 4.70) */
   --sr-text-disabled: #A1A1AA; /* disabled CONTROLS only (WCAG-exempt) — never informative text; use --sr-text-muted for content */
-  --sr-text-footer: #6B7280;   /* darkened to pass AA on white (#B0B0B8 was 2.1:1) */
-  --sr-text-gray: #6B7280;     /* sci names — darkened to pass AA (#9CA3AF was 2.5:1) */
+  --sr-text-footer: #676D7B;   /* the gray's value (sci-name-contrast-docs-tauri D-02); its four uses sit on --sr-bg, 4.96:1 */
+  --sr-text-gray: #676D7B;     /* sci names and other quiet lines: >=4.5:1 on every fill it meets, hardest --sr-accent-bg 4.62, --sr-surface-subtle 4.72 (was #6B7280, 4.31 and 4.40; D-01). Not sized for --sr-accent-bg-hover or --sr-quote-bg */
 
   /* Border */
   --sr-border: #E4E4E7;
@@ -388,8 +388,8 @@
   --sr-text: #F4F4F5;
   --sr-text-muted: #A1A1AA;
   --sr-text-disabled: #52525B;
-  --sr-text-footer: #8A8A92;   /* lightened to pass AA on dark surfaces (#52525B was 2.1:1) */
-  --sr-text-gray: #8A8A92;     /* sci names — lightened to pass AA on dark surfaces */
+  --sr-text-footer: #8F8F97;   /* the gray's value (sci-name-contrast-docs-tauri D-02); its four uses sit on --sr-bg, 6.20:1 */
+  --sr-text-gray: #8F8F97;     /* sci names and other quiet lines: >=4.5:1 on every fill it meets, hardest --sr-surface-subtle and --sr-accent-bg, both 4.64 (was #8A8A92, 4.35; D-01). Not sized for --sr-accent-bg-hover (3.03) or --sr-quote-bg */
 
   /* Border */
   --sr-border: #27272A;
@@ -6984,9 +6984,6 @@ select:focus-visible {
 .sr-ft-mline { display: none; }
 @media (hover: hover) {
   .sr-ft-frow:hover { background: var(--sr-surface-subtle); }
-  /* The second name's gray reads 4.40:1 (light) and 4.35:1 (dark) on the
-     hover fill; the muted token reads 4.80:1 and 5.81:1 there (D-83, D-85). */
-  .sr-ft-frow:hover .sr-ft-fname .s { color: var(--sr-text-muted); }
 }
 /* An opened family: genera, each over its species. Rows a press adds fade in
    from 4px above over 180ms (the Life Lists rule); a re-sort is instant. */
@@ -10016,10 +10013,14 @@ select:focus-visible {
   overflow-wrap: anywhere;
 }
 .sr-palette-loc-id { font-variant-numeric: tabular-nums; }
-/* DD-4: on the highlighted row the place and ID take the full ink. They are
-   what tell namesakes apart, and --sr-text-muted on the highlight fill is 3.79:1
-   in the dark theme by the token values; --sr-text is 8.84:1 and 17.69:1. */
+/* DD-4: on the highlighted row the place and ID, and a species row's scientific
+   name, take the full ink. --sr-text-muted on the highlight fill is 3.79:1 in the
+   dark theme by the token values; --sr-text is 8.84:1 and 17.69:1. The place and
+   ID are what tell namesakes apart; the scientific name joined at
+   sci-name-contrast-docs-tauri (D-05), matching the species picker's active
+   option. Size, italics and the 40% cap keep it secondary. */
 .sr-palette-row--active .sr-palette-loc-meta { color: var(--sr-text); }
+.sr-palette-row--active .sr-palette-row-sci { color: var(--sr-text); }
 
 /* ---- non-option lines: the cap note and the status region ---------------- */
 .sr-palette-note {

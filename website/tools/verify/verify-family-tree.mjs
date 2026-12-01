@@ -74,7 +74,8 @@
 //      that fits its row. A window either side of each stretch is measured too.
 //      Then a family row under a real pointer, in the column and the stacked
 //      form, collapsed and expanded, light and dark: every piece of text on it
-//      reads 4.5:1 or more on what is behind it (D-83, D-85, D-86).
+//      reads 4.5:1 or more on what is behind it (D-83, D-85, D-86; since
+//      sci-name-contrast-docs-tauri D-03 the second name keeps the gray there).
 //  11 to 16. SHOW THE REST OF THE TREE (family-tree-unseen-branches schema 6.7,
 //      7 and 15.2), over a roster of six species with the option on, so the
 //      whole classification is in the table and the tree: 11 each control's
@@ -136,8 +137,9 @@
 // wider than a phone, the asset's fault left in place across the Reload, the
 // headline held at three columns, Find given its old 11rem basis, the still's
 // names untruncated, the rows' built form forced back, the family name held to
-// the 48px column the old threshold left it and the hovered second name to its
-// resting gray; for legs 11 to 17, the defects listed with them) and
+// the 48px column the old threshold left it and the hovered second name to the
+// gray's old value, under 4.5:1 on the hover fill; for legs 11 to 17, the
+// defects listed with them) and
 // must then see a failure in EVERY leg, so the harness is shown able to see
 // what it guards.
 //
@@ -351,8 +353,12 @@ const BREAK_STILL = '.sr-ft-boxwrap.is-still .sr-ft-node { width: max-content !i
 const BREAK_NARROW = '.sr-ft-sp { grid-template-columns: minmax(0, 1fr) max(46px, 2.5rem) !important; } .sr-ft-sp .sr-birdname { display: inline-flex !important; } .sr-ft-open { padding-left: calc(12px + 1rem + 12px) !important; }'
 // Leg 10: the family name held to the 48px column the 44em threshold left it.
 const BREAK_FAMILY = '.sr-ft-fname { max-width: 48px !important; } .sr-ft-fname .n { overflow-wrap: anywhere !important; }'
-  // ...and the hovered second name held to its resting gray (D-86).
-  + ' .sr-ft-frow:hover .sr-ft-fname .s { color: var(--sr-text-gray) !important; }'
+  // ...and the hovered second name held to a color under the line by
+  // construction: the gray's value before sci-name-contrast-docs-tauri (D-01),
+  // which read 4.40:1 (light) and 4.35:1 (dark) on the hover fill. The token
+  // itself now passes there, so naming it would no longer break anything.
+  + ' .sr-ft-frow:hover .sr-ft-fname .s { color: #6B7280 !important; }'
+  + ' [data-theme="dark"] .sr-ft-frow:hover .sr-ft-fname .s { color: #8A8A92 !important; }'
 
 // -- Measurement ---------------------------------------------------------------
 

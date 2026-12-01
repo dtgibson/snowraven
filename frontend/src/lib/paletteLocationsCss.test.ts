@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { parseTopLevelRules } from './cssTopLevelRules'
+import { specificity } from '../test/cssSpecificity'
 
 const CSS = readFileSync(new URL('../globals.css', import.meta.url), 'utf8')
 const CLEAN = CSS.replace(/\/\*[\s\S]*?\*\//g, '')
@@ -32,6 +33,20 @@ describe('DD-1: the location name wraps and is never cut by CSS', () => {
 describe('DD-4: the highlighted row\'s place and ID take the full ink', () => {
   it('the active row\'s meta line is --sr-text', () => {
     expect(rule('.sr-palette-row--active .sr-palette-loc-meta')).toContain('color: var(--sr-text)')
+  })
+
+  it('and so does a highlighted species row\'s scientific name; at rest and under the pointer it stays muted (sci-name-contrast-docs-tauri D-05)', () => {
+    expect(rule('.sr-palette-row--active .sr-palette-row-sci')).toContain('color: var(--sr-text)')
+    expect(rule('.sr-palette-row-sci')).toContain('color: var(--sr-text-muted)')
+    // The active rule outranks the base on specificity, so source order is not
+    // what decides it; and no other top-level rule colours the scientific name
+    // (a hover rule that did would change it under the pointer).
+    expect(specificity('.sr-palette-row--active .sr-palette-row-sci')).toEqual([0, 2, 0])
+    expect(specificity('.sr-palette-row-sci')).toEqual([0, 1, 0])
+    const colouring = [...RULES.entries()]
+      .filter(([sel, body]) => sel.split(',').some(s => /\.sr-palette-row-sci$/.test(s.trim())) && /(^|;)\s*color\s*:/.test(body))
+      .map(([sel]) => sel).sort()
+    expect(colouring).toEqual(['.sr-palette-row--active .sr-palette-row-sci', '.sr-palette-row-sci'])
   })
 })
 
