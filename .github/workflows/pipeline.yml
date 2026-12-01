@@ -15,8 +15,9 @@ concurrency:
 
 # The floor, stated here rather than inherited. The org default is currently
 # `read` (measured, not assumed), so this grants nothing new today -- but the
-# frontend job now installs a third-party dependency tree and downloads and
-# executes two browser engines, and the bound on that should be visible to
+# frontend and real-engine jobs install a third-party dependency tree and the
+# real-engine jobs download and execute two browser engines, and the bound on
+# that should be visible to
 # whoever reads this file rather than living in a setting outside the repo that
 # could be flipped to "read and write" with no diff here. Nothing in any job
 # writes: checkout reads, npm, pip and cargo install from public registries with
@@ -40,44 +41,22 @@ jobs:
   frontend:
     name: Frontend — lint, test, build
     runs-on: ubuntu-latest
-    # A hung harness would otherwise sit on GitHub's 6-hour default, reporting
-    # neither green nor red. The runner bounds each harness itself, so this is
-    # the outer bound on the whole job, never the working one.
+    # A hung step would otherwise sit on GitHub's 6-hour default, reporting
+    # neither green nor red.
     #
-    # The arithmetic, recounted when `verify-hotspot-reports.mjs` took a
-    # 1,800 s budget (hotspot-report-order-and-stats decisions.md D-12). The
-    # gate's worst case is every harness at its own bound in `run.mjs`: six at
-    # the 180 s default (1,080 s), `verify-plan-readout.mjs` and
-    # `verify-plan-daylabels.mjs` at 600 s each (1,200 s),
-    # `verify-hotspot-reports.mjs` at 1,800 s, and `verify-family-tree.mjs` at
-    # 7,500 s (added at 1.0.76 at 1,200 s; raised to 2,400 s when it grew to
-    # eight legs, measured 570 s on the dev Mac with both faces,
-    # family-rollups-and-tree D-74; raised again at ten legs, measured 989 s,
-    # D-80, and at sixteen legs, measured 1,836 s, family-tree-unseen-
-    # branches), and `verify-all-white-pigeon.mjs` at 480 s (added with
-    # all-white-pigeon-stat, measured 113 s on the dev Mac with both faces):
-    # 12,060 s, 201 min. The measured
-    # rest of this job is 944 s, about 16 min: 888 s from setup to the end of
-    # the vitest step on 2026-11-11 (the run at 2253d047), plus 56 s for the
-    # build, the tooling install and the browser download on the last green run
-    # (1.0.67), the newest that reached them. 201 + 16 is 217 min; 225 keeps
-    # headroom over that sum (it was 146 + 16 = 162 against 170 before the
-    # Family Tree harness grew to sixteen legs, 138 + 16 = 154 against 160
-    # before the all-white pigeon harness joined, 108 + 16 = 124 against 130 at
-    # eight legs,
-    # 88 + 16 = 104 against 110 before the Family Tree harness grew, and
-    # 68 + 16 = 84 against 90 before it joined the gate). A healthy run is now
-    # about 35 to 45 min (1.0.67's
-    # gate took 485 s before the Hotspot Reports harness existed, and that
-    # harness measured 570 to 590 s on the dev Mac under heavy load), which is
-    # why the previous 40 could no longer hold even a green job. Recompute this
-    # when a harness is added or a budget changes, rather than trusting the
-    # number. Recounted when the build moved ahead of the suite
-    # (security-bloat-deps-and-tests-cleanup): the same steps in a new order,
-    # so the 944 s stands; the suite now also runs the 20
-    # bundle rows and skips the local-only timing rows, and the first runs on
-    # the branch give the new step times.
-    timeout-minutes: 225
+    # The arithmetic, recounted when the real-engine gate moved out of this job
+    # into the `real-engines` jobs below (family-tree-unseen-branches D-109).
+    # What is left here is setup, lint, typecheck, the build and the unit
+    # suite: 747 s from the job's start to the end of the suite on the run of
+    # record 46584516381 (the suite 643 s of it at `--maxWorkers=1`, the build
+    # 27 s), and 888 s on 2026-11-11 (the run at 2253d047) when the build still
+    # came after the suite, so about 915 s with it. Four times the larger is
+    # 3,660 s, 61 min; 65 holds it. With the gate inside it this job's bound
+    # was 225: the harness budgets in `run.mjs` summed to 12,060 s, 201 min,
+    # plus 16 for the rest. That sum is now counted per shard, at the
+    # `real-engines` job. Recount this when the suite's time moves, rather
+    # than trusting the number.
+    timeout-minutes: 65
     defaults:
       run:
         working-directory: frontend
@@ -113,9 +92,84 @@ jobs:
         env:
           SR_SKIP_LOCAL_ONLY_TIMING: '1'
 
-      # The real-engine verification gate. Playwright is declared in
-      # website/tools, never in frontend: duplicating it there would drift the
-      # version and put a browser download in every frontend install.
+  # The real-engine verification gate, one job per shard, side by side
+  # (family-tree-unseen-branches D-109). As one step of the Frontend job the
+  # gate took 52 of that job's 65 minutes on the run of record 46584516381, so
+  # a red check cost over an hour an attempt; a run now takes as long as its
+  # slowest job, and `fail-fast: false` lets every shard finish, so one attempt
+  # shows every red there is.
+  #
+  # WHICH HARNESS RUNS WHERE is `SHARDS` in website/tools/verify/run.mjs, never
+  # this file: the matrix below only names the shards.
+  # frontend/src/lib/verifyGateShards.test.ts fails when the two disagree, when
+  # a discovered harness is in no shard or in two, when a split harness's parts
+  # miss an engine or a leg or run one twice, or when a `timeout` here is not
+  # the one its shard's budgets give. A harness nobody lists runs in `rest`.
+  #
+  # EACH SHARD BUILDS ITS OWN `frontend/dist` from the same commit rather than
+  # taking the Frontend job's: the build is about 27 s, and handing it between
+  # jobs would add two actions to pin and a wait on the Frontend job. A shard's
+  # setup (checkout, both installs, the build, the two browsers and the face)
+  # measured 81 s as steps of the old single job on that run.
+  #
+  # THE BOUND, PER SHARD. `timeout` is the outer bound on a job, never the
+  # working one: run.mjs bounds each harness itself, by the budgets
+  # `npm run verify -- --plan` prints. A job's bound is the sum of its shard's
+  # budgets plus 600 s for the setup above and a slow browser download, in
+  # minutes, rounded up to a multiple of five:
+  #   family-tree-chromium            3,600 s + 600 s = 70 min
+  #   family-tree-webkit-legs-1-11    3,000 s + 600 s = 60 min
+  #   family-tree-webkit-legs-12-17   2,400 s + 600 s = 50 min
+  #   hotspot-reports-pigeon          1,800 s + 480 s + 600 s = 48 min, 50
+  #   rest                            six at 180 s and two at 600 s, 2,280 s,
+  #                                   + 600 s = 48 min, 50
+  # Recompute a row when a harness is added or a budget changes; the test
+  # above refuses a row that was not.
+  #
+  # WHAT A HEALTHY RUN SHOULD TAKE, from that run's harness times on this
+  # runner (one face) plus the 81 s of setup: family-tree-chromium 733 s,
+  # about 14 min; family-tree-webkit-legs-1-11 about 680 s, 13 min;
+  # family-tree-webkit-legs-12-17 about 520 s, 10 min; hotspot-reports-pigeon
+  # 512 s + 106 s, 12 min; rest 580 s, 11 min. The two WebKit figures are read
+  # from that log's timestamps, not timed apart. The Frontend job took
+  # 12.5 min on that run without the gate, so the run as a whole should take
+  # about 14 min where it took 65, and splitting the unit suite would buy
+  # nothing until the Chromium shard is shorter than it. The first runs give
+  # the real figures; each shard's last lines print every unit's seconds
+  # against its budget.
+  real-engines:
+    name: Real engines (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: family-tree-chromium
+            timeout: 70
+          - shard: family-tree-webkit-legs-1-11
+            timeout: 60
+          - shard: family-tree-webkit-legs-12-17
+            timeout: 50
+          - shard: hotspot-reports-pigeon
+            timeout: 50
+          - shard: rest
+            timeout: 50
+    timeout-minutes: ${{ matrix.timeout }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      # Playwright is declared in website/tools, never in frontend: duplicating
+      # it there would drift the version and put a browser download in every
+      # frontend install.
       #
       # `playwright@1.62.1` has NO install script (verified: no `scripts` in its
       # package.json, no `hasInstallScript` in the lockfile), so `npm ci` here
@@ -147,12 +201,13 @@ jobs:
       # tile-label row went red here on that alone (security-bloat-deps-and-
       # tests-cleanup, phase 2). Installing the stack's first family makes the
       # gate measure a face the app names; Inter passes as the others do. The
-      # Hotspot Reports harness prints the face it measured.
+      # Hotspot Reports harness prints the face it measured. Every shard takes
+      # this step from the one job above it, so none can measure without it.
       - name: Install the face the app's font stack names first
         run: sudo apt-get install -y --no-install-recommends fonts-inter
-      - name: Real-engine verification gate
+      - name: Real-engine verification gate, one shard
         working-directory: website/tools
-        run: npm run verify -- ../../frontend/dist
+        run: npm run verify -- --shard=${{ matrix.shard }} ../../frontend/dist
 
   backend:
     name: Backend — lint, test
@@ -187,7 +242,7 @@ jobs:
     # runner's core count) compiled 353 crates and ran the 140 rows in 80 s
     # wall, 201 s CPU. 30 minutes covers that build several times over on a
     # slower runner, plus the crate download, the toolchain install and the
-    # cache upload, and still ends a hung job long before the frontend job's 160.
+    # cache upload, and still ends a hung job long before GitHub's 6-hour default.
     # The first runs on the pull request give the runner's own times.
     timeout-minutes: 30
     defaults:

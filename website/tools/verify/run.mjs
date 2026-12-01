@@ -2,11 +2,14 @@
 //
 // Runs every `verify-*.mjs` harness in this directory against a built
 // `frontend/dist` in Chromium AND WebKit, and reports one exit code. Wired into
-// `.github/workflows/pipeline.yml`'s frontend job immediately after
-// `npm run build`.
+// `.github/workflows/pipeline.yml`'s real-engine job, which runs it once per
+// shard, side by side (SHARDS, below), each after its own `npm run build`.
 //
-//   npm run verify --prefix website/tools                 # this repo's dist
+//   npm run verify --prefix website/tools                 # this repo's dist, every harness
 //   npm run verify --prefix website/tools -- <distDir>    # some other dist
+//   npm run verify --prefix website/tools -- --shard=<name> [distDir]
+//                                                         # one shard, as CI runs it
+//   npm run verify --prefix website/tools -- --plan       # print the shards as JSON, run nothing
 //
 // WHY A GATE THAT CAN SKIP MUST FAIL WHEN `CI` IS SET. `.claude/rules/
 // testing.md`, from the v1.0.16 `npm audit --offline` post-mortem: a harness
@@ -170,15 +173,155 @@ const BUDGET_MS = {
 }
 const rawTimeout = Number(process.env.SR_VERIFY_TIMEOUT_MS)
 const OVERRIDE_MS = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : null
-const budgetFor = name => OVERRIDE_MS ?? BUDGET_MS[name] ?? DEFAULT_TIMEOUT_MS
+// A unit is one harness process: the harness whole, or one part of a harness a
+// shard splits (below), which carries a budget of its own.
+const budgetFor = unit => OVERRIDE_MS ?? unit.budgetMs ?? BUDGET_MS[unit.harness] ?? DEFAULT_TIMEOUT_MS
 
-const dist = resolve(process.argv[2] ?? process.env.SR_VERIFY_DIST ?? REPO_DIST)
+// THE SHARDS: WHAT GITHUB RUNS SIDE BY SIDE (family-tree-unseen-branches D-109).
+//
+// One after another, the gate took 52 of the Frontend job's 65 minutes on the
+// run of record 46584516381 (this file's harnesses 3,134 s, the Family Tree
+// harness 1,936 s of it), so a red check cost over an hour an attempt.
+// `pipeline.yml` now runs one job per shard named here, each with
+// `--shard=<name>`, and a run takes as long as its slowest job.
+//
+// MEMBERSHIP STILL COMES FROM THE DIRECTORY. A shard names the harnesses it
+// was sized around; the one shard marked `rest` takes every discovered harness
+// no other shard names, so a harness nobody lists runs there rather than
+// nowhere, exactly as an unlisted harness runs last in ORDER. Within a shard
+// the order is ORDER's.
+//
+// A HARNESS TOO LONG FOR ONE JOB IS SPLIT BY ITS OWN SELECTION FLAGS, never by
+// editing it: the Family Tree harness takes `--engine=` and `--legs=`, runs
+// each engine from a fresh browser and a reset backend stub, compares nothing
+// across engines, and declares its check count from the engines and legs it
+// was asked for. Summed, the three parts measured the unsplit run's count leg
+// for leg on the dev Mac when the split was made (1,116 checks with both
+// faces, `CI=true`).
+//
+// A PART CARRIES A BUDGET OF ITS OWN; the whole-file budget above still bounds
+// an unsplit local run. It is four times the larger of two readings, rounded
+// up to 300 s: the part's time on the dev Mac (both faces, `CI=true`, the
+// other shards running beside it: Chromium 880 s, WebKit legs 1 to 11 689 s,
+// WebKit legs 12 to 17 386 s) and its time on GitHub's runner on that run
+// (one face: Chromium 733 s; WebKit 1,203 s, of which legs 1 to 11 about
+// 680 s and legs 12 to 17 about 520 s, read from the log's timestamps). The
+// second reading is there because WebKit's later legs run slower on the
+// runner in one face than here in two: the Mac's time alone would give that
+// part 1,800 s, about 3.5 times its runner time, where the rule means four.
+// So 3,600 s (4 x 880 is 3,520), 3,000 s (4 x 689 is 2,756) and 2,400 s
+// (4 x 520 is 2,080).
+//
+// WHAT HOLDS THIS TOGETHER. This file refuses to run (in every mode) when a
+// shard names a harness that is not on disk, when a harness is named whole
+// twice or both whole and in parts, when two parts are the same, when a shard
+// holds nothing, or when there is not exactly one `rest`. That a split
+// harness's parts cover every engine and every leg exactly once, that
+// `pipeline.yml`'s matrix names exactly these shards, and that each job's
+// `timeout-minutes` is derived from the budgets `--plan` prints, are held by
+// `frontend/src/lib/verifyGateShards.test.ts`, which reads the engines and the
+// legs from the harness's own source: a leg added to the harness and not to a
+// part here turns that file red, because no machine would otherwise run it.
+const FT = 'verify-family-tree.mjs'
+const SHARDS = [
+  { name: 'family-tree-chromium', units: [{ harness: FT, args: ['--engine=chromium'], budgetMs: 3_600_000 }] },
+  { name: 'family-tree-webkit-legs-1-11', units: [{ harness: FT, args: ['--engine=webkit', '--legs=1,2,3,4,5,6,7,8,9,10,11'], budgetMs: 3_000_000 }] },
+  { name: 'family-tree-webkit-legs-12-17', units: [{ harness: FT, args: ['--engine=webkit', '--legs=12,13,14,15,16,17'], budgetMs: 2_400_000 }] },
+  { name: 'hotspot-reports-pigeon', units: [{ harness: 'verify-hotspot-reports.mjs' }, { harness: 'verify-all-white-pigeon.mjs' }] },
+  { name: 'rest', rest: true },
+]
+
+/** The shards with their units resolved against the directory, and what is wrong with the table. */
+function planShards(harnesses) {
+  const problems = []
+  const names = SHARDS.map(s => s.name)
+  if (new Set(names).size !== names.length) problems.push(`two shards share a name: ${names.join(', ')}`)
+  if (SHARDS.filter(s => s.rest).length !== 1) problems.push('exactly one shard must be the rest')
+  const named = SHARDS.flatMap(s => (s.units ?? []).map(u => ({ ...u, args: u.args ?? [], shard: s.name })))
+  for (const u of named) {
+    if (!harnesses.includes(u.harness)) problems.push(`shard ${u.shard} names ${u.harness}, which is not here`)
+  }
+  for (const h of new Set(named.map(u => u.harness))) {
+    const uses = named.filter(u => u.harness === h)
+    const whole = uses.filter(u => u.args.length === 0)
+    const where = uses.map(u => u.shard).join(', ')
+    if (whole.length > 1) problems.push(`${h} is named whole more than once (${where})`)
+    if (whole.length && whole.length < uses.length) problems.push(`${h} is named both whole and in parts (${where})`)
+    const keys = uses.map(u => u.args.join(' '))
+    if (!whole.length && new Set(keys).size !== keys.length) problems.push(`${h} has the same part twice (${where})`)
+  }
+  const taken = new Set(named.map(u => u.harness))
+  const shards = SHARDS.map(s => {
+    const units = s.rest
+      ? harnesses.filter(h => !taken.has(h)).map(h => ({ harness: h, args: [] }))
+      // ORDER's order within a shard; a split harness's parts keep the order written.
+      : harnesses.flatMap(h => named.filter(u => u.shard === s.name && u.harness === h))
+        .map(({ harness, args, budgetMs }) => ({ harness, args, budgetMs }))
+    return { name: s.name, units }
+  })
+  for (const s of shards) if (!s.units.length) problems.push(`shard ${s.name} holds no harness`)
+  return { shards, problems }
+}
+const unitLabel = unit => [unit.harness, ...unit.args].join(' ')
+
+// The first argument that is not a flag is the dist, wherever the flags sit
+// (testing.md: a path read from argv[2] takes a leading flag for the path).
+const argv = process.argv.slice(2)
+const flags = argv.filter(a => a.startsWith('--'))
+const SHARD = flags.find(a => a.startsWith('--shard='))?.slice('--shard='.length) ?? null
+const PLAN_ONLY = flags.includes('--plan')
+const dist = resolve(argv.find(a => !a.startsWith('--')) ?? process.env.SR_VERIFY_DIST ?? REPO_DIST)
 const inCI = Boolean(process.env.CI)
 
 function announce(lines) {
   console.log('')
   for (const l of lines) console.log(l)
   console.log('')
+}
+
+// A flag this file does not know is refused rather than ignored: `--shards=x`
+// read as no flag would run the whole gate where one shard was meant, and a
+// misspelt `--plan` would start browsers. A shard name nobody declared is
+// refused with it, for the same reason a list naming no harness is: it runs
+// nothing, and nothing must not read as green. Both are refused before the
+// Playwright check below, so a wrong argument is a failure on every machine
+// and never a skip.
+const unknown = flags.filter(a => a !== '--plan' && !a.startsWith('--shard='))
+if (unknown.length || flags.filter(a => a.startsWith('--shard=')).length > 1) {
+  announce([
+    'VERIFICATION GATE FAILED: an argument this runner does not take.',
+    `  read: ${flags.join(' ')}`,
+    '  takes: [distDir] [--shard=<name>] [--plan]',
+  ])
+  process.exit(1)
+}
+if (SHARD !== null && !SHARDS.some(s => s.name === SHARD)) {
+  announce([
+    `VERIFICATION GATE FAILED: no shard is named ${JSON.stringify(SHARD)}.`,
+    `  shards: ${SHARDS.map(s => s.name).join(', ')}`,
+  ])
+  process.exit(1)
+}
+
+// `--plan` prints what each shard would run and the budget of each unit, and
+// runs nothing, so the guard that holds pipeline.yml to this table reads this
+// file's own answer rather than a second reading of its source. It needs no
+// browser and no build; a table this file would refuse to run is exit 1 here
+// too.
+if (PLAN_ONLY) {
+  const d = discoverHarnesses()
+  const found = [...d.ordered, ...d.unlisted]
+  const plan = planShards(found)
+  if (d.stale.length) plan.problems.push(`ORDER names a harness that is not here: ${d.stale.join(', ')}`)
+  console.log(JSON.stringify({
+    harnesses: found,
+    shards: plan.shards.map(s => ({
+      name: s.name,
+      units: s.units.map(u => ({ harness: u.harness, args: u.args, budgetS: budgetFor(u) / 1000 })),
+    })),
+    problems: plan.problems,
+  }, null, 2))
+  process.exit(plan.problems.length ? 1 : 0)
 }
 
 const status = playwrightStatus()
@@ -240,7 +383,22 @@ if (unlisted.length) {
   console.log('      add it to ORDER in run.mjs if where it runs matters.')
 }
 
-console.log(`verification gate: ${harnesses.length} harnesses against ${dist}`)
+// The shard table is checked in every mode, the unsplit one included, so a
+// table CI would refuse is refused on the machine that wrote it.
+const { shards, problems } = planShards(harnesses)
+if (problems.length) {
+  announce([
+    'VERIFICATION GATE FAILED: the shard table in run.mjs does not hold together.',
+    ...problems.map(p => `  ${p}`),
+  ])
+  process.exit(1)
+}
+const shard = SHARD === null ? null : shards.find(s => s.name === SHARD)
+const units = shard ? shard.units : harnesses.map(h => ({ harness: h, args: [] }))
+
+console.log(shard
+  ? `verification gate: shard ${shard.name}, ${units.length} of ${harnesses.length} harnesses against ${dist}`
+  : `verification gate: ${harnesses.length} harnesses against ${dist}`)
 
 // A detached child is its own process group, so a timeout kills the harness AND
 // the browsers it spawned. Without that, a killed harness leaves WebKit and
@@ -266,10 +424,12 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   })
 }
 
-function runHarness(name) {
-  const args = [resolve(HERE, name), dist]
-  const timeoutMs = budgetFor(name)
+function runHarness(unit) {
+  const name = unitLabel(unit)
+  const args = [resolve(HERE, unit.harness), dist, ...unit.args]
+  const timeoutMs = budgetFor(unit)
   const timeoutS = Math.round(timeoutMs / 1000)
+  const startedAt = Date.now()
   return new Promise(done => {
     const child = spawn(process.execPath, args, { stdio: 'inherit', detached: true })
     live = child
@@ -287,7 +447,7 @@ function runHarness(name) {
       clearTimeout(timer)
       clearTimeout(hardKill)
       live = null
-      done({ name, code, reason })
+      done({ name, code, reason, seconds: Math.round((Date.now() - startedAt) / 1000), timeoutS })
     }
     child.on('error', err => finish(1, err.message))
     child.on('close', code => (timedOut
@@ -297,18 +457,21 @@ function runHarness(name) {
 }
 
 const results = []
-for (const name of harnesses) {
-  console.log(`\n${'-'.repeat(72)}\n${name}\n${'-'.repeat(72)}`)
-  results.push(await runHarness(name))
+for (const unit of units) {
+  console.log(`\n${'-'.repeat(72)}\n${unitLabel(unit)}\n${'-'.repeat(72)}`)
+  results.push(await runHarness(unit))
 }
 
+// Each line carries the time the unit took against its budget, so the next
+// recount of a budget or of a job's bound reads it here.
 const red = results.filter(r => r.code !== 0)
+const where = shard ? ` in shard ${shard.name}` : ''
 console.log(`\n${'='.repeat(72)}`)
 for (const r of results) {
-  console.log(`  ${r.code === 0 ? 'PASS' : 'FAIL'}  ${r.name}${r.reason ? `  (${r.reason})` : ''}`)
+  console.log(`  ${r.code === 0 ? 'PASS' : 'FAIL'}  ${r.name}  ${r.seconds} s of ${r.timeoutS} s${r.reason ? `  (${r.reason})` : ''}`)
 }
 console.log(red.length === 0
-  ? `verification gate: ${results.length}/${results.length} harnesses green`
-  : `verification gate: ${red.length} of ${results.length} harnesses RED`)
+  ? `verification gate: ${results.length}/${results.length} harnesses green${where}`
+  : `verification gate: ${red.length} of ${results.length} harnesses RED${where}`)
 console.log('='.repeat(72))
 process.exit(red.length === 0 ? 0 : 1)
