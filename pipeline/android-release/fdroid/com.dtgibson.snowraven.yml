@@ -19,8 +19,8 @@ RepoType: git
 Repo: https://github.com/dtgibson/snowraven.git
 
 Builds:
-  - versionName: 1.0.81
-    versionCode: 10000811
+  - versionName: 1.0.82
+    versionCode: 10000821
     commit: 330e92c826032757c7e0d22d6888de1d32eaccc0
     timeout: 10800
     sudo:
@@ -44,8 +44,8 @@ Builds:
     build: sh scripts/android/build-apk.sh
     ndk: r27c
 
-  - versionName: 1.0.81
-    versionCode: 10000812
+  - versionName: 1.0.82
+    versionCode: 10000822
     commit: 330e92c826032757c7e0d22d6888de1d32eaccc0
     timeout: 10800
     sudo:
@@ -69,8 +69,8 @@ Builds:
     build: sh scripts/android/build-apk.sh
     ndk: r27c
 
-  - versionName: 1.0.81
-    versionCode: 10000814
+  - versionName: 1.0.82
+    versionCode: 10000824
     commit: 330e92c826032757c7e0d22d6888de1d32eaccc0
     timeout: 10800
     sudo:
@@ -101,5 +101,5 @@ VercodeOperation:
   - 10 * %c + 2
   - 10 * %c + 4
 UpdateCheckData: src-tauri/tauri.conf.json|"versionCode":\s*(\d+)|.|"version":\s*"([\d.]+)"
-CurrentVersion: 1.0.81
-CurrentVersionCode: 10000814
+CurrentVersion: 1.0.82
+CurrentVersionCode: 10000824

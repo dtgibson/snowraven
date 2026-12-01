@@ -2,6 +2,16 @@
 
 All notable changes to SnowRaven are documented here.
 
+## [1.0.82] - 2026-12-01
+
+1.0.81 was tagged but never released: no Mac, Windows or App Store build of it went out, no Android APK was attached to it, and the in-app update never offered it. 1.0.82 carries everything listed under 1.0.81 below, gray text that is easier to read and the Tauri security patch included, and changes nothing in the app beyond the version. F-Droid builds each tag itself, so it may still offer 1.0.81, which holds the same changes.
+
+On the App Store, 1.0.82 is the release that carries 1.0.79, 1.0.80 and 1.0.81, none of which had one of its own (the 1.0.80 and 1.0.81 entries below name 1.0.81 for that role, before its ship was stopped), so iPhone and iPad go from 1.0.78 to this release with everything listed under those three, Show the rest of the tree included.
+
+### Internal
+- The Family Tree's browser check, whose leg 16 stopped 1.0.81's ship on GitHub in WebKit, now waits until the tree has drawn at a scroll it sets before reading the tree's place, sets the scroll again at most three times if the tree throws it back, and prints which set took. Only the check changed; the tree is as 1.0.81 drew it.
+- The F-Droid changelog for this release is three identical files (`10000821.txt`, `10000822.txt`, `10000824.txt`) carrying 1.0.81's sentence, pinned word for word by `sciNameContrastWhatsNew1082PublishedClaims.test.ts`, and the in-repo F-Droid recipe names 1.0.82.
+
 ## [1.0.81] - 2026-12-01
 
 On the App Store, 1.0.81 is the release that carries 1.0.79 and 1.0.80, which had none of their own, so iPhone and iPad go from 1.0.78 to this release with everything listed under those two as well, Show the rest of the tree included.
