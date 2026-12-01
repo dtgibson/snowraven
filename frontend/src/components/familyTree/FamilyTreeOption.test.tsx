@@ -409,6 +409,13 @@ describe('Find (QA-24 to QA-26)', () => {
 
 describe('the runner yields a frame between two steps (schema 6.7 ladder step 3, D-72)', () => {
   const rows = () => document.querySelector('.sr-ft-open:not([hidden])')!.querySelectorAll('.sr-ft-sp').length
+  // From the press on, the runner's timers run on a controlled clock: frames
+  // are held, and only setTimeout and clearTimeout are faked, so React's own
+  // scheduling is as before. On the wall clock the runner's 100 ms fallback,
+  // armed inside the press, came due while a slow runner was still rendering
+  // the press's own step, so these rows read two steps where they assert one
+  // (run 46564857860, "expected 150 to be 75"). Each advance now names the
+  // clock time a row asserts over, whatever the wall clock does meanwhile.
   async function heldFrames() {
     await ready()
     await turnOn()
@@ -416,17 +423,22 @@ describe('the runner yields a frame between two steps (schema 6.7 ladder step 3,
     const held: FrameRequestCallback[] = []
     const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => { held.push(cb); return held.length })
     const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
-    fireEvent.click(familyRow(/^Ducks, Geese, and Waterfowl/))
-    // The press's own step, and nothing more while no frame comes.
-    await act(async () => { await new Promise(r => setTimeout(r, 30)) })
-    expect(rows()).toBe(EXPAND_CHUNK_SPECIES)
-    expect(held.length).toBeGreaterThan(0)
-    return { held, restore: () => { raf.mockRestore(); caf.mockRestore() }, caf }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const restore = () => { vi.useRealTimers(); raf.mockRestore(); caf.mockRestore() }
+    try {
+      fireEvent.click(familyRow(/^Ducks, Geese, and Waterfowl/))
+      // The press's own step, and nothing more while no frame comes: a
+      // zero-delay task gets its turn within these 30 ms of clock time.
+      await act(async () => { await vi.advanceTimersByTimeAsync(30) })
+      expect(rows()).toBe(EXPAND_CHUNK_SPECIES)
+      expect(held.length).toBeGreaterThan(0)
+    } catch (e) { restore(); throw e }
+    return { held, restore, caf }
   }
   it('the next step waits for a frame, and an unmount mid-run cancels the wait', async () => {
     const { held, restore, caf } = await heldFrames()
     try {
-      await act(async () => { for (const cb of held.splice(0)) cb(performance.now()); await new Promise(r => setTimeout(r, 10)) })
+      await act(async () => { for (const cb of held.splice(0)) cb(performance.now()); await vi.advanceTimersByTimeAsync(10) })
       expect(rows()).toBe(2 * EXPAND_CHUNK_SPECIES)
       expect(held.length).toBeGreaterThan(0)
       caf.mockClear()
@@ -437,7 +449,7 @@ describe('the runner yields a frame between two steps (schema 6.7 ladder step 3,
   it('where no frame comes, the fallback takes the next step', async () => {
     const { restore } = await heldFrames()
     try {
-      await act(async () => { await new Promise(r => setTimeout(r, 140)) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(140) })
       expect(rows()).toBeGreaterThan(EXPAND_CHUNK_SPECIES)
     } finally { restore() }
   })
