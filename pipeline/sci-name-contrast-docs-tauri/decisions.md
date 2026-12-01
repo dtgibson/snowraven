@@ -309,3 +309,20 @@ The iOS targets fail inside the Tauri Swift package's build (UIKit not resolved 
 **Ready to push.** Nothing is pushed or tagged. What stands before the push: the fix-forward run (Pipeline `46703871202`) read green in every job, and the other session told. The push is `main` and the annotated tag `v1.0.82` on `a5109215` together, in one atomic push; its own Pipeline run is then the run of record, read green in every job before `./release.sh`. The TestFlight upload of this IPA waits for that run, `./release.sh` and the Android leg, after its SHA-256 is read against the one above.
 
 **If the push slips past 2026-12-01 (Pacific).** Re-dating the CHANGELOG heading amends the release commit, which changes its hash, so the recipe's `commit:` lines are rewritten to the new hash and the tag goes on the new commit. This IPA stays valid for it: the amend touches only `CHANGELOG.md`, which the app does not bundle, as D-24 argued for 1.0.81.
+
+## D-31: the fix-forward run lost its Native job to GitHub's runner capacity; for this ship, a job GitHub never started may be re-run (the user, 2026-12-01)
+
+**The event.** The fix-forward run, Pipeline `46703871202` on `29641713`, ended with Backend green and Frontend green end to end (1 h 6 min, the real-engine gate with the fixed Family Tree row included). The Native job (cargo test on macOS) was cancelled by GitHub before its first step: no runner was assigned, and GitHub's annotation says no hosted runner acquired the job after multiple attempts, with a notice about macOS arm64 capacity. It is the same event as 1.0.79's run of record (family-tree-unseen-branches D-97, in `DECISIONS.md`). So the run was not green in every job, D-26's gate did not open, and nothing was pushed or tagged.
+
+**Why this is a job with no result, not a failure.** No step of the job ran, so it holds no test result either way. The same tests passed on this Mac on the rebased release commit (`cargo test --locked`, 140 passed, D-30) and in the other session's fresh clone of `f0ba7ef1` (its D-109); the run's own commit `29641713` adds only a record to `f0ba7ef1`.
+
+**The question, and the user's choice.** The v1.0.75 rule allows no re-run and was written against re-running a failed timing row; it does not speak to a job that never ran. At 1.0.79 the user answered that once, as a one-time judgment (D-97), and the general question was left open in `ROADMAP.md`. Asked again at a gate in this run (about 12:45 PST), with three options, the user chose, in paraphrase: a job GitHub never started may be re-run, on this fix-forward run and, if the shortage recurs, on 1.0.82's own run of record; a job that actually ran and failed still stops the ship.
+
+**Its exact scope.**
+- **This ship only:** the fix-forward run `46703871202` and 1.0.82's run of record.
+- **Never-started jobs only:** a job GitHub cancelled before its first step, with no runner assigned and no step run. A job with any step run is not covered: a failed test, a red Frontend or Backend job, or a timing row that fails still stops the ship and fixes forward (v1.0.75, v1.0.77). A re-run job that runs and fails is such a job.
+- **The re-run is of that job alone, on the same commit;** the jobs that ran stand as read. A green re-run makes the run green in every job.
+
+**What it does not change.** No standing rule file changes here: `CLAUDE.md`, the release skill and `.claude/rules/` keep the v1.0.75 wording, and `ROADMAP.md`'s open question is not closed by this entry. The other session owns the follow-up maintenance change (its D-109), which may write such a rule; this entry is the record of a choice for one ship.
+
+**Done, and what follows.** The Orchestrator re-ran only the Native job (`gh run rerun 46703871202 --job 142844512034`, attempt 2); its result was pending when this was written. The attempt-2 result, the push of `main` and `v1.0.82`, and 1.0.82's run of record, with any re-run under this decision, are recorded in the deployment record at the ship. The tag target `a5109215` and the recipe's `commit:` lines are unchanged.
