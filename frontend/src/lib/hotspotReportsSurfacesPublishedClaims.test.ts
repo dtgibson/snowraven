@@ -150,10 +150,35 @@ const SUPERSEDED: readonly { surface: Surface; was: string; now: string; by: str
   },
 ]
 
+// sci-name-contrast-docs-tauri (1.0.81), held items H-01 and H-02: the
+// website's Targets row renumbered and re-sided every row after Calendar, and
+// the listing's recorded length moved. Each entry applies only once its new
+// text is in the published file, so this table is right whether or not that
+// held copy has been approved yet (pipeline/sci-name-contrast-docs-tauri/held/).
+const LATER_BY = 'sci-name-contrast-docs-tauri, 1.0.81: the website Targets row (H-01) and the App Store description (H-02), each applied only after the user\'s yes'
+const LATER: readonly { surface: Surface; was: string; now: string; by: string }[] = [
+  { surface: 'website', was: `<!-- 6. Multimedia: reverse -->\n        <article class="feature-row reverse">`, now: `<!-- 7. Multimedia: media right -->\n        <article class="feature-row">`, by: LATER_BY },
+  { surface: 'website', was: `<!-- 7. Breeding Codes: media right -->\n        <article class="feature-row">`, now: `<!-- 8. Breeding Codes: reverse -->\n        <article class="feature-row reverse">`, by: LATER_BY },
+  { surface: 'website', was: `<!-- 8. Family Tree: reverse -->\n        <article class="feature-row reverse">`, now: `<!-- 9. Family Tree: media right -->\n        <article class="feature-row">`, by: LATER_BY },
+  { surface: 'website', was: `<!-- 9. Hotspot Reports: media right -->\n        <article class="feature-row">`, now: `<!-- 10. Hotspot Reports: reverse -->\n        <article class="feature-row reverse">`, by: LATER_BY },
+  { surface: 'website', was: `<!-- 10. Checklists: reverse (comment-search mock) -->\n        <article class="feature-row reverse">`, now: `<!-- 11. Checklists: media right (comment-search mock) -->\n        <article class="feature-row">`, by: LATER_BY },
+  { surface: 'website', was: `<!-- 11. Life Lists: media right -->\n        <article class="feature-row">`, now: `<!-- 12. Life Lists: reverse -->\n        <article class="feature-row reverse">`, by: LATER_BY },
+  { surface: 'website', was: `<!-- 12. List Comparer: reverse (two-list mock) -->\n        <article class="feature-row reverse">`, now: `<!-- 13. List Comparer: media right (two-list mock) -->\n        <article class="feature-row">`, by: LATER_BY },
+  { surface: 'website', was: `<!-- 13. Named Birds: media right -->\n        <article class="feature-row">`, now: `<!-- 14. Named Birds: reverse -->\n        <article class="feature-row reverse">`, by: LATER_BY },
+  { surface: 'listing', was: '## Description (3,916 / 4,000)', now: '## Description (3,940 / 4,000)', by: LATER_BY },
+]
+
+/** Text as a LATER edit left it, where that edit is published. */
+function later(surface: Surface, text: string): string {
+  const real = read(SURFACES[surface])
+  for (const e of LATER.filter(x => x.surface === surface && real.includes(x.now))) text = text.replace(e.was, e.now)
+  return text
+}
+
 function superseded(surface: Surface, after: string): string {
   let text = after
   for (const e of SUPERSEDED.filter(x => x.surface === surface)) text = text.replace(e.was, e.now)
-  return text
+  return later(surface, text)
 }
 
 /** The surface as it will read once the copy is applied: the real file after
@@ -255,7 +280,7 @@ describe('the held copy for the Hotspot Reports tab', () => {
       const afters = pairs(e.surface).map(p => p.after).join('')
       expect(count(afters, e.was), `"${e.by}" replaces text one ${e.surface} AFTER block holds once`).toBe(1)
       expect(count(read(SURFACES[e.surface]), e.was), `the replaced ${e.surface} text is gone from the published file`).toBe(0)
-      expect(count(read(SURFACES[e.surface]), e.now), `the approved ${e.surface} text is in the published file once`).toBe(1)
+      expect(count(read(SURFACES[e.surface]), later(e.surface, e.now)), `the approved ${e.surface} text is in the published file once`).toBe(1)
     }
   })
 

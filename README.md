@@ -99,6 +99,6 @@ Clone the repo, then `cd frontend && npm install && npm run dev` (with `cd backe
 
 ## Attribution
 
-Weather: [OpenWeather](https://openweathermap.org/) · Checklist & media data: [eBird](https://ebird.org/) / [Macaulay Library](https://www.macaulaylibrary.org/).
+Weather: [OpenWeather](https://openweathermap.org/) · Tides: [NOAA Tides & Currents](https://tidesandcurrents.noaa.gov/) · Checklist & media data: [eBird](https://ebird.org/) / [Macaulay Library](https://www.macaulaylibrary.org/).
 
 The weather lookup mirrors the output format of [raincrow.app](https://raincrow.app/), the original idea and inspiration. SnowRaven exists to self-host your *own* checklist lookups, please don't circumvent that free service's rate limits. If you find this useful, consider [buying raincrow.app's creator a coffee](https://ko-fi.com/parkerdavisaz).

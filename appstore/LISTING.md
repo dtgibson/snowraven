@@ -50,7 +50,7 @@ follow the website and README register (one or two sentences per tab, in tab
 order, no operating detail, no reassurance, no offline claim), so a copy change
 to those surfaces is a copy change here in the same release.
 
-## Description (3,916 / 4,000)
+## Description (3,940 / 4,000)
 
 ```
 SnowRaven is a birding data explorer for the records you already keep. It reads your eBird and Macaulay Library exports and gives you weather and tides for your checklists, your history with every species, life-list statistics and an interactive map, on your own device.
@@ -58,10 +58,11 @@ SnowRaven is a birding data explorer for the records you already keep. It reads 
 WHAT'S INSIDE
 
 • Weather: paste an eBird checklist ID and get a weather and tide summary ready to drop into the checklist comment, or look up the conditions where you are now, or the forecast for any place and time ahead. The Weather/tide Planner lays out the coming sunrises and sunsets, each with its tide and forecast weather.
-• Statistics: a dashboard built from your eBird backup: life-list totals and growth, milestones, and when and where you bird. A weather section reads back the weather blocks SnowRaven and RainCrow write into checklist comments.
-• Map Explorer: your sightings on an interactive map, with nearby eBird hotspots and where species new to you were reported recently. Counties shade by your counts or by how complete your county list is, with a California Breeding Bird Atlas overlay.
-• Species Detail: your whole history with one bird: sightings, field notes, breeding codes and a map of every observation, with a weather card showing the skies and temperatures you have found this bird in.
-• Calendar: a year of your birding as twelve month grids, each day shaded by how many species you saw. Fold the years together, or narrow it to a single species.
+• Statistics: a dashboard built from your eBird backup: life-list totals and growth, milestones, and when and where you bird.
+• Map Explorer: your sightings on an interactive map, with nearby eBird hotspots and where species new to you were reported recently. Counties shade by your counts or by how complete your county list is.
+• Species Detail: your whole history with one bird: sightings, field notes, breeding codes, a map of every observation, and any splits, lumps, or renames along the way, with a weather card showing the skies and temperatures you have found this bird in.
+• Calendar: a year of your birding as twelve month grids, each day shaded by how many species you saw.
+• Targets: a county's targets over your own record: the lifers there, the birds you have yet to photograph, record, or film, and the ones you have never given a breeding code.
 • Multimedia: your life list as a media checklist: which species you have photographed, recorded and filmed, and which you still need.
 • Breeding Codes: every species you have recorded breeding evidence for, as a matrix against eBird's breeding codes, colored by evidence tier.
 • Family Tree: your life list arranged by eBird's classification, every order and family you have recorded with how much of each you have seen, as a table and as a tree you can zoom.
@@ -79,7 +80,7 @@ WHAT YOU'LL NEED
 
 Two free API keys, entered once in Settings: an eBird key, and an OpenWeather key for weather. Most tabs also read your eBird backup and, for the media features, an optional Macaulay Library export. Tides and maps work without any key.
 
-SnowRaven is an independent, free, open source project. It works alongside eBird and the Macaulay Library, building on the exports they let you download. It is not affiliated with, or endorsed by, the Cornell Lab of Ornithology. Also available free for Mac and Windows, and self-hosted on a Raspberry Pi, at snowraven.dtgibson.com.
+SnowRaven is an independent, free, open source project. It works alongside eBird and the Macaulay Library, building on the exports they let you download. It is not affiliated with, or endorsed by, the Cornell Lab of Ornithology. Also available free for Mac, Windows, and Android, and self-hosted on a Raspberry Pi, at snowraven.dtgibson.com.
 ```
 
 Every eBird and Macaulay Library mention above is a compatibility statement
