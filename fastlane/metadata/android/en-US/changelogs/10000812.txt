@@ -1,0 +1,1 @@
+Scientific names and other gray text are easier to read on highlighted and selected rows.

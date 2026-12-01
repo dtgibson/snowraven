@@ -1,6 +1,6 @@
 # SnowRaven Privacy Policy
 
-**Effective date:** November 30, 2026
+**Effective date:** December 1, 2026
 
 ## Overview
 

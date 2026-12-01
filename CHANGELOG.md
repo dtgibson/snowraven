@@ -2,6 +2,24 @@
 
 All notable changes to SnowRaven are documented here.
 
+## [1.0.81] - 2026-12-01
+
+On the App Store, 1.0.81 is the release that carries 1.0.79 and 1.0.80, which had none of their own, so iPhone and iPad go from 1.0.78 to this release with everything listed under those two as well, Show the rest of the tree included.
+
+### Fixed
+- **Scientific names and other gray text are easier to read.** The quietest text color, used for scientific names under bird names and for secondary lines on most tabs, is a little darker in the light theme and a little lighter in the dark, so it reads at 4.5:1 or more against every background it sits on, hovered and selected rows included. The highlighted option's scientific name in Search and in the species pickers (Species Detail, Map Explorer and the weather statistics) now takes the full text color. In the Family Tree's table, a family's second name no longer changes color under the pointer.
+- Help says that SnowRaven remembers the Calendar overlays, the Targets county and the dismissed chart tip, rather than that they are kept "on this device", which was not true of a self-hosted install; platform lists in Help take the serial comma.
+
+### Security
+- Tauri moves from 2.11.2 to 2.11.6 on the same line, for a High advisory (GHSA-w28w-mhc8-qvjv: a built-in command that hands back queued large responses skipped its permission check), and tauri-plugin-fs from 2.5.1 to 2.5.2 with the two denies that keep the WebView's own data folders on Windows and Linux out of the app's file access (GHSA-9g54-6x48-9vpw). Nothing else the app builds moves (the lockfile also records tray-icon 0.24.2, which tauri 2.11.6 names and no target compiles), and the vendored tao still applies.
+
+### Internal
+- `--sr-text-gray` and `--sr-text-footer` are `#676D7B` (light) and `#8F8F97` (dark); `lib/familyTreeCss.test.ts` holds the gray at 4.5:1 or more on the five fills it meets in both themes, a tier under `--sr-text-muted`, and the footer equal to it. Leg 10 of the Family Tree browser check forces the old gray for its broken-build control.
+- `ACCESSIBILITY.md` describes the Family Tree's keyboard model and names the newer pickers, each held by a published-claims row; its contrast statement is true of the gray again.
+- `src-tauri/vendor/tao/VENDORED.md` names Tauri 2.13 (tao 0.38) as the first line that carries both of its changes, and the 2.12 trap.
+- Published copy the user approved: the website's Targets row and frame, its Updating line, "Mac" and the F-Droid footer link; the App Store description and its escapee record note; the F-Droid description; the privacy policy and its page, with a new effective date; the README's attribution.
+- The F-Droid changelog for this release is three identical files (`10000811.txt`, `10000812.txt`, `10000814.txt`), pinned word for word by `sciNameContrastWhatsNew1081PublishedClaims.test.ts`, and the in-repo F-Droid recipe names 1.0.81.
+
 ## [1.0.80] - 2026-11-30
 
 On the App Store, 1.0.79 and 1.0.80 have no release of their own: both are to reach iPhone and iPad within 1.0.81, the next App Store release after 1.0.78, so that release carries everything listed here and under 1.0.79 below, Show the rest of the tree included.
