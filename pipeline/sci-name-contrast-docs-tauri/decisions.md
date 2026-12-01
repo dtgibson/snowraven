@@ -264,3 +264,19 @@ The iOS targets fail inside the Tauri Swift package's build (UIKit not resolved 
 **The iOS archive.** The 1.0.81 archive at the canonical path in `src-tauri/gen/apple/build/` and the 1.0.81 IPA are stale for 1.0.82 by version. Phase B moves that archive aside before the build (the skill's unconditional first step), builds 1.0.82 (1.0.82.1) from the release commit, signs the widget extension, exports, and runs `altool --validate-app`, uploading nothing until the run of record, `./release.sh` and the Android leg are done.
 
 **Records not written in this phase.** `RELEASE_LEDGER.md` is written at the ship from `ledger-draft-1.0.82.md`, beside what the other session's push adds there. The release notes for The Chronicler are `release-notes-1.0.82.md`.
+
+## D-29: the user's 1.0.82 sign-off, patch 08 applied, and the calls on phase A's open points (the user and the Orchestrator, 2026-12-01)
+
+**The sign-off.** At 06:53 PST on 2026-12-01, at a Destructive Action gate in this run, the user confirmed the release of 1.0.82. The question named three things, and the yes covers each: 1.0.82 goes to every platform once the other session's fix-forward run reads green in every job and 1.0.82's own checks and iOS archive pass; the three F-Droid changelog files for 1.0.82 carry the sentence approved for 1.0.81 (H-13); and on the App Store 1.0.82 stands in for 1.0.79, 1.0.80 and 1.0.81, with the D-20 What's New. So the roll-up was chosen in the run that ships it, as D-27 planned and the release skill's two-ships section asks.
+
+**What the yes does not move.** D-26's gate stands: nothing is pushed or tagged until the other session's push reads green in every job, and 1.0.82's own checks (the build, the full suite, the named guards) and the iOS archive's validation must pass first. A red check or a failed validation stops the push, as it would without the yes. The answer is the authorization for the push, the tag and `./release.sh`; it is asked again only if the push would carry an app-behavior change it did not name.
+
+**Patch 08 applied.** `git apply` wrote the three files and their guard on `release-1.0.82`, and they were amended into the release commit, whose message now states the approval where it held a pending note. Checked after: `10000821.txt`, `10000822.txt` and `10000824.txt` are each byte-identical to `10000811.txt`, no file sits under the unsplit code, and the guard holds no non-ASCII byte, its em-dash escape intact. The release commit stays at the tip of the branch, after this record, so a date move (D-28) or phase B's rebase touches it alone.
+
+**The Orchestrator's calls on phase A's open points.**
+- The rollup list in `RELEASE_LEDGER.md` gains the missing 1.0.76 into 1.0.77 item at this ship, beside the closed 1.0.79, 1.0.80 and 1.0.81 item (`ledger-draft-1.0.82.md`, to do).
+- The 1.0.80 and 1.0.81 entries in `CHANGELOG.md`, which name 1.0.81 as the App Store carrier, stay as written; 1.0.82's entry says why they no longer hold.
+- The commit trailers stay as phase A wrote them.
+- `ledger-draft-1.0.81.md` stays as a superseded draft.
+
+**Still waiting for the other session's report.** The rebase onto its pushed `main`, the checks, the iOS archive and the recipe's `commit:` lines (phase B). None is done here, and no build, suite or browser check ran.

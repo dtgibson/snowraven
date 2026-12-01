@@ -18,7 +18,7 @@ Replace it with the closed form (read the open item from the pushed `main` first
 
 > and 1.0.79, 1.0.80 and 1.0.81 into 1.0.82 (2026-12-<dd> UTC, directed by the user on 2026-12-01 UTC, family-tree-unseen-branches D-106 and D-108 and sci-name-contrast-docs-tauri D-19 and D-27, before any 1.0.79, 1.0.80 or 1.0.81 record existed, so nothing was withdrawn: the new 1.0.82 record `<record id>` carries all three, submitted as `<submission id>`; 1.0.79's TestFlight build is 1.0.79.1 `269851c5` and 1.0.80's 1.0.80.1 `3097f74f`; 1.0.81 was tagged and its ship stopped before release by a red run of record, so it has no build and no train)
 
-**A gap found while drafting this (for the Orchestrator to decide; records only, not published copy).** The list has no item for **1.0.76 into 1.0.77**, though 1.0.76 ended with a `VALID` build (1.0.76.1 `45035c16`) and no record, which is exactly the case the list exists for; only the 1.0.77 entry and its reconciliation account for it. If it is added in the same edit, the item reads:
+**TO DO AT THIS SHIP (decided, `decisions.md` D-29): add the missing 1.0.76 into 1.0.77 item in the same edit.** The list has no item for **1.0.76 into 1.0.77**, though 1.0.76 ended with a `VALID` build (1.0.76.1 `45035c16`) and no record, which is exactly the case the list exists for; only the 1.0.77 entry and its reconciliation account for it. The item reads:
 
 > and 1.0.76 into 1.0.77 (2026-11-23 UTC, decided by the user after 1.0.76's ship stopped on a red run of record, family-rollups-and-tree D-69, before any 1.0.76 record existed, so nothing was withdrawn: the new 1.0.77 record `219335a5` carries it, submitted as `c0d7ce7d`; 1.0.76's TestFlight build is 1.0.76.1 `45035c16`)
 
