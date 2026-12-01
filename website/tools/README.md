@@ -227,8 +227,10 @@ npm run verify                     # this repo's frontend/dist
 npm run verify -- /some/other/dist
 ```
 
-CI runs exactly this, in `pipeline.yml`'s frontend job right after
-`npm run build`, with the job bounded by `timeout-minutes`.
+CI runs the same harnesses split across `pipeline.yml`'s `real-engines` jobs,
+one job per shard (`npm run verify -- --shard=<name>`, each after its own
+`npm run build`); `npm run verify -- --plan` prints which harness runs in which
+shard, and each job is bounded by `timeout-minutes`.
 
 **A `verify-*.mjs` file in this directory IS a harness.** The runner discovers
 them from disk rather than from a list, so a new one cannot be silently unrun
