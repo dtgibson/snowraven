@@ -19,11 +19,21 @@ autorelease_ptr to fix UISceneConfiguration crash"), merged to tao's `dev` on
 
 ## Why it is vendored rather than upgraded
 
-`tauri-runtime-wry` requires `tao = "0.35.0"` (i.e. `^0.35`) in every published
-Tauri 2.x, up to and including 2.11.4/2.11.5. tao 0.36.0 and 0.37.0 are outside
-that range, so no Tauri 2.x release can ever pull the fix in, and a
-`[patch.crates-io]` must itself satisfy `^0.35`. At the fix commit the crate still
+On the Tauri 2.11 line this app is held on (`tauri` 2.11.6 since 1.0.81),
+`tauri-runtime-wry` 2.11.x requires `tao = "^0.35"`, so the fix can only arrive as a
+`[patch.crates-io]` that itself satisfies `^0.35`. At the fix commit the crate still
 declared 0.35.3, so this copy does too.
+
+That is no longer true of every Tauri 2.x (corrected 2026-11-30, read from
+crates.io). `tauri-runtime-wry` 2.12.x requires `tao ^0.37`, which carries this fix
+but not Change 2, and 2.13.0 requires `tao ^0.38`; tao 0.38.0 (2026-11-24) is the
+first release with both. **The trap on 2.12.x:** the resolver takes tao 0.37, the
+`[patch]` at 0.35.3 no longer matches and silently stops applying (Cargo prints
+only a warning), the widget cold-start URL is lost, and `iosWidgetManifest.test.ts`
+stays green because it reads this directory, not `Cargo.lock`. A bump of `tauri`
+on the 2.11 line also needs each `tauri-*` crate pinned with
+`cargo update -p <crate> --precise`, because `tauri` 2.11.6's own requirement
+(`tauri-runtime-wry ^2.11.4`) admits 2.12 and a bare `-p tauri` takes it.
 
 ## What it fixes
 
@@ -93,10 +103,12 @@ build).
 
 ## When to delete this
 
-When Tauri's published dependency range admits a tao that carries BOTH the #1245 fix
-(first released in tao 0.36.0) AND cold-start URL delivery in scene mode. Admitting
-0.36 alone is no longer enough: dropping this directory then would silently break the
-widget tap-through from a cold start while every desktop, simulator-warm and CI check
-stays green. At that point drop the `[patch.crates-io]` entry and this directory in the
-same change, and confirm on a device that an iOS release build launches AND that a
+When the app moves to a Tauri whose `tauri-runtime-wry` requires a tao that carries
+BOTH the #1245 fix (first released in tao 0.36.0) AND cold-start URL delivery in
+scene mode: Tauri 2.13 (`tao ^0.38`) is the first such line, and 2.12 (`tao ^0.37`)
+is not. Admitting 0.36 or 0.37 alone is not enough: dropping this directory then would
+silently break the widget tap-through from a cold start while every desktop,
+simulator-warm and CI check stays green. At that point drop the `[patch.crates-io]`
+entry and this directory in the same change, add a guard that ties `Cargo.lock`'s tao
+to 0.38 or later, and confirm on a device that an iOS release build launches AND that a
 widget tap with the app closed lands on Map Explorer before shipping.

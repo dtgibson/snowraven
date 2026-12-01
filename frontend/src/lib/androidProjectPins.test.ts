@@ -392,6 +392,22 @@ describe('capabilities (FR-23, NFR-05, QA-23)', () => {
       })),
     )
   })
+
+  it('the WebView\'s own data folders stay denied under that scope (GHSA-9g54-6x48-9vpw), the two denies fs:default carries', () => {
+    // The app grants $APPLOCALDATA/** without fs:default, so these two are its
+    // only hold on Windows' EBWebView folder and Linux's webview stores. Before
+    // tauri-plugin-fs 2.5.2 the two denies carried no scope (the plugin's file
+    // put their paths outside each permission), so they denied nothing: a
+    // downgrade fails silently, every write still working, which is why the
+    // floor is held here (the plugin's 2.5.2 changelog; security review I-2).
+    const named = cap('default').permissions.filter((p): p is string => typeof p === 'string' && p.startsWith('fs:'))
+    expect(named).toEqual(['fs:deny-webview-data-windows', 'fs:deny-webview-data-linux'])
+    const lock = readRepo('src-tauri/Cargo.lock')
+    const fsVersion = /\nname = "tauri-plugin-fs"\nversion = "(\d+)\.(\d+)\.(\d+)"/.exec(lock)
+    expect(fsVersion, 'tauri-plugin-fs in Cargo.lock').not.toBeNull()
+    const [maj, min, pat] = fsVersion!.slice(1).map(Number)
+    expect(maj > 2 || (maj === 2 && (min > 5 || (min === 5 && pat >= 2))), `tauri-plugin-fs ${maj}.${min}.${pat}`).toBe(true)
+  })
 })
 
 /** Geolocation grants in a capability that is not iOS-only (must be none). */

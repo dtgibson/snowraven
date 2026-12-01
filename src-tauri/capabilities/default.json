@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Shared capability for the main SnowRaven window, all platforms. Desktop-only permissions (updater/process) live in desktop.json; mobile-only (dialog, iOS and Android) in mobile.json; iOS-only geolocation, and the iOS denies of the four monitor commands core:default grants, in ios.json. The http fetch scope lists exactly the API origins the frontend/src/lib/tauri services call, each held to the path its call site fixes; frontend/src/lib/tauriHttpScope.test.ts derives that list from source.",
+  "description": "Shared capability for the main SnowRaven window, all platforms. Desktop-only permissions (updater/process) live in desktop.json; mobile-only (dialog, iOS and Android) in mobile.json; iOS-only geolocation, and the iOS denies of the four monitor commands core:default grants, in ios.json. The http fetch scope lists exactly the API origins the frontend/src/lib/tauri services call, each held to the path its call site fixes; frontend/src/lib/tauriHttpScope.test.ts derives that list from source. The two fs denies keep the WebView's own data folders inside $APPLOCALDATA (Windows' EBWebView, Linux's webview stores) out of the file grants, as fs:default would (GHSA-9g54-6x48-9vpw; they need tauri-plugin-fs 2.5.2 or later, because before it the two denies carried no scope and denied nothing).",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -43,6 +43,8 @@
     {
       "identifier": "fs:allow-remove",
       "allow": [{ "path": "$APPLOCALDATA/**" }]
-    }
+    },
+    "fs:deny-webview-data-windows",
+    "fs:deny-webview-data-linux"
   ]
 }
