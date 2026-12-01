@@ -23,10 +23,11 @@ never promotional.
   `--sr-text-gray` metadata, `--sr-text-disabled` counts/placeholders.
   `--sr-text-gray` is sized to clear 4.5:1 on every fill it meets:
   `--sr-surface`, `--sr-bg`, `--sr-surface-faint`, `--sr-surface-subtle` and
-  `--sr-accent-bg`, in both themes (sci-name-contrast-docs-tauri D-01, held by
-  `lib/familyTreeCss.test.ts`). It is not sized for `--sr-accent-bg-hover` or
-  `--sr-quote-bg`; text on those takes `--sr-text-muted` or `--sr-text`.
-  `--sr-text-footer` holds the same two values.
+  `--sr-accent-bg`, in both themes, and never to out-ink `--sr-text-muted`
+  (`lib/familyTreeCss.test.ts` holds both). It is not sized for
+  `--sr-accent-bg-hover` or `--sr-quote-bg`; text on those takes
+  `--sr-text-muted` or `--sr-text`. `--sr-text-footer` holds the same two
+  values.
 - **Borders:** `--sr-border`, `--sr-border-subtle` (row separators),
   `--sr-border-medium` (interactive outlines).
 - **Scrim:** `--sr-scrim` is the modal backdrop, the app's own ink at an
@@ -290,8 +291,7 @@ italic at 0.71875rem `--sr-text-gray`.
   secondary text takes `--sr-text`:** `--sr-text-muted` on
   `--sr-accent-bg-hover` is 3.79:1 in the dark theme. That covers the location
   row's meta line, which is what tells namesakes apart, and a species row's
-  scientific name (sci-name-contrast-docs-tauri D-05), as in the species
-  picker. **A cap line is the last child of its own group:** a
+  scientific name, as in the species picker. **A cap line is the last child of its own group:** a
   `div.sr-palette-note` with `role="presentation"` and an index-built id that
   the group names in `aria-describedby`, so it follows its own rows in reading
   order, describes that group to assistive technology and is never an option;
@@ -342,12 +342,10 @@ italic at 0.71875rem `--sr-text-gray`.
   depiction, because at 14px an outline is all that survives; both glyphs are
   full-bleed so they sit beside a surviving raster at matching optical weight.
   The glyph is **set** to `--sr-text` rather than left on `currentColor`, and
-  inherits the host anchor's existing opacity step — the muted tokens were
-  measured at 0.75 and fail the 3:1 non-text floor in light theme
-  (`--sr-text-muted` 2.93:1, `--sr-text-gray` 2.77:1 as measured then; the
-  1.0.81 gray computes 2.96:1 at 0.75 on `--sr-surface-subtle` from the token
-  values, against 2.82 for the old one, still under the floor), so ink is the
-  only token that clears in both themes. **A substitution is not an entrance: nothing
+  inherits the host anchor's existing opacity step — the muted tokens fail the
+  3:1 non-text floor at 0.75 in light theme (`--sr-text-muted` 2.93:1
+  measured, `--sr-text-gray` 2.96:1 computed on `--sr-surface-subtle`), so ink
+  is the only token that clears in both themes. **A substitution is not an entrance: nothing
   animates.** `SpeciesLinks` is the exemplar.
 - **Icons:** Lucide, 11–15px, stroke ~2.2, purposeful only.
   **A direction glyph that must follow a chart's flow is hand-drawn when Lucide
@@ -793,12 +791,13 @@ italic at 0.71875rem `--sr-text-gray`.
   estimate from each block's row count, accepted on two conditions: no jump
   under a scrollbar drag, and Find lands on its row. The Family Tree table (`.sr-ft-list`,
   `@container sr-ft-list`) is the exemplar.
-- **A hovered or selected row needs no color swap for its quieter text.** Since
-  1.0.81 `--sr-text-gray` clears 4.5:1 on the hover fill (`--sr-surface-subtle`,
+- **A hovered or selected row needs no color swap for its quieter text.**
+  `--sr-text-gray` clears 4.5:1 on the hover fill (`--sr-surface-subtle`,
   4.72:1 light, 4.64:1 dark) and on the accent tint (`--sr-accent-bg`, 4.62:1,
-  4.64:1), so the Family Tree's 1.0.77 swap to `--sr-text-muted` under the
-  pointer was retired (sci-name-contrast-docs-tauri D-03). Every piece of text
-  on a hovered row is still read against 4.5:1 in both themes.
+  4.64:1), so a second name or scientific name keeps one color at rest, under
+  the pointer, keyboard-active and selected. Every piece of text on a hovered
+  row is still read against 4.5:1 in both themes, and a row whose highlight is
+  `--sr-accent-bg-hover` sets its secondary text in `--sr-text`.
 - **What is not the user's, drawn in place beside what is (a set-back state).**
   Where a view can show the rest of a known set around the user's own entries
   (the whole classification around their list), the rest is drawn in its place
