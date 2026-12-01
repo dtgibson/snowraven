@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-gray="margin" data-swap="retire" data-footer="follow">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quiet text contrast</title>
+<style>
+/* ── SnowRaven tokens, copied from frontend/src/globals.css at 1.0.79 ─────── */
+:root {
+  --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sr-bg: #F9FAFB; --sr-surface: #FFFFFF; --sr-surface-subtle: #F4F4F5; --sr-surface-faint: #FAFAFA;
+  --sr-text: #0F1117; --sr-text-muted: #6B6B74; --sr-text-disabled: #A1A1AA;
+  --sr-border: #E4E4E7; --sr-border-subtle: #F4F4F5; --sr-border-medium: #C4C4CE; --sr-border-input: #8A8A91;
+  --sr-accent: #277448; --sr-accent-strong: #1A5C38; --sr-accent-bg: #E8F5EE; --sr-accent-bg-hover: #F0FAF4;
+  --sr-accent-border: rgba(39,116,72,0.25); --sr-accent-border-strong: rgba(39,116,72,0.7); --sr-on-accent: #FFFFFF;
+  --sr-error: #D31F1F; --sr-gray-400: #8E8E96;
+  --sr-card-shadow: 0 1px 4px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+  --sr-cal-1: #357E56; --sr-cal-2: #2A6847; --sr-cal-3: #205238; --sr-cal-4: #163D29; --sr-cal-5: #0C271A; --sr-cal-fg: #FFFFFF;
+
+  /* The four gray candidates, light theme. */
+  --gray-today: #6B7280;
+  --gray-smallest: #686F7D;
+  --gray-margin: #676D7B;
+  --gray-muted: #6B6B74;
+}
+[data-theme="dark"] {
+  --sr-bg: #09090B; --sr-surface: #18181B; --sr-surface-subtle: #27272A; --sr-surface-faint: #1C1C1F;
+  --sr-text: #F4F4F5; --sr-text-muted: #A1A1AA; --sr-text-disabled: #52525B;
+  --sr-border: #27272A; --sr-border-subtle: #1F1F23; --sr-border-medium: #3F3F46; --sr-border-input: #707078;
+  --sr-accent: #34D399; --sr-accent-strong: #34D399; --sr-accent-bg: #052E16; --sr-accent-bg-hover: #064E3B;
+  --sr-accent-border: rgba(52,211,153,0.2); --sr-accent-border-strong: rgba(52,211,153,0.5); --sr-on-accent: #052E16;
+  --sr-error: #F87171; --sr-gray-400: #6E6E78;
+  --sr-card-shadow: 0 1px 4px rgba(0,0,0,0.4), 0 4px 16px rgba(0,0,0,0.25);
+
+  /* The four gray candidates, dark theme. */
+  --gray-today: #8A8A92;
+  --gray-smallest: #8D8D95;
+  --gray-margin: #8F8F97;
+  --gray-muted: #A1A1AA;
+}
+html[data-gray="smallest"] { --gray-pick: var(--gray-smallest); }
+html[data-gray="margin"]   { --gray-pick: var(--gray-margin); }
+html[data-gray="muted"]    { --gray-pick: var(--gray-muted); }
+
+/* Today's column holds the shipped values; the proposed column takes the pick. */
+.is-before { --sr-text-gray: var(--gray-today); --sr-text-footer: var(--gray-today); }
+.is-after  { --sr-text-gray: var(--gray-pick);  --sr-text-footer: var(--gray-today); }
+html[data-footer="follow"] .is-after { --sr-text-footer: var(--gray-pick); }
+
+/* ── Page chrome (this page only; not app UI) ─────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 100%; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--sr-bg); color: var(--sr-text);
+  font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+button, input { font-family: inherit; }
+svg { display: block; }
+.pg { max-width: 1180px; margin: 0 auto; padding: 32px 24px 72px; }
+.pg-eyebrow { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sr-accent); margin: 0 0 8px; }
+.pg-title { font-size: 1.75rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 10px; text-wrap: balance; }
+.pg-lede { font-size: 0.9375rem; line-height: 1.6; color: var(--sr-text-muted); max-width: 66ch; margin: 0; }
+.pg-lede b { color: var(--sr-text); font-weight: 600; }
+
+.pg-bar {
+  position: sticky; top: 0; z-index: 60; margin: 22px -24px 0; padding: 10px 24px;
+  background: var(--sr-bg); border-bottom: 1px solid var(--sr-border);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px;
+}
+.ctl { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+.ctl-lab { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sr-text-muted); padding: 0; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1.5px solid var(--sr-border); border-radius: 8px; background: var(--sr-surface); padding: 2px; gap: 2px; }
+.seg label { position: relative; display: inline-flex; }
+.seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.seg span {
+  display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border-radius: 6px;
+  font-size: 0.78125rem; font-weight: 500; color: var(--sr-text-muted); white-space: nowrap;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.seg input:checked + span { background: var(--sr-accent-bg); color: var(--sr-accent); font-weight: 600; }
+.seg input:focus-visible + span { outline: 3px solid var(--sr-accent); outline-offset: 2px; }
+@media (hover: hover) { .seg input:not(:checked):hover + span { background: var(--sr-surface-subtle); color: var(--sr-text); } }
+
+.sec { margin-top: 44px; }
+.sec-num { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sr-text-muted); margin: 0 0 4px; }
+.sec-title { font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; margin: 0 0 6px; }
+.sec-say { font-size: 0.875rem; line-height: 1.6; color: var(--sr-text-muted); max-width: 72ch; margin: 0; }
+.sec-say b { color: var(--sr-text); font-weight: 600; }
+.sec-pick { display: inline-block; margin-top: 10px; padding: 6px 12px; border-left: 3px solid var(--sr-accent); background: var(--sr-accent-bg); color: var(--sr-text); font-size: 0.8125rem; line-height: 1.5; border-radius: 0 6px 6px 0; max-width: 72ch; }
+.sec-pick b { font-weight: 700; }
+.sec-ctl { margin-top: 14px; }
+.ctl--phone { display: none; }
+
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 18px; align-items: start; }
+.pane { min-width: 0; }
+.pane-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0 0 8px; }
+.pane-tag { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sr-text); }
+.is-after .pane-tag { color: var(--sr-accent); }
+.pane-hex { font-size: 0.75rem; color: var(--sr-text-muted); font-variant-numeric: tabular-nums; }
+.spec-cap { font-size: 0.6875rem; font-weight: 600; color: var(--sr-text-muted); margin: 14px 0 6px; }
+.spec-cap:first-of-type { margin-top: 0; }
+
+.notes { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px dashed var(--sr-border-medium); }
+.notes li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; padding: 5px 0; border-bottom: 1px dashed var(--sr-border-medium); font-size: 0.75rem; line-height: 1.4; }
+.n-lab { color: var(--sr-text-muted); overflow-wrap: anywhere; }
+.n-val { font-weight: 700; color: var(--sr-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.n-ok { font-weight: 600; white-space: nowrap; min-width: 4.6rem; text-align: right; color: var(--sr-accent); }
+.n-ok.is-fail { color: var(--sr-error); }
+
+.only-dark { display: none; }
+[data-theme="dark"] .only-dark { display: inline; }
+[data-theme="dark"] .only-light { display: none; }
+
+/* Section 1: the candidates on every fill. */
+.cands { margin-top: 18px; display: grid; gap: 12px; }
+.cand { background: var(--sr-surface); border: 1px solid var(--sr-border); border-radius: 12px; box-shadow: var(--sr-card-shadow); padding: 14px 16px 16px; position: relative; }
+.cand-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 10px; }
+.cand-name { font-size: 0.875rem; font-weight: 700; }
+.cand-hex { font-size: 0.75rem; color: var(--sr-text-muted); font-variant-numeric: tabular-nums; }
+.cand-say { font-size: 0.78125rem; color: var(--sr-text-muted); flex: 1 1 16rem; min-width: 0; }
+.cand-flag { display: none; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sr-accent); }
+html[data-gray="smallest"] .cand[data-cand="smallest"],
+html[data-gray="margin"] .cand[data-cand="margin"],
+html[data-gray="muted"] .cand[data-cand="muted"] { border-color: var(--sr-accent-border-strong); box-shadow: inset 3px 0 0 var(--sr-accent), var(--sr-card-shadow); }
+html[data-gray="smallest"] .cand[data-cand="smallest"] .cand-flag,
+html[data-gray="margin"] .cand[data-cand="margin"] .cand-flag,
+html[data-gray="muted"] .cand[data-cand="muted"] .cand-flag { display: inline; }
+.cand[data-cand="today"]    { --c: var(--gray-today); }
+.cand[data-cand="smallest"] { --c: var(--gray-smallest); }
+.cand[data-cand="margin"]   { --c: var(--gray-margin); }
+.cand[data-cand="muted"]    { --c: var(--gray-muted); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: 8px; }
+.tile { border: 1px solid var(--sr-border); border-radius: 8px; overflow: hidden; min-width: 0; }
+.tile-fill { padding: 10px 10px 9px; }
+.tile-sci { font-size: 0.71875rem; font-style: italic; color: var(--c); line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 5px 10px 6px; border-top: 1px solid var(--sr-border); background: var(--sr-surface); font-size: 0.6875rem; }
+.tile-what { color: var(--sr-text-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-r { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sr-accent); white-space: nowrap; }
+.tile-r.is-fail { color: var(--sr-error); }
+.f-surface { background: var(--sr-surface); } .f-bg { background: var(--sr-bg); } .f-faint { background: var(--sr-surface-faint); }
+.f-subtle { background: var(--sr-surface-subtle); } .f-accent { background: var(--sr-accent-bg); }
+
+.tiers { display: grid; gap: 2px; padding: 14px 16px; }
+.tiers span { font-size: 0.84375rem; line-height: 1.5; }
+.tiers .t-ink { color: var(--sr-text); font-weight: 500; }
+.tiers .t-muted { color: var(--sr-text-muted); }
+.tiers .t-gray { color: var(--sr-text-gray); }
+
+/* ── App surfaces. Rules below are the shipped ones; a `.is-hover` twin holds
+      the hover look still so it can be read without a pointer. ───────────── */
+.card { background: var(--sr-surface); border: 1px solid var(--sr-border); border-radius: 12px; box-shadow: var(--sr-card-shadow); min-width: 0; }
+.sr-truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* BirdName */
+.sr-birdname { display: inline-flex; flex-direction: column; gap: 1px; min-width: 0; vertical-align: top; }
+.sr-birdname-row { display: flex; align-items: center; min-width: 0; }
+.sr-birdname-link { background: none; border: 0; padding: 0; margin: 0; font-weight: 500; color: var(--sr-text); cursor: pointer; text-align: left; font-size: 0.84375rem; line-height: 1.4; }
+.sr-birdname-link:hover, .sr-birdname-link:focus-visible { color: var(--sr-accent); text-decoration: underline; }
+.sr-birdname-text { font-weight: 500; color: var(--sr-text); font-size: 0.84375rem; }
+.sr-birdname-sci { font-style: italic; color: var(--sr-text-gray); font-size: 0.71875rem; white-space: normal; overflow-wrap: anywhere; }
+
+/* Life Lists */
+.sr-lfl-lead { padding: 13px 18px 11px; border-bottom: 1px solid var(--sr-border-subtle); display: flex; flex-direction: column; gap: 3px; }
+.sr-lfl-count { font-size: 0.8125rem; line-height: 1.5; color: var(--sr-text-muted); margin: 0; }
+.sr-lfl-count b { font-weight: 700; color: var(--sr-text); font-variant-numeric: tabular-nums; }
+.sr-lfl-status { font-size: 0.71875rem; line-height: 1.5; color: var(--sr-text-gray); margin: 0; }
+.sr-lfl-list { container-type: inline-size; list-style: none; margin: 0; padding: 0; }
+.sr-lfl-row { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 5.4rem 4rem minmax(0, 32%); grid-template-areas: "num name date time place"; column-gap: 14px; row-gap: 2px; align-items: start; padding: 11px 18px 12px; border-bottom: 1px solid var(--sr-border-subtle); }
+.sr-lfl-row:last-child { border-bottom: 0; }
+.sr-lfl-num { grid-area: num; font-size: 0.75rem; color: var(--sr-text-muted); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-top: 2px; }
+.sr-lfl-name { grid-area: name; min-width: 0; padding-top: 1px; }
+.sr-lfl-meta { display: contents; }
+.sr-lfl-date { grid-area: date; font-size: 0.75rem; font-weight: 600; color: var(--sr-text); white-space: nowrap; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.sr-lfl-time { grid-area: time; font-size: 0.75rem; color: var(--sr-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.sr-lfl-place { grid-area: place; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sr-lfl-locname { font-size: 0.75rem; font-weight: 500; color: var(--sr-text-muted); line-height: 1.4; overflow-wrap: anywhere; padding-top: 2px; }
+.sr-lfl-county { font-size: 0.71875rem; color: var(--sr-text-gray); line-height: 1.4; overflow-wrap: anywhere; }
+@container (max-width: 40em) {
+  .sr-lfl-row { grid-template-columns: 1.9rem minmax(0, 1fr); grid-template-areas: "num name" "num meta" "num place"; column-gap: 8px; padding: 11px 12px 12px; }
+  .sr-lfl-meta { grid-area: meta; display: flex; flex-wrap: wrap; gap: 0 10px; }
+}
+
+/* Targets table rows: the shipped hover is the faint fill, on any pointer. */
+.tg-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: start; padding: 9px 16px 10px; border-top: 1px solid var(--sr-border-subtle); }
+.tg-row:first-child { border-top: 0; border-radius: 12px 12px 0 0; }
+.tg-row:last-child { border-radius: 0 0 12px 12px; }
+.tg-row:hover, .tg-row.is-hover { background: var(--sr-surface-faint); }
+.tg-last { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-size: 0.71875rem; color: var(--sr-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tg-last b { font-size: 0.75rem; font-weight: 600; color: var(--sr-text); }
+
+/* Family Tree: status, table rows, Find, tree nodes */
+.sr-ft-status { font-size: 0.71875rem; line-height: 1.5; color: var(--sr-text-gray); margin: 0; overflow-wrap: anywhere; padding: 10px 18px; border-bottom: 1px solid var(--sr-border-subtle); }
+.sr-ft-list { container-type: inline-size; min-width: 0; }
+.sr-ft-frow {
+  display: grid; grid-template-columns: 1rem minmax(0, 1fr) 11rem; column-gap: 16px; align-items: start; padding: 9px 18px 10px;
+  width: 100%; text-align: left; border: 0; border-top: 1px solid var(--sr-border-subtle); background: none; color: inherit; cursor: pointer;
+  font-family: inherit; transition: background-color 120ms ease-out;
+}
+.sr-ft-frow:first-child { border-top: 0; }
+.sr-ft-frow:focus-visible { outline: 3px solid var(--sr-accent); outline-offset: -3px; }
+.sr-ft-rowchev { color: var(--sr-text-muted); margin-top: 3px; transition: transform 140ms ease-out; }
+.sr-ft-fname { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sr-ft-fname .n { font-size: 0.84375rem; font-weight: 600; line-height: 1.4; color: var(--sr-text); overflow-wrap: anywhere; }
+.sr-ft-fname .s { font-size: 0.71875rem; line-height: 1.4; color: var(--sr-text-gray); overflow-wrap: anywhere; }
+.sr-ft-seen { min-width: 0; display: flex; flex-direction: column; gap: 5px; padding-top: 1px; }
+.sr-ft-seen-figs { display: flex; align-items: baseline; justify-content: space-between; gap: 0 10px; flex-wrap: wrap; font-size: 0.75rem; color: var(--sr-text-muted); font-variant-numeric: tabular-nums; }
+.sr-ft-seen-figs b { font-size: 0.84375rem; font-weight: 700; color: var(--sr-text); }
+.sr-ft-seen-figs .pct { font-weight: 600; color: var(--sr-text); }
+.sr-ft-bar { display: block; height: 4px; border-radius: 2px; background: var(--sr-surface-subtle); overflow: hidden; min-width: 0; }
+.sr-ft-bar i { display: block; height: 100%; width: var(--w, 0%); min-width: 2px; border-radius: 2px; background: var(--sr-accent); }
+.sr-ft-bar.is-zero i { min-width: 0; }
+.sr-ft-frow.is-hover { background: var(--sr-surface-subtle); }
+@media (hover: hover) { .sr-ft-frow:hover { background: var(--sr-surface-subtle); } }
+/* The shipped local swap (D-85): gray to muted on the hovered family row. */
+.is-before .sr-ft-frow.is-hover .sr-ft-fname .s,
+html[data-swap="keep"] .is-after .sr-ft-frow.is-hover .sr-ft-fname .s { color: var(--sr-text-muted); }
+@media (hover: hover) {
+  .is-before .sr-ft-frow:hover .sr-ft-fname .s,
+  html[data-swap="keep"] .is-after .sr-ft-frow:hover .sr-ft-fname .s { color: var(--sr-text-muted); }
+}
+/* 1.0.79 set-back rows: every name, second name and figure in the muted token. */
+.sr-ft-frow.is-off .sr-ft-fname .n { font-weight: 400; color: var(--sr-text-muted); }
+.sr-ft-frow.is-off .sr-ft-fname .s { color: var(--sr-text-muted); }
+.sr-ft-frow.is-off .sr-ft-seen-figs b, .sr-ft-frow.is-off .sr-ft-seen-figs .pct { font-weight: 400; color: var(--sr-text-muted); }
+@container (max-width: 26rem) {
+  .sr-ft-frow { grid-template-columns: 1rem minmax(0, 1fr); row-gap: 6px; column-gap: 12px; }
+  .sr-ft-frow > :not(.sr-ft-rowchev) { grid-column: 2; }
+}
+
+.sr-lfl-region-list { margin: 0; padding: 4px; background: var(--sr-surface); border: 1px solid var(--sr-border); border-radius: 8px; box-shadow: var(--sr-card-shadow); }
+.sr-lfl-region-opt { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 5px 9px; border-radius: 6px; font-size: 0.8125rem; color: var(--sr-text); cursor: pointer; transition: background-color 120ms ease-out; }
+.sr-lfl-region-opt.is-active { background: var(--sr-surface-subtle); outline: 2px solid var(--sr-accent); outline-offset: -2px; }
+.sr-lfl-region-opt.is-hover { background: var(--sr-surface-subtle); }
+@media (hover: hover) { .sr-lfl-region-opt:hover { background: var(--sr-surface-subtle); } }
+.sr-ft-find-opt { display: flex; align-items: center; gap: 10px; }
+.sr-ft-find-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.sr-ft-find-sub { font-size: 0.6875rem; color: var(--sr-text-gray); }
+.sr-ft-find-sub.is-sci { font-style: italic; }
+.sr-ft-find-kind { flex-shrink: 0; font-size: 0.625rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sr-text-muted); }
+.sr-ft-find-end { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex-shrink: 0; }
+.sr-ft-opt-state { font-size: 0.6875rem; line-height: 1.3; color: var(--sr-text-muted); white-space: nowrap; }
+.sr-ft-find-opt.is-off .sr-ft-find-main, .sr-ft-find-opt.is-off .sr-ft-find-sub { color: var(--sr-text-muted); }
+
+.ft-plane { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; overflow-x: auto; }
+.ft-indent { padding-left: 2.25rem; }
+.sr-ft-node { display: flex; align-items: center; min-width: 0; min-height: 2.5rem; font-size: 0.84375rem; line-height: 1.2; color: var(--sr-text); white-space: nowrap; cursor: pointer; }
+.sr-ft-chip { display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 2.5rem; padding: 0 7px 0 2px; border-radius: 6px; transition: background-color 120ms ease-out; }
+.sr-ft-node--s { padding: 0 6px; border-radius: 6px; transition: background-color 120ms ease-out; align-self: flex-start; }
+.sr-ft-tw { flex: none; width: 1rem; height: 1rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--sr-text-muted); }
+.sr-ft-nm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 2px 0; }
+.sr-ft-names { flex: 0 1 auto; display: inline-flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.sr-ft-names > span { max-width: 100%; padding: 1px 0; line-height: 1.2; }
+.sr-ft-alt { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.71875rem; font-weight: 400; color: var(--sr-text-gray); }
+.sr-ft-alt.is-sci { font-style: italic; }
+.sr-ft-ct { flex: none; font-size: 0.6875rem; color: var(--sr-text-muted); font-variant-numeric: tabular-nums; margin-left: 2px; }
+.sr-ft-ct b { font-weight: 600; color: var(--sr-text); }
+.sr-ft-leader { flex: 1 1 0; min-width: 24px; height: 0; border-top: 1.25px solid var(--sr-border-medium); margin: 0 0 0 6px; }
+.sr-ft-node--f .sr-ft-nm { font-weight: 600; }
+.sr-ft-node--s .sr-ft-nm { font-weight: 500; }
+.sr-ft-node--s.is-active, .sr-ft-node.is-active .sr-ft-chip { background: var(--sr-accent-bg); box-shadow: inset 0 0 0 2px var(--sr-accent); }
+.sr-ft-node.is-active .sr-ft-nm { color: var(--sr-accent); font-weight: 700; }
+.sr-ft-node.is-active .sr-ft-tw { color: var(--sr-accent); }
+.sr-ft-node--s.is-hover:not(.is-active) { background: var(--sr-surface-subtle); }
+@media (hover: hover) {
+  .sr-ft-node--s:where(:not(.is-active)):hover, .sr-ft-node:where(:not(.is-active)):hover .sr-ft-chip { background: var(--sr-surface-subtle); }
+}
+.sr-ft-node.is-off .sr-ft-nm, .sr-ft-node.is-off .sr-ft-alt { color: var(--sr-text-muted); font-weight: 400; }
+.sr-ft-node.is-off .sr-ft-ct, .sr-ft-node.is-off .sr-ft-ct b { color: var(--sr-text-muted); font-weight: 400; }
+.sr-ft-node.is-off .sr-ft-leader { border-top-style: dashed; }
+
+/* Splits/Lumps/Renames */
+.lin { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0; align-items: center; padding: 16px; }
+.sr-lin-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sr-lin-rail { display: flex; align-items: center; }
+.sr-lin-rail::before, .sr-lin-rail::after { content: ''; width: 14px; height: 1px; background: var(--sr-border-medium); }
+.sr-lin-badge { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 11px; border-radius: 14px; border: 1px solid var(--sr-border); background: var(--sr-surface-faint); font-size: 0.75rem; white-space: nowrap; color: var(--sr-text-muted); }
+.sr-lin-badge b { font-weight: 700; color: var(--sr-text); }
+.sr-lin-node { position: relative; border: 1px solid var(--sr-border); border-radius: 8px; background: var(--sr-surface); padding: 10px 12px; min-width: 0; }
+.sr-lin-node.is-you { border-color: var(--sr-accent-border-strong); background: var(--sr-accent-bg); }
+.sr-lin-name { font-size: 0.84375rem; font-weight: 600; line-height: 1.3; color: var(--sr-text); overflow-wrap: anywhere; }
+.sr-lin-sci { font-size: 0.71875rem; font-style: italic; color: var(--sr-text-gray); line-height: 1.3; overflow-wrap: anywhere; }
+.sr-lin-mark { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--sr-text-muted); }
+.sr-lin-mark--you { color: var(--sr-accent); }
+.sr-lin-count { margin-top: 6px; font-size: 0.84375rem; font-weight: 700; color: var(--sr-text); font-variant-numeric: tabular-nums; }
+.sr-lin-part { margin-top: 1px; font-size: 0.71875rem; color: var(--sr-text-muted); line-height: 1.5; }
+@container (max-width: 30em) {
+  .lin { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .sr-lin-rail { justify-content: center; }
+}
+.lin-wrap { container-type: inline-size; }
+
+/* Search overlay and the shared species picker */
+.sr-palette-panel { background: var(--sr-surface); border: 1px solid var(--sr-border); border-radius: 14px; box-shadow: var(--sr-card-shadow); overflow: hidden; min-width: 0; }
+.sr-palette-field { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--sr-border-subtle); color: var(--sr-text-muted); }
+.sr-palette-typed { font-size: 1rem; color: var(--sr-text); }
+.sr-palette-group { padding: 11px 14px 5px; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sr-text-muted); }
+.sr-palette-row { display: flex; align-items: center; gap: 10px; min-height: 2.25rem; padding: 9px 14px; cursor: pointer; color: var(--sr-text-muted); transition: background-color 120ms ease-out; }
+.sr-palette-row:hover { background: var(--sr-surface-subtle); }
+/* As shipped, the hover rule above outranks the highlight under the pointer
+   (ROADMAP, v1.0.65); it is left as it is here. */
+.sr-palette-row--active { background: var(--sr-accent-bg-hover); outline: 2px solid var(--sr-accent); outline-offset: -2px; transition: none; }
+.sr-palette-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 500; color: var(--sr-text); }
+.sr-palette-row-sci { flex: 0 1 auto; max-width: 40%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 0.71875rem; font-style: italic; color: var(--sr-text-muted); }
+/* The proposed rule: on the highlighted row the scientific name takes the ink. */
+.is-after .sr-palette-row--active .sr-palette-row-sci { color: var(--sr-text); }
+[role="listbox"]:focus-visible { outline: 3px solid var(--sr-accent); outline-offset: 2px; border-radius: 6px; }
+
+.cb { position: relative; min-width: 0; }
+.cb-field { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1.5px solid var(--sr-accent); border-radius: 8px; background: var(--sr-surface); color: var(--sr-text-muted); }
+.cb-typed { flex: 1; font-size: 0.875rem; color: var(--sr-text); }
+.sr-combobox-list { margin-top: 4px; background: var(--sr-surface); border: 1px solid var(--sr-border); border-radius: 10px; box-shadow: var(--sr-card-shadow); overflow: hidden; }
+.cb-opt { display: flex; align-items: center; gap: 10px; padding: 9px 14px; cursor: pointer; background: transparent; outline: none; outline-offset: -2px; }
+@media (hover: hover) { .cb-opt:not(.is-active):not(.is-selected):hover { background: var(--sr-surface-subtle); } }
+.cb-opt.is-selected { background: var(--sr-accent-bg); }
+.cb-opt.is-active { background: var(--sr-accent-bg-hover); outline: 2px solid var(--sr-accent); }
+.cb-check { width: 16px; flex-shrink: 0; color: var(--sr-accent); display: flex; }
+.cb-name { font-size: 0.84375rem; font-weight: 500; color: var(--sr-text); flex: 1; }
+.cb-opt.is-selected .cb-name { color: var(--sr-accent); }
+.cb-name.is-all { font-style: italic; }
+.cb-sci { font-size: 0.6875rem; font-style: italic; color: var(--sr-text-muted); flex: 0 1 auto; max-width: 40%; text-align: right; }
+.is-after .cb-opt.is-active .cb-sci { color: var(--sr-text); }
+
+/* Calendar month card, Checklists row, app footer */
+.cal { padding: 12px 12px 14px; max-width: 17rem; }
+.cal-month { font-size: 0.8125rem; font-weight: 700; color: var(--sr-text); margin: 0 2px 8px; letter-spacing: -0.01em; }
+.cal-wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-bottom: 4px; }
+.cal-wk div { font-size: 0.5625rem; font-weight: 700; color: var(--sr-text-gray); text-align: center; text-transform: uppercase; letter-spacing: 0.03em; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal-d { aspect-ratio: 1; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--sr-surface-subtle); color: var(--sr-text-muted); }
+.cal-d.t1 { background: var(--sr-cal-1); color: var(--sr-cal-fg); } .cal-d.t2 { background: var(--sr-cal-2); color: var(--sr-cal-fg); }
+.cal-d.t3 { background: var(--sr-cal-3); color: var(--sr-cal-fg); } .cal-d.t4 { background: var(--sr-cal-4); color: var(--sr-cal-fg); }
+.cal-d.t5 { background: var(--sr-cal-5); color: var(--sr-cal-fg); } .cal-d.is-out { background: none; }
+.cal-legend-wrap { margin-top: 10px; padding: 0 2px; }
+.cal-legend { display: flex; align-items: center; gap: 8px; }
+.cal-ramp { display: inline-flex; gap: 2px; }
+.cal-ramp i { width: 12px; height: 12px; border-radius: 3px; display: block; box-shadow: inset 0 0 0 1px var(--sr-border-medium); }
+.cal-ramp-cap { font-size: 0.5625rem; color: var(--sr-text-gray); letter-spacing: 0.04em; }
+.sr-cal-legend-cap { font-size: 0.5625rem; color: var(--sr-text-gray); letter-spacing: 0.02em; line-height: 1.25; max-width: 34ch; margin-top: 6px; display: block; }
+
+.ck-row { padding: 11px 16px 12px; border-top: 1px solid var(--sr-border-subtle); }
+.ck-row:first-child { border-top: 0; }
+.ck-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
+.ck-date { font-size: 0.84375rem; font-weight: 600; color: var(--sr-accent); }
+.ck-loc { font-size: 0.8125rem; color: var(--sr-text); flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.ck-n { font-size: 0.75rem; font-weight: 600; color: var(--sr-text); white-space: nowrap; }
+.ck-meta { display: flex; align-items: center; flex-wrap: wrap; font-size: 0.71875rem; color: var(--sr-text-gray); margin-top: 3px; }
+.ck-meta i { font-style: normal; color: var(--sr-text-disabled); padding: 0 6px; }
+
+.app-foot { background: var(--sr-bg); border: 1px dashed var(--sr-border-medium); border-radius: 12px; padding: 22px 16px 20px; text-align: center; font-size: 0.75rem; color: var(--sr-text-footer); }
+.app-foot span { padding: 0 2px; }
+.app-foot u { text-decoration: none; cursor: pointer; }
+@media (hover: hover) { .app-foot u:hover { text-decoration: underline; } }
+
+.pg-end { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--sr-border); font-size: 0.8125rem; color: var(--sr-text-muted); max-width: 72ch; }
+.pg-end b { color: var(--sr-text); font-weight: 600; }
+
+@media (max-width: 860px) {
+  .pair { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+}
+@media (max-width: 640px) {
+  .pg { padding: 22px 16px 56px; }
+  .pg-bar { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
+  .pg-title { font-size: 1.4375rem; }
+  .seg span { min-height: 2.75rem; }
+  .ctl--wide { display: none; }
+  .ctl--phone { display: flex; }
+  .sr-ft-frow { min-height: 2.75rem; }
+  .sr-lfl-region-opt, .sr-palette-row { min-height: 2.75rem; }
+}
+html.is-still *, html.is-still *::before, html.is-still *::after { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="pg">
+
+  <header>
+    <p class="pg-eyebrow">SnowRaven 1.0.80, design pass</p>
+    <h1 class="pg-title">Quiet text that still passes</h1>
+    <p class="pg-lede">Scientific names and the other gray lines fall a little short of the 4.5 to 1 contrast floor on the Family Tree's hover fill and on the green tint. This page shows <b>today beside a first direction</b>, on the real surfaces, with each ratio read from the rendered page. Flip the theme, try the three values, and hover the rows.</p>
+  </header>
+
+  <div class="pg-bar" role="group" aria-label="Page controls">
+    <div class="ctl" role="radiogroup" aria-labelledby="g-theme">
+      <span class="ctl-lab" id="g-theme">Theme</span>
+      <div class="seg">
+        <label><input type="radio" name="theme" value="light" data-set="theme" checked><span>Light</span></label>
+        <label><input type="radio" name="theme" value="dark" data-set="theme"><span>Dark</span></label>
+      </div>
+    </div>
+    <div class="ctl ctl--wide" role="radiogroup" aria-labelledby="g-proposed-gray">
+      <span class="ctl-lab" id="g-proposed-gray">Proposed gray</span>
+      <div class="seg">
+        <label><input type="radio" name="gray" value="smallest" data-set="gray"><span>Smallest pass</span></label>
+        <label><input type="radio" name="gray" value="margin" data-set="gray" checked><span>With margin</span></label>
+        <label><input type="radio" name="gray" value="muted" data-set="gray"><span>Same as secondary</span></label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1 ─────────────────────────────────────────────────────────────────── -->
+  <section class="sec" aria-labelledby="s1">
+    <p class="sec-num">Decision 1</p>
+    <h2 class="sec-title" id="s1">The gray itself, on every fill it meets</h2>
+    <p class="sec-say">The gray sits on five fills and no others: a card, the page, the faint fill (hovered table rows and opened panels), the hover fill (the Family Tree's Find list and its tree), and the green tint (the selected tree node and the "Your species" box). <b>It never sits on</b> the highlighted-option fill, a quote block, or an error, warning or target tint. Each line below is one candidate on all five. The first is what ships today.</p>
+    <p class="sec-pick"><b>My pick: With margin.</b> It clears every fill with room to spare. In the dark theme it stays a clear step quieter than secondary text. In the light theme the two were already close in lightness, and the gray keeps its cooler tone.</p>
+    <div class="ctl sec-ctl ctl--phone" role="radiogroup" aria-labelledby="g-proposed-gray-2">
+      <span class="ctl-lab" id="g-proposed-gray-2">Proposed gray, used on the rest of this page</span>
+      <div class="seg">
+        <label><input type="radio" name="gray2" value="smallest" data-set="gray"><span>Smallest pass</span></label>
+        <label><input type="radio" name="gray2" value="margin" data-set="gray" checked><span>With margin</span></label>
+        <label><input type="radio" name="gray2" value="muted" data-set="gray"><span>Same as secondary</span></label>
+      </div>
+    </div>
+
+    <div class="cands">
+      <div class="cand" data-cand="today">
+        <div class="cand-head">
+          <span class="cand-name">Today</span>
+          <span class="cand-hex"><span class="only-light">#6B7280</span><span class="only-dark">#8A8A92</span></span>
+          <span class="cand-say">Short on the hover fill and on the green tint.</span>
+        </div>
+        <div class="tiles">
+          <div class="tile"><div class="tile-fill f-surface"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Card</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-bg"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Page</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-faint"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Faint fill</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-subtle"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Hover fill</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-accent"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Green tint</span><span class="tile-r"></span></div></div>
+        </div>
+      </div>
+
+      <div class="cand" data-cand="smallest">
+        <div class="cand-head">
+          <span class="cand-name">Smallest pass</span>
+          <span class="cand-hex"><span class="only-light">#686F7D</span><span class="only-dark">#8D8D95</span></span>
+          <span class="cand-say">Passes everywhere, with nothing to spare.</span>
+          <span class="cand-flag">Shown below</span>
+        </div>
+        <div class="tiles">
+          <div class="tile"><div class="tile-fill f-surface"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Card</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-bg"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Page</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-faint"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Faint fill</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-subtle"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Hover fill</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-accent"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Green tint</span><span class="tile-r"></span></div></div>
+        </div>
+      </div>
+
+      <div class="cand" data-cand="margin">
+        <div class="cand-head">
+          <span class="cand-name">With margin</span>
+          <span class="cand-hex"><span class="only-light">#676D7B</span><span class="only-dark">#8F8F97</span></span>
+          <span class="cand-say">Passes everywhere with room, and is still the quietest text.</span>
+          <span class="cand-flag">Shown below</span>
+        </div>
+        <div class="tiles">
+          <div class="tile"><div class="tile-fill f-surface"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Card</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-bg"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Page</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-faint"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Faint fill</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-subtle"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Hover fill</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-accent"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Green tint</span><span class="tile-r"></span></div></div>
+        </div>
+      </div>
+
+      <div class="cand" data-cand="muted">
+        <div class="cand-head">
+          <span class="cand-name">Same as secondary text</span>
+          <span class="cand-hex"><span class="only-light">#6B6B74</span><span class="only-dark">#A1A1AA</span></span>
+          <span class="cand-say">The most room, but the gray stops being its own tier.</span>
+          <span class="cand-flag">Shown below</span>
+        </div>
+        <div class="tiles">
+          <div class="tile"><div class="tile-fill f-surface"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Card</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-bg"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Page</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-faint"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Faint fill</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-subtle"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Hover fill</span><span class="tile-r"></span></div></div>
+          <div class="tile"><div class="tile-fill f-accent"><div class="tile-sci" data-t>Setophaga coronata</div></div><div class="tile-foot"><span class="tile-what">Green tint</span><span class="tile-r"></span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pair">
+      <div class="pane is-before">
+        <div class="pane-head"><span class="pane-tag">Today</span><span class="pane-hex">Three tiers of text on a card</span></div>
+        <div class="card tiers">
+          <span class="t-ink" data-m="Body text">Yellow-rumped Warbler</span>
+          <span class="t-muted" data-m="Secondary text">First recorded Oct 12, 2026</span>
+          <span class="t-gray" data-m="Gray">Setophaga coronata</span>
+        </div>
+        <ul class="notes"></ul>
+      </div>
+      <div class="pane is-after">
+        <div class="pane-head"><span class="pane-tag">Proposed</span><span class="pane-hex">The same three tiers</span></div>
+        <div class="card tiers">
+          <span class="t-ink" data-m="Body text">Yellow-rumped Warbler</span>
+          <span class="t-muted" data-m="Secondary text">First recorded Oct 12, 2026</span>
+          <span class="t-gray" data-m="Gray">Setophaga coronata</span>
+        </div>
+        <ul class="notes"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bird names ─────────────────────────────────────────────────────────── -->
+  <section class="sec" aria-labelledby="s1b">
+    <p class="sec-num">Decision 1, in place</p>
+    <h2 class="sec-title" id="s1b">Scientific names under bird names</h2>
+    <p class="sec-say">Life Lists, with its status line and the county under each place, then a Targets table. A hovered table row on Targets, Breeding Codes and Multimedia takes the faint fill, where the gray already passes, so these get a little more room and nothing else changes.</p>
+    <div class="pair">
+      <div class="pane is-before">
+        <div class="pane-head"><span class="pane-tag">Today</span></div>
+        <p class="spec-cap">Life Lists</p>
+        <div class="card">
+          <div class="sr-lfl-lead">
+            <p class="sr-lfl-count"><b>412</b> species on your life list</p>
+            <p class="sr-lfl-status" data-m="Status line, card">Escapee and exotic status comes from the exotic status check on Statistics, so with Include Exotics off this list can be shorter than the Statistics species figure.</p>
+          </div>
+          <ol class="sr-lfl-list">
+            <li class="sr-lfl-row">
+              <span class="sr-lfl-num">412</span>
+              <span class="sr-lfl-name"><span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link">Yellow-rumped Warbler</button></span><span class="sr-birdname-sci" data-m="Scientific name, card">Setophaga coronata</span></span></span>
+              <span class="sr-lfl-meta"><span class="sr-lfl-date">Oct 12, 2026</span><span class="sr-lfl-time">7:42 AM</span></span>
+              <span class="sr-lfl-place"><span class="sr-lfl-locname">Cape May Point State Park</span><span class="sr-lfl-county" data-m="County line, card">Cape May, New Jersey</span></span>
+            </li>
+            <li class="sr-lfl-row">
+              <span class="sr-lfl-num">411</span>
+              <span class="sr-lfl-name"><span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link">Sandhill Crane</button></span><span class="sr-birdname-sci">Antigone canadensis</span></span></span>
+              <span class="sr-lfl-meta"><span class="sr-lfl-date">Sep 28, 2026</span><span class="sr-lfl-time">6:15 PM</span></span>
+              <span class="sr-lfl-place"><span class="sr-lfl-locname">Bosque del Apache NWR</span><span class="sr-lfl-county">Socorro, New Mexico</span></span>
+            </li>
+            <li class="sr-lfl-row">
+              <span class="sr-lfl-num">410</span>
+              <span class="sr-lfl-name"><span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link">American Kestrel</button></span><span class="sr-birdname-sci">Falco sparverius</span></span></span>
+              <span class="sr-lfl-meta"><span class="sr-lfl-date">Sep 3, 2026</span><span class="sr-lfl-time">8:05 AM</span></span>
+              <span class="sr-lfl-place"><span class="sr-lfl-locname">Point Pelee National Park</span><span class="sr-lfl-county">Essex, Ontario</span></span>
+            </li>
+          </ol>
+        </div>
+        <p class="spec-cap">Targets: rows at rest, and a hovered row (held still)</p>
+        <div class="card tg">
+          <div class="tg-row"><span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link">Snowy Owl</button></span><span class="sr-birdname-sci" data-m="Scientific name, table row at rest">Bubo scandiacus</span></span><span class="tg-last"><b>Nov 27, 2026</b><span>2 reports this week</span></span></div>
+          <div class="tg-row is-hover"><span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link">Northern Shrike</button></span><span class="sr-birdname-sci" data-m="Scientific name, hovered table row (faint fill)">Lanius borealis</span></span><span class="tg-last"><b>Nov 25, 2026</b><span>5 reports this week</span></span></div>
+          <div class="tg-row"><span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link">Evening Grosbeak</button></span><span class="sr-birdname-sci">Coccothraustes vespertinus</span></span><span class="tg-last"><b>Nov 21, 2026</b><span>1 report this week</span></span></div>
+        </div>
+        <ul class="notes"></ul>
+      </div>
+      <div class="pane is-after">
+        <div class="pane-head"><span class="pane-tag">Proposed</span></div>
+        <p class="spec-cap">Life Lists</p>
+        <div class="card">
+          <div class="sr-lfl-lead">
+            <p class="sr-lfl-count"><b>412</b> species on your life list</p>
+            <p class="sr-lfl-status" data-m="Status line, card">Escapee and exotic status comes from the exotic status check on Statistics, so with Include Exotics off this list can be shorter than the Statistics species figure.</p>
+          </div>
+          <ol class="sr-lfl-list">
+            <li class="sr-lfl-row">
+              <span class="sr-lfl-num">412</span>
+              <span class="sr-lfl-name"><span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link">Yellow-rumped Warbler</button></span><span class="sr-birdname-sci" data-m="Scientific name, card">Setophaga coronata</span></span></span>
+              <span class="sr-lfl-meta"><span class="sr-lfl-date">Oct 12, 2026</span><span class="sr-lfl-time">7:42 AM</span></span>
+              <span class="sr-lfl-place"><span class="sr-lfl-locname">Cape May Point State Park</span><span class="sr-lfl-county" data-m="County line, card">Cape May, New Jersey</span></span>
+            </li>
+            <li class="sr-lfl-row">
+              <span class="sr-lfl-num">411</span>
+              <span class="sr-lfl-name"><span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link">Sandhill Crane</button></span><span class="sr-birdname-sci">Antigone canadensis</span></span></span>
+              <span class="sr-lfl-meta"><span class="sr-lfl-date">Sep 28, 2026</span><span class="sr-lfl-time">6:15 PM</span></span>
+              <span class="sr-lfl-place"><span class="sr-lfl-locname">Bosque del Apache NWR</span><span class="sr-lfl-county">Socorro, New Mexico</span></span>
+            </li>
+            <li class="sr-lfl-row">
+              <span class="sr-lfl-num">410</span>
+              <span class="sr-lfl-name"><span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link">American Kestrel</button></span><span class="sr-birdname-sci">Falco sparverius</span></span></span>
+              <span class="sr-lfl-meta"><span class="sr-lfl-date">Sep 3, 2026</span><span class="sr-lfl-time">8:05 AM</span></span>
+              <span class="sr-lfl-place"><span class="sr-lfl-locname">Point Pelee National Park</span><span class="sr-lfl-county">Essex, Ontario</span></span>
+            </li>
+          </ol>
+        </div>
+        <p class="spec-cap">Targets: rows at rest, and a hovered row (held still)</p>
+        <div class="card tg">
+          <div class="tg-row"><span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link">Snowy Owl</button></span><span class="sr-birdname-sci" data-m="Scientific name, table row at rest">Bubo scandiacus</span></span><span class="tg-last"><b>Nov 27, 2026</b><span>2 reports this week</span></span></div>
+          <div class="tg-row is-hover"><span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link">Northern Shrike</button></span><span class="sr-birdname-sci" data-m="Scientific name, hovered table row (faint fill)">Lanius borealis</span></span><span class="tg-last"><b>Nov 25, 2026</b><span>5 reports this week</span></span></div>
+          <div class="tg-row"><span class="sr-birdname"><span class="sr-birdname-row"><button type="button" class="sr-birdname-link">Evening Grosbeak</button></span><span class="sr-birdname-sci">Coccothraustes vespertinus</span></span><span class="tg-last"><b>Nov 21, 2026</b><span>1 report this week</span></span></div>
+        </div>
+        <ul class="notes"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 and 4: Family Tree ───────────────────────────────────────────────── -->
+  <section class="sec" aria-labelledby="s3">
+    <p class="sec-num">Decisions 3 and 4</p>
+    <h2 class="sec-title" id="s3">Family Tree: the hovered row, and the rest of the tree</h2>
+    <p class="sec-say">Today a hovered family row swaps its second name to the secondary color, a local patch from 1.0.77. The Find list and the tree's own nodes never got that patch, so they are short today (the red figures on the left). Once the gray passes on the hover fill, all three are fixed in one place and the patch has nothing left to do. The set-back rows from 1.0.79 are untouched: their names, second names and figures stay in the secondary color at regular weight.</p>
+    <p class="sec-pick"><b>My pick: retire the swap.</b> One gray that is safe on a hovered row everywhere, and no color jump under the pointer. <b>The set-back rows still read as set back</b>: the name loses its ink and its weight, which is what carries it.</p>
+    <div class="ctl sec-ctl" role="radiogroup" aria-labelledby="g-hovered-family-row-proposed">
+      <span class="ctl-lab" id="g-hovered-family-row-proposed">Hovered family row, proposed</span>
+      <div class="seg">
+        <label><input type="radio" name="swap" value="retire" data-set="swap" checked><span>Retire the swap</span></label>
+        <label><input type="radio" name="swap" value="keep" data-set="swap"><span>Keep the swap</span></label>
+      </div>
+    </div>
+
+    <div class="pair">
+      <div class="pane is-before">
+        <div class="pane-head"><span class="pane-tag">Today</span></div>
+        <p class="spec-cap">The table: at rest, hovered (held still), and set back</p>
+        <div class="card">
+          <p class="sr-ft-status" data-m="Status line, card">Family totals are world species and do not change with the filters.</p>
+          <div class="sr-ft-list">
+            <button type="button" class="sr-ft-frow" aria-expanded="false">
+              <svg class="sr-ft-rowchev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <span class="sr-ft-fname"><span class="n" data-m="On-list name, at rest">Falcons and Caracaras</span><span class="s" data-m="On-list second name, at rest">Falconidae</span></span>
+              <span class="sr-ft-seen"><span class="sr-ft-seen-figs"><span><b>5</b> of 65</span><span class="pct">8%</span></span><span class="sr-ft-bar" aria-hidden="true"><i style="--w: 8%"></i></span></span>
+            </button>
+            <button type="button" class="sr-ft-frow is-hover" aria-expanded="false">
+              <svg class="sr-ft-rowchev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <span class="sr-ft-fname"><span class="n">New World Warblers</span><span class="s" data-m="On-list second name, hovered row">Parulidae</span></span>
+              <span class="sr-ft-seen"><span class="sr-ft-seen-figs"><span><b>38</b> of 120</span><span class="pct">32%</span></span><span class="sr-ft-bar" aria-hidden="true"><i style="--w: 32%"></i></span></span>
+            </button>
+            <button type="button" class="sr-ft-frow is-off" aria-expanded="false">
+              <svg class="sr-ft-rowchev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <span class="sr-ft-fname"><span class="n" data-m="Set-back name, at rest">Kiwis</span><span class="s" data-m="Set-back second name">Apterygidae</span></span>
+              <span class="sr-ft-seen"><span class="sr-ft-seen-figs"><span><b>0</b> of 5</span><span class="pct">0%</span></span><span class="sr-ft-bar is-zero" aria-hidden="true"><i style="--w: 0%"></i></span></span>
+            </button>
+            <button type="button" class="sr-ft-frow" aria-expanded="false">
+              <svg class="sr-ft-rowchev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <span class="sr-ft-fname"><span class="n">Cranes</span><span class="s">Gruidae</span></span>
+              <span class="sr-ft-seen"><span class="sr-ft-seen-figs"><span><b>2</b> of 15</span><span class="pct">13%</span></span><span class="sr-ft-bar" aria-hidden="true"><i style="--w: 13%"></i></span></span>
+            </button>
+          </div>
+        </div>
+
+        <p class="spec-cap">Find: the option under the pointer or the arrow keys</p>
+        <div class="sr-lfl-region-list" role="listbox" aria-label="Find in the tree, today">
+          <div class="sr-lfl-region-opt sr-ft-find-opt is-active" role="option" aria-selected="false">
+            <span class="sr-ft-find-main"><span>Peregrine Falcon</span><span class="sr-ft-find-sub is-sci" data-m="Find second name, active option">Falco peregrinus</span></span>
+            <span class="sr-ft-find-kind">Species</span>
+          </div>
+          <div class="sr-lfl-region-opt sr-ft-find-opt" role="option" aria-selected="false">
+            <span class="sr-ft-find-main"><span>Falcons and Caracaras</span><span class="sr-ft-find-sub" data-m="Find second name, at rest">Falconidae</span></span>
+            <span class="sr-ft-find-kind">Family</span>
+          </div>
+          <div class="sr-lfl-region-opt sr-ft-find-opt is-off" role="option" aria-selected="false">
+            <span class="sr-ft-find-main"><span>Laughing Falcon</span><span class="sr-ft-find-sub is-sci">Herpetotheres cachinnans</span></span>
+            <span class="sr-ft-find-end"><span class="sr-ft-find-kind">Species</span><span class="sr-ft-opt-state">Not on this list</span></span>
+          </div>
+        </div>
+
+        <p class="spec-cap">The tree: the selected family, a species under the pointer, a set-back family</p>
+        <div class="card ft-plane">
+          <div class="sr-ft-node sr-ft-node--f is-active" aria-expanded="true">
+            <span class="sr-ft-chip">
+              <span class="sr-ft-tw"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(90deg)"><path d="m9 18 6-6-6-6"/></svg></span>
+              <span class="sr-ft-names"><span class="sr-ft-nm">Falcons and Caracaras</span><span class="sr-ft-alt" data-m="Second name, selected node (green tint)">Falconidae</span></span>
+              <span class="sr-ft-ct"><b>5</b> of 65</span>
+            </span>
+            <span class="sr-ft-leader"></span>
+          </div>
+          <div class="ft-indent">
+            <div class="sr-ft-node sr-ft-node--s is-hover"><span class="sr-ft-names"><span class="sr-ft-nm">Peregrine Falcon</span><span class="sr-ft-alt is-sci" data-m="Second name, hovered node">Falco peregrinus</span></span></div>
+            <div class="sr-ft-node sr-ft-node--s"><span class="sr-ft-names"><span class="sr-ft-nm">American Kestrel</span><span class="sr-ft-alt is-sci" data-m="Second name, node at rest">Falco sparverius</span></span></div>
+          </div>
+          <div class="sr-ft-node sr-ft-node--f is-off" aria-expanded="false">
+            <span class="sr-ft-chip">
+              <span class="sr-ft-tw"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+              <span class="sr-ft-names"><span class="sr-ft-nm">Kiwis</span><span class="sr-ft-alt" data-m="Set-back second name, node">Apterygidae</span></span>
+              <span class="sr-ft-ct"><b>0</b> of 5</span>
+            </span>
+            <span class="sr-ft-leader"></span>
+          </div>
+        </div>
+        <ul class="notes"></ul>
+      </div>
+
+      <div class="pane is-after">
+        <div class="pane-head"><span class="pane-tag">Proposed</span></div>
+        <p class="spec-cap">The table: at rest, hovered (held still), and set back</p>
+        <div class="card">
+          <p class="sr-ft-status" data-m="Status line, card">Family totals are world species and do not change with the filters.</p>
+          <div class="sr-ft-list">
+            <button type="button" class="sr-ft-frow" aria-expanded="false">
+              <svg class="sr-ft-rowchev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <span class="sr-ft-fname"><span class="n" data-m="On-list name, at rest">Falcons and Caracaras</span><span class="s" data-m="On-list second name, at rest">Falconidae</span></span>
+              <span class="sr-ft-seen"><span class="sr-ft-seen-figs"><span><b>5</b> of 65</span><span class="pct">8%</span></span><span class="sr-ft-bar" aria-hidden="true"><i style="--w: 8%"></i></span></span>
+            </button>
+            <button type="button" class="sr-ft-frow is-hover" aria-expanded="false">
+              <svg class="sr-ft-rowchev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <span class="sr-ft-fname"><span class="n">New World Warblers</span><span class="s" data-m="On-list second name, hovered row">Parulidae</span></span>
+              <span class="sr-ft-seen"><span class="sr-ft-seen-figs"><span><b>38</b> of 120</span><span class="pct">32%</span></span><span class="sr-ft-bar" aria-hidden="true"><i style="--w: 32%"></i></span></span>
+            </button>
+            <button type="button" class="sr-ft-frow is-off" aria-expanded="false">
+              <svg class="sr-ft-rowchev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <span class="sr-ft-fname"><span class="n" data-m="Set-back name, at rest">Kiwis</span><span class="s" data-m="Set-back second name">Apterygidae</span></span>
+              <span class="sr-ft-seen"><span class="sr-ft-seen-figs"><span><b>0</b> of 5</span><span class="pct">0%</span></span><span class="sr-ft-bar is-zero" aria-hidden="true"><i style="--w: 0%"></i></span></span>
+            </button>
+            <button type="button" class="sr-ft-frow" aria-expanded="false">
+              <svg class="sr-ft-rowchev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <span class="sr-ft-fname"><span class="n">Cranes</span><span class="s">Gruidae</span></span>
+              <span class="sr-ft-seen"><span class="sr-ft-seen-figs"><span><b>2</b> of 15</span><span class="pct">13%</span></span><span class="sr-ft-bar" aria-hidden="true"><i style="--w: 13%"></i></span></span>
+            </button>
+          </div>
+        </div>
+
+        <p class="spec-cap">Find: the option under the pointer or the arrow keys</p>
+        <div class="sr-lfl-region-list" role="listbox" aria-label="Find in the tree, proposed">
+          <div class="sr-lfl-region-opt sr-ft-find-opt is-active" role="option" aria-selected="false">
+            <span class="sr-ft-find-main"><span>Peregrine Falcon</span><span class="sr-ft-find-sub is-sci" data-m="Find second name, active option">Falco peregrinus</span></span>
+            <span class="sr-ft-find-kind">Species</span>
+          </div>
+          <div class="sr-lfl-region-opt sr-ft-find-opt" role="option" aria-selected="false">
+            <span class="sr-ft-find-main"><span>Falcons and Caracaras</span><span class="sr-ft-find-sub" data-m="Find second name, at rest">Falconidae</span></span>
+            <span class="sr-ft-find-kind">Family</span>
+          </div>
+          <div class="sr-lfl-region-opt sr-ft-find-opt is-off" role="option" aria-selected="false">
+            <span class="sr-ft-find-main"><span>Laughing Falcon</span><span class="sr-ft-find-sub is-sci">Herpetotheres cachinnans</span></span>
+            <span class="sr-ft-find-end"><span class="sr-ft-find-kind">Species</span><span class="sr-ft-opt-state">Not on this list</span></span>
+          </div>
+        </div>
+
+        <p class="spec-cap">The tree: the selected family, a species under the pointer, a set-back family</p>
+        <div class="card ft-plane">
+          <div class="sr-ft-node sr-ft-node--f is-active" aria-expanded="true">
+            <span class="sr-ft-chip">
+              <span class="sr-ft-tw"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(90deg)"><path d="m9 18 6-6-6-6"/></svg></span>
+              <span class="sr-ft-names"><span class="sr-ft-nm">Falcons and Caracaras</span><span class="sr-ft-alt" data-m="Second name, selected node (green tint)">Falconidae</span></span>
+              <span class="sr-ft-ct"><b>5</b> of 65</span>
+            </span>
+            <span class="sr-ft-leader"></span>
+          </div>
+          <div class="ft-indent">
+            <div class="sr-ft-node sr-ft-node--s is-hover"><span class="sr-ft-names"><span class="sr-ft-nm">Peregrine Falcon</span><span class="sr-ft-alt is-sci" data-m="Second name, hovered node">Falco peregrinus</span></span></div>
+            <div class="sr-ft-node sr-ft-node--s"><span class="sr-ft-names"><span class="sr-ft-nm">American Kestrel</span><span class="sr-ft-alt is-sci" data-m="Second name, node at rest">Falco sparverius</span></span></div>
+          </div>
+          <div class="sr-ft-node sr-ft-node--f is-off" aria-expanded="false">
+            <span class="sr-ft-chip">
+              <span class="sr-ft-tw"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+              <span class="sr-ft-names"><span class="sr-ft-nm">Kiwis</span><span class="sr-ft-alt" data-m="Set-back second name, node">Apterygidae</span></span>
+              <span class="sr-ft-ct"><b>0</b> of 5</span>
+            </span>
+            <span class="sr-ft-leader"></span>
+          </div>
+        </div>
+        <ul class="notes"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Splits/Lumps ───────────────────────────────────────────────────────── -->
+  <section class="sec" aria-labelledby="s2b">
+    <p class="sec-num">Decision 1, in place</p>
+    <h2 class="sec-title" id="s2b">Species Detail: the "Your species" box in Splits/Lumps/Renames</h2>
+    <p class="sec-say">The box that marks your species sits on the green tint, the hardest fill the gray meets in the light theme.</p>
+    <div class="pair">
+      <div class="pane is-before">
+        <div class="pane-head"><span class="pane-tag">Today</span></div>
+        <div class="card lin-wrap"><div class="lin">
+          <div class="sr-lin-side">
+            <div class="sr-lin-node">
+              <div class="sr-lin-name">Pacific-slope Flycatcher</div>
+              <div class="sr-lin-sci" data-m="Scientific name, plain box">Empidonax difficilis</div>
+              <div class="sr-lin-count">14 reports</div>
+              <div class="sr-lin-part">Before the 2023 update</div>
+            </div>
+            <div class="sr-lin-node">
+              <div class="sr-lin-name">Cordilleran Flycatcher</div>
+              <div class="sr-lin-sci">Empidonax occidentalis</div>
+              <div class="sr-lin-count">3 reports</div>
+              <div class="sr-lin-part">Before the 2023 update</div>
+            </div>
+          </div>
+          <div class="sr-lin-rail"><span class="sr-lin-badge"><b>Lump</b> 2023</span></div>
+          <div class="sr-lin-side">
+            <div class="sr-lin-node is-you">
+              <div class="sr-lin-name">Western Flycatcher</div>
+              <div class="sr-lin-sci" data-m="Scientific name, your-species box (green tint)">Empidonax difficilis</div>
+              <div class="sr-lin-mark sr-lin-mark--you"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Your species</div>
+              <div class="sr-lin-count">22 reports</div>
+              <div class="sr-lin-part">5 recorded since</div>
+            </div>
+          </div>
+        </div></div>
+        <ul class="notes"></ul>
+      </div>
+      <div class="pane is-after">
+        <div class="pane-head"><span class="pane-tag">Proposed</span></div>
+        <div class="card lin-wrap"><div class="lin">
+          <div class="sr-lin-side">
+            <div class="sr-lin-node">
+              <div class="sr-lin-name">Pacific-slope Flycatcher</div>
+              <div class="sr-lin-sci" data-m="Scientific name, plain box">Empidonax difficilis</div>
+              <div class="sr-lin-count">14 reports</div>
+              <div class="sr-lin-part">Before the 2023 update</div>
+            </div>
+            <div class="sr-lin-node">
+              <div class="sr-lin-name">Cordilleran Flycatcher</div>
+              <div class="sr-lin-sci">Empidonax occidentalis</div>
+              <div class="sr-lin-count">3 reports</div>
+              <div class="sr-lin-part">Before the 2023 update</div>
+            </div>
+          </div>
+          <div class="sr-lin-rail"><span class="sr-lin-badge"><b>Lump</b> 2023</span></div>
+          <div class="sr-lin-side">
+            <div class="sr-lin-node is-you">
+              <div class="sr-lin-name">Western Flycatcher</div>
+              <div class="sr-lin-sci" data-m="Scientific name, your-species box (green tint)">Empidonax difficilis</div>
+              <div class="sr-lin-mark sr-lin-mark--you"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Your species</div>
+              <div class="sr-lin-count">22 reports</div>
+              <div class="sr-lin-part">5 recorded since</div>
+            </div>
+          </div>
+        </div></div>
+        <ul class="notes"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 ─────────────────────────────────────────────────────────────────── -->
+  <section class="sec" aria-labelledby="s5">
+    <p class="sec-num">Decision 5</p>
+    <h2 class="sec-title" id="s5">The highlighted option in Search and the species pickers</h2>
+    <p class="sec-say">This one is a different pairing. The highlighted row has a stronger green fill, and the scientific name on it is in the secondary color, which falls well short in the dark theme. No gray can fix it on that fill. Use the arrow keys in either list to move the highlight.</p>
+    <p class="sec-pick"><b>My pick: the scientific name takes the full text color on the highlighted row only.</b> It is the rule Search already uses for a place's second line. Size, italics and position still set it apart from the common name.</p>
+    <div class="pair">
+      <div class="pane is-before">
+        <div class="pane-head"><span class="pane-tag">Today</span></div>
+        <p class="spec-cap">Search</p>
+        <div class="sr-palette-panel">
+          <div class="sr-palette-field"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="sr-palette-typed">warbler</span></div>
+          <div role="listbox" tabindex="0" aria-label="Search results, today" data-listbox="sr-palette-row--active">
+            <div class="sr-palette-group" role="presentation">Species</div>
+            <div class="sr-palette-row sr-palette-row--active" role="option" aria-selected="true"><span class="sr-palette-row-name">Yellow-rumped Warbler</span><span class="sr-palette-row-sci" data-m="Scientific name, highlighted row">Setophaga coronata</span></div>
+            <div class="sr-palette-row" role="option" aria-selected="false"><span class="sr-palette-row-name">Yellow Warbler</span><span class="sr-palette-row-sci" data-m="Scientific name, row at rest">Setophaga petechia</span></div>
+            <div class="sr-palette-row" role="option" aria-selected="false"><span class="sr-palette-row-name">Wilson's Warbler</span><span class="sr-palette-row-sci">Cardellina pusilla</span></div>
+            <div class="sr-palette-row" role="option" aria-selected="false"><span class="sr-palette-row-name">Black-and-white Warbler</span><span class="sr-palette-row-sci">Mniotilta varia</span></div>
+          </div>
+        </div>
+        <p class="spec-cap">Species picker (Species Detail, Calendar, Map Explorer, weather statistics)</p>
+        <div class="cb">
+          <div class="cb-field"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="cb-typed">falc</span></div>
+          <div class="sr-combobox-list" role="listbox" tabindex="0" aria-label="Species, today" data-listbox="is-active">
+            <div class="cb-opt" role="option" aria-selected="false"><span class="cb-check"></span><span class="cb-name is-all sr-truncate">All species</span></div>
+            <div class="cb-opt" role="option" aria-selected="false"><span class="cb-check"></span><span class="cb-name sr-truncate">American Kestrel</span><span class="cb-sci sr-truncate" data-m="Scientific name, option at rest">Falco sparverius</span></div>
+            <div class="cb-opt is-selected" role="option" aria-selected="true"><span class="cb-check"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="cb-name sr-truncate">Merlin</span><span class="cb-sci sr-truncate" data-m="Scientific name, chosen option (green tint)">Falco columbarius</span></div>
+            <div class="cb-opt is-active" role="option" aria-selected="false"><span class="cb-check"></span><span class="cb-name sr-truncate">Peregrine Falcon</span><span class="cb-sci sr-truncate" data-m="Scientific name, highlighted option">Falco peregrinus</span></div>
+            <div class="cb-opt" role="option" aria-selected="false"><span class="cb-check"></span><span class="cb-name sr-truncate">Prairie Falcon</span><span class="cb-sci sr-truncate">Falco mexicanus</span></div>
+          </div>
+        </div>
+        <ul class="notes"></ul>
+      </div>
+      <div class="pane is-after">
+        <div class="pane-head"><span class="pane-tag">Proposed</span></div>
+        <p class="spec-cap">Search</p>
+        <div class="sr-palette-panel">
+          <div class="sr-palette-field"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="sr-palette-typed">warbler</span></div>
+          <div role="listbox" tabindex="0" aria-label="Search results, proposed" data-listbox="sr-palette-row--active">
+            <div class="sr-palette-group" role="presentation">Species</div>
+            <div class="sr-palette-row sr-palette-row--active" role="option" aria-selected="true"><span class="sr-palette-row-name">Yellow-rumped Warbler</span><span class="sr-palette-row-sci" data-m="Scientific name, highlighted row">Setophaga coronata</span></div>
+            <div class="sr-palette-row" role="option" aria-selected="false"><span class="sr-palette-row-name">Yellow Warbler</span><span class="sr-palette-row-sci" data-m="Scientific name, row at rest">Setophaga petechia</span></div>
+            <div class="sr-palette-row" role="option" aria-selected="false"><span class="sr-palette-row-name">Wilson's Warbler</span><span class="sr-palette-row-sci">Cardellina pusilla</span></div>
+            <div class="sr-palette-row" role="option" aria-selected="false"><span class="sr-palette-row-name">Black-and-white Warbler</span><span class="sr-palette-row-sci">Mniotilta varia</span></div>
+          </div>
+        </div>
+        <p class="spec-cap">Species picker (Species Detail, Calendar, Map Explorer, weather statistics)</p>
+        <div class="cb">
+          <div class="cb-field"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="cb-typed">falc</span></div>
+          <div class="sr-combobox-list" role="listbox" tabindex="0" aria-label="Species, proposed" data-listbox="is-active">
+            <div class="cb-opt" role="option" aria-selected="false"><span class="cb-check"></span><span class="cb-name is-all sr-truncate">All species</span></div>
+            <div class="cb-opt" role="option" aria-selected="false"><span class="cb-check"></span><span class="cb-name sr-truncate">American Kestrel</span><span class="cb-sci sr-truncate" data-m="Scientific name, option at rest">Falco sparverius</span></div>
+            <div class="cb-opt is-selected" role="option" aria-selected="true"><span class="cb-check"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="cb-name sr-truncate">Merlin</span><span class="cb-sci sr-truncate" data-m="Scientific name, chosen option (green tint)">Falco columbarius</span></div>
+            <div class="cb-opt is-active" role="option" aria-selected="false"><span class="cb-check"></span><span class="cb-name sr-truncate">Peregrine Falcon</span><span class="cb-sci sr-truncate" data-m="Scientific name, highlighted option">Falco peregrinus</span></div>
+            <div class="cb-opt" role="option" aria-selected="false"><span class="cb-check"></span><span class="cb-name sr-truncate">Prairie Falcon</span><span class="cb-sci sr-truncate">Falco mexicanus</span></div>
+          </div>
+        </div>
+        <ul class="notes"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 and the other gray lines ─────────────────────────────────────────── -->
+  <section class="sec" aria-labelledby="s2">
+    <p class="sec-num">Decision 2, and the smallest gray lines</p>
+    <h2 class="sec-title" id="s2">Calendar, Checklists and the footer</h2>
+    <p class="sec-say">The Calendar's weekday letters and legend words are the smallest gray text in the app. The footer has its own token that holds the same two values today. It passes where it sits, on the page, so it is not broken.</p>
+    <p class="sec-pick"><b>My pick: the footer follows the gray.</b> Two near-identical grays nobody can tell apart are harder to keep honest than one. The change is not visible, and it only adds contrast.</p>
+    <div class="ctl sec-ctl" role="radiogroup" aria-labelledby="g-footer-proposed">
+      <span class="ctl-lab" id="g-footer-proposed">Footer, proposed</span>
+      <div class="seg">
+        <label><input type="radio" name="footer" value="follow" data-set="footer" checked><span>Follows the gray</span></label>
+        <label><input type="radio" name="footer" value="stay" data-set="footer"><span>Stays as today</span></label>
+      </div>
+    </div>
+    <div class="pair">
+      <div class="pane is-before">
+        <div class="pane-head"><span class="pane-tag">Today</span></div>
+        <p class="spec-cap">Calendar month, with its legend on the page beneath</p>
+        <div class="card cal">
+          <div class="cal-month">October</div>
+          <div class="cal-wk" aria-hidden="true"><div data-m="Weekday letters, card">S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
+          <div class="cal-grid" aria-hidden="true">
+            <div class="cal-d is-out"></div><div class="cal-d is-out"></div><div class="cal-d is-out"></div><div class="cal-d is-out"></div><div class="cal-d t1">1</div><div class="cal-d">2</div><div class="cal-d t3">3</div>
+            <div class="cal-d t2">4</div><div class="cal-d">5</div><div class="cal-d">6</div><div class="cal-d t1">7</div><div class="cal-d">8</div><div class="cal-d t2">9</div><div class="cal-d t5">10</div>
+            <div class="cal-d t4">11</div><div class="cal-d t3">12</div><div class="cal-d">13</div><div class="cal-d">14</div><div class="cal-d t1">15</div><div class="cal-d">16</div><div class="cal-d t2">17</div>
+          </div>
+        </div>
+        <div class="cal-legend-wrap">
+          <div class="cal-legend"><span class="cal-ramp" aria-hidden="true"><i style="background: var(--sr-cal-1)"></i><i style="background: var(--sr-cal-2)"></i><i style="background: var(--sr-cal-3)"></i><i style="background: var(--sr-cal-4)"></i><i style="background: var(--sr-cal-5)"></i></span><span class="cal-ramp-cap" data-m="Legend words, page">fewer → more</span></div>
+          <span class="sr-cal-legend-cap" data-m="Legend caption, page">Shade is the number of species recorded that day.</span>
+        </div>
+        <p class="spec-cap">Checklists row</p>
+        <div class="card">
+          <div class="ck-row">
+            <div class="ck-top"><span class="ck-date">Oct 12, 2026</span><span class="ck-loc">Cape May Point State Park</span><span class="ck-n">41 species</span></div>
+            <div class="ck-meta" data-m="Checklist details line, card"><span>Traveling</span><span><i>·</i>2.4 mi</span><span><i>·</i>1 hr 35 min</span><span><i>·</i>2 observers</span></div>
+          </div>
+          <div class="ck-row">
+            <div class="ck-top"><span class="ck-date">Sep 28, 2026</span><span class="ck-loc">Bosque del Apache NWR</span><span class="ck-n">58 species</span></div>
+            <div class="ck-meta"><span>Stationary</span><span><i>·</i>45 min</span><span><i>·</i>1 observer</span></div>
+          </div>
+        </div>
+        <p class="spec-cap">App footer, on the page</p>
+        <div class="app-foot" data-m="Footer, page"><span>SnowRaven 1.0.79</span><span>·</span><u>Help</u><span>·</span><u>Check for updates</u></div>
+        <ul class="notes"></ul>
+      </div>
+      <div class="pane is-after">
+        <div class="pane-head"><span class="pane-tag">Proposed</span></div>
+        <p class="spec-cap">Calendar month, with its legend on the page beneath</p>
+        <div class="card cal">
+          <div class="cal-month">October</div>
+          <div class="cal-wk" aria-hidden="true"><div data-m="Weekday letters, card">S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
+          <div class="cal-grid" aria-hidden="true">
+            <div class="cal-d is-out"></div><div class="cal-d is-out"></div><div class="cal-d is-out"></div><div class="cal-d is-out"></div><div class="cal-d t1">1</div><div class="cal-d">2</div><div class="cal-d t3">3</div>
+            <div class="cal-d t2">4</div><div class="cal-d">5</div><div class="cal-d">6</div><div class="cal-d t1">7</div><div class="cal-d">8</div><div class="cal-d t2">9</div><div class="cal-d t5">10</div>
+            <div class="cal-d t4">11</div><div class="cal-d t3">12</div><div class="cal-d">13</div><div class="cal-d">14</div><div class="cal-d t1">15</div><div class="cal-d">16</div><div class="cal-d t2">17</div>
+          </div>
+        </div>
+        <div class="cal-legend-wrap">
+          <div class="cal-legend"><span class="cal-ramp" aria-hidden="true"><i style="background: var(--sr-cal-1)"></i><i style="background: var(--sr-cal-2)"></i><i style="background: var(--sr-cal-3)"></i><i style="background: var(--sr-cal-4)"></i><i style="background: var(--sr-cal-5)"></i></span><span class="cal-ramp-cap" data-m="Legend words, page">fewer → more</span></div>
+          <span class="sr-cal-legend-cap" data-m="Legend caption, page">Shade is the number of species recorded that day.</span>
+        </div>
+        <p class="spec-cap">Checklists row</p>
+        <div class="card">
+          <div class="ck-row">
+            <div class="ck-top"><span class="ck-date">Oct 12, 2026</span><span class="ck-loc">Cape May Point State Park</span><span class="ck-n">41 species</span></div>
+            <div class="ck-meta" data-m="Checklist details line, card"><span>Traveling</span><span><i>·</i>2.4 mi</span><span><i>·</i>1 hr 35 min</span><span><i>·</i>2 observers</span></div>
+          </div>
+          <div class="ck-row">
+            <div class="ck-top"><span class="ck-date">Sep 28, 2026</span><span class="ck-loc">Bosque del Apache NWR</span><span class="ck-n">58 species</span></div>
+            <div class="ck-meta"><span>Stationary</span><span><i>·</i>45 min</span><span><i>·</i>1 observer</span></div>
+          </div>
+        </div>
+        <p class="spec-cap">App footer, on the page</p>
+        <div class="app-foot" data-m="Footer, page"><span>SnowRaven 1.0.80</span><span>·</span><u>Help</u><span>·</span><u>Check for updates</u></div>
+        <ul class="notes"></ul>
+      </div>
+    </div>
+  </section>
+
+  <p class="pg-end"><b>This is a first direction, not a final one.</b> Every ratio on this page is read from the rendered colors, and the figure is cut, never rounded up. The same pairs get measured again in the built app before anything ships.</p>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement;
+
+  function parse(c) {
+    var m = /rgba?\(([^)]+)\)/.exec(c);
+    if (!m) return null;
+    var p = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat);
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  }
+  function over(top, base) {
+    return { r: top.r * top.a + base.r * (1 - top.a), g: top.g * top.a + base.g * (1 - top.a), b: top.b * top.a + base.b * (1 - top.a), a: 1 };
+  }
+  function lum(c) {
+    function ch(v) { v = v / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+  }
+  function fillBehind(el) {
+    var stack = [];
+    for (var n = el; n; n = n.parentElement) {
+      var c = parse(getComputedStyle(n).backgroundColor);
+      if (c && c.a > 0) { stack.push(c); if (c.a >= 1) break; }
+    }
+    var base = stack.length ? stack.pop() : { r: 255, g: 255, b: 255, a: 1 };
+    while (stack.length) base = over(stack.pop(), base);
+    return base;
+  }
+  function ratioOf(el) {
+    var bg = fillBehind(el);
+    var fg = parse(getComputedStyle(el).color);
+    if (fg.a < 1) fg = over(fg, bg);
+    var a = lum(fg), b = lum(bg);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }
+  /* Cut to two places, never rounded up: 4.497 prints as 4.49. */
+  function show(r) { return (Math.floor(r * 100) / 100).toFixed(2) + ':1'; }
+
+  function relabel() {
+    document.querySelectorAll('[data-listbox]').forEach(function (box) {
+      var cls = box.getAttribute('data-listbox'), picker = cls === 'is-active', rest = false;
+      box.querySelectorAll('[role="option"]').forEach(function (o) {
+        var sci = o.querySelector('.sr-palette-row-sci, .cb-sci'), lab = null;
+        if (!sci) return;
+        if (o.classList.contains(cls)) lab = picker ? 'Scientific name, highlighted option' : 'Scientific name, highlighted row';
+        else if (o.classList.contains('is-selected')) lab = 'Scientific name, chosen option (green tint)';
+        else if (!rest) { rest = true; lab = picker ? 'Scientific name, option at rest' : 'Scientific name, row at rest'; }
+        if (lab) sci.setAttribute('data-m', lab); else sci.removeAttribute('data-m');
+      });
+    });
+  }
+
+  function measure() {
+    relabel();
+    document.querySelectorAll('[data-t]').forEach(function (el) {
+      var r = ratioOf(el), out = el.closest('.tile').querySelector('.tile-r');
+      el.setAttribute('data-ratio', r.toFixed(4));
+      out.textContent = show(r);
+      out.classList.toggle('is-fail', r < 4.5);
+    });
+    document.querySelectorAll('.pane').forEach(function (pane) {
+      var list = pane.querySelector('.notes');
+      if (!list) return;
+      var items = pane.querySelectorAll('[data-m]');
+      while (list.children.length > items.length) list.removeChild(list.lastChild);
+      items.forEach(function (el, i) {
+        var r = ratioOf(el), li = list.children[i];
+        el.setAttribute('data-ratio', r.toFixed(4));
+        if (!li) {
+          li = document.createElement('li');
+          li.innerHTML = '<span class="n-lab"></span><span class="n-val"></span><span class="n-ok"></span>';
+          list.appendChild(li);
+        }
+        li.children[0].textContent = el.getAttribute('data-m');
+        li.children[1].textContent = show(r);
+        li.children[2].textContent = r >= 4.5 ? 'passes' : 'below 4.5';
+        li.children[2].classList.toggle('is-fail', r < 4.5);
+      });
+    });
+  }
+
+  /* A switch changes fills that carry a 120ms transition; hold the page still
+     for the read so no figure is taken halfway through a fade. */
+  function measureNow() {
+    root.classList.add('is-still');
+    void root.offsetWidth;
+    measure();
+    requestAnimationFrame(function () { root.classList.remove('is-still'); });
+  }
+  var queued = 0;
+  function measureSettled() {
+    clearTimeout(queued);
+    queued = setTimeout(measure, 200);
+  }
+
+  document.querySelectorAll('input[data-set]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      var key = input.getAttribute('data-set');
+      root.setAttribute('data-' + key, input.value);
+      document.querySelectorAll('input[data-set="' + key + '"]').forEach(function (other) { other.checked = other.value === input.value; });
+      measureNow();
+    });
+  });
+  document.addEventListener('pointerover', measureSettled);
+  document.addEventListener('pointerout', measureSettled);
+
+  /* Arrow keys move the highlight in the two lists, as they do in the app. */
+  document.querySelectorAll('[data-listbox]').forEach(function (box) {
+    var cls = box.getAttribute('data-listbox');
+    box.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      var opts = Array.prototype.slice.call(box.querySelectorAll('[role="option"]'));
+      var at = opts.findIndex(function (o) { return o.classList.contains(cls); });
+      var next = Math.max(0, Math.min(opts.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)));
+      if (at >= 0) opts[at].classList.remove(cls);
+      opts[next].classList.add(cls);
+      measureNow();
+    });
+  });
+
+  measure();
+})();
+</script>
+</body>
+</html>

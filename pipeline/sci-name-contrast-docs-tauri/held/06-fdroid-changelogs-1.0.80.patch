@@ -1,0 +1,40 @@
+diff --git a/fastlane/metadata/android/en-US/changelogs/10000801.txt b/fastlane/metadata/android/en-US/changelogs/10000801.txt
+new file mode 100644
+index 0000000..0df04c6
+--- /dev/null
++++ b/fastlane/metadata/android/en-US/changelogs/10000801.txt
+@@ -0,0 +1 @@
++Scientific names and other gray text are easier to read on highlighted and selected rows.
+diff --git a/fastlane/metadata/android/en-US/changelogs/10000802.txt b/fastlane/metadata/android/en-US/changelogs/10000802.txt
+new file mode 100644
+index 0000000..0df04c6
+--- /dev/null
++++ b/fastlane/metadata/android/en-US/changelogs/10000802.txt
+@@ -0,0 +1 @@
++Scientific names and other gray text are easier to read on highlighted and selected rows.
+diff --git a/fastlane/metadata/android/en-US/changelogs/10000804.txt b/fastlane/metadata/android/en-US/changelogs/10000804.txt
+new file mode 100644
+index 0000000..0df04c6
+--- /dev/null
++++ b/fastlane/metadata/android/en-US/changelogs/10000804.txt
+@@ -0,0 +1 @@
++Scientific names and other gray text are easier to read on highlighted and selected rows.
+diff --git a/frontend/src/lib/fastlaneMetadata.test.ts b/frontend/src/lib/fastlaneMetadata.test.ts
+index 276b4d1..bf3531c 100644
+--- a/frontend/src/lib/fastlaneMetadata.test.ts
++++ b/frontend/src/lib/fastlaneMetadata.test.ts
+@@ -114,7 +114,13 @@ describe('guard-the-guard', () => {
+   })
+ 
+   it('a bump to a version code with no changelogs is caught three times', () => {
+-    expect(listingProblems(readListing(), String(Number(currentVersionCode()) + 1))).toHaveLength(3)
++    // The first code above the current one with none of its three files: the
++    // next release's changelogs may already be held in the tree before its bump
++    // (sci-name-contrast-docs-tauri, 1.0.80).
++    const files = readListing()
++    let next = Number(currentVersionCode()) + 1
++    while (abiCodes(String(next)).some(c => files.has(`changelogs/${c}.txt`))) next += 1
++    expect(listingProblems(files, String(next))).toHaveLength(3)
+   })
+ 
+   it('an over-long short description, an over-long changelog and an em dash are each caught', () => {

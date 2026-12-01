@@ -1,0 +1,128 @@
+# Decisions: sci-name-contrast-docs-tauri
+
+Numbered from D-01. Stage 2 (The Designer) wrote D-01 to D-05. Later stages append.
+
+**Approval.** The user reviewed the first design direction (`design.html`: today beside the proposal on the real surfaces, both themes, with measured ratios) and approved it as presented, with no changes requested. All five recommendations below were accepted together. The approval is paraphrased here, not quoted.
+
+**Evidence base for every entry.** Ratios were read from the rendered mockup in Chromium and WebKit, both themes; both engines returned identical colors and ratios for every sample. A control that forced today's gray into the proposed column failed five samples per theme and engine, so the check can fail. The fills the gray meets were traced from all 24 non-test uses of the token to the first solid fill. Built-app readings (Inter and SF) are still owed by the Engineer and Tester.
+
+## D-01: `--sr-text-gray` moves to light `#676D7B`, dark `#8F8F97`, and stays its own token
+
+**Decision.** Light `#6B7280` to `#676D7B`; dark `#8A8A92` to `#8F8F97`. The token keeps its name, its 24 uses and its role as the quietest text tier.
+
+**Evidence.** Worst case after the move: 4.624 light (`--sr-accent-bg`), 4.641 dark (`--sr-surface-subtle`); today 4.311 and 4.349. Full table in `design-refinement.md`. In light, a gray darker than about `#666C7A` would be darker than `--sr-text-muted` and invert the tiers, so the passing window is three hex steps wide and `#676D7B` is its middle. In dark the gray stays a step under muted (5.52 against 6.91 on a card). In light the two were already close in lightness (4.83 against 5.28 today, 5.18 against 5.28 after), so the tier there is the cooler hue and, on scientific names, italics.
+
+**Alternatives rejected.**
+- The smallest passing value (`#686F7D`, `#8D8D95`): 4.503 on the light accent tint, with nothing to spare.
+- Folding the gray into `--sr-text-muted`: in dark it visibly brightens every scientific name and removes the only tier under secondary text.
+- Leaving the token and swapping to muted at each failing site: the token would stay unsafe on two standard fills, which is how two Family Tree sites were missed after the first local patch.
+
+**What would reverse it.** A built-app reading under 4.5:1 on any of the five fills; a new surface that puts gray text on `--sr-quote-bg` or `--sr-accent-bg-hover` (the values are not sized for those; such a surface takes muted or ink, it does not move the token); or a change to `--sr-surface-subtle`, `--sr-accent-bg` or `--sr-text-muted` in either theme, which re-opens the window.
+
+## D-02: `--sr-text-footer` follows with the same two values
+
+**Decision.** The footer token takes `#676D7B` and `#8F8F97`. Alias or literal is the Engineer's call.
+
+**Evidence.** All four uses sit on `--sr-bg`, where the token passes today (4.626, 5.809) and reads 4.962 and 6.200 after. The change only adds contrast and is not visible.
+
+**Alternative rejected.** Leaving it: two grays a few RGB units apart that nobody can tell apart on screen and that would need to be audited separately from here on.
+
+**What would reverse it.** A guard that parses the token blocks for hex values and cannot take an alias decides the form, not the value. The value itself reverses only if the footer is ever given a fill of its own on which a different color is needed.
+
+## D-03: the Family Tree hover swap is retired
+
+**Decision.** `.sr-ft-frow:hover .sr-ft-fname .s { color: var(--sr-text-muted); }` is removed. The second name is gray at rest and on hover. This is the token-level fix family-rollups-and-tree D-85 deferred; `pipeline/design-system.md`'s rule that a hovered row's quieter text moves to muted is retired with it.
+
+**Evidence.** The gray reads 4.717 light and 4.641 dark on the hover fill, so the swap repairs nothing. In dark it made the second name jump brighter under the pointer, which no other row in the app does. The swap also covered one site of four: Find's hovered and keyboard-active option and the hovered tree node fail today without it, and the token fixes all of them.
+
+**Alternative rejected.** Keeping the swap for its extra contrast on hover (4.80, 5.81): one row behaving unlike every other, and a second rule to keep in step with the token.
+
+**What would reverse it.** A built-app reading under 4.5:1 for gray on `--sr-surface-subtle` in either theme or engine. The swap, or a stronger token, would then be needed again. `lib/familyTreeCss.test.ts` and leg 10 of `verify-family-tree.mjs` follow this decision (see `design-refinement.md`).
+
+## D-04: the 1.0.79 set-back rows are unchanged
+
+**Decision.** No rule for a set-back ("rest of the tree") row, node or option changes. family-tree-unseen-branches's "no token is added" stands.
+
+**Evidence.** The set-back reading is carried by the name going from ink at weight 600 (18.87, 16.12) to muted at weight 400 (5.28, 6.91), by the figures doing the same, by the dashed lines in the tree, and by the words in Find. None of those move. In dark the set-back second name was already the brighter of the pair; lightening the on-list gray narrows that inverted step from 1.34 to 1.25, which is in the helpful direction. In light the two second names are nearly the same before and after.
+
+**Alternative rejected.** Giving the set-back rows a quieter color of their own to restore a step below the moved gray: it would need a new token or a color under 4.5:1, and the look does not depend on that step.
+
+**What would reverse it.** A live look at the built app, dark theme, in which set-back rows no longer read as set back beside on-list rows. That goes back to The Designer as a finding on the set-back look, not as a reason to darken the gray.
+
+## D-05: the highlighted option's scientific name takes `--sr-text`, on the highlighted row only
+
+**Decision.** `.sr-palette-row--active .sr-palette-row-sci` and the shared species picker's active option set the scientific name in `--sr-text`. Every other state keeps `--sr-text-muted`.
+
+**Evidence.** On `--sr-accent-bg-hover` muted reads 4.946 light and 3.792 dark; `--sr-text` reads 17.689 and 8.842. No gray can pass there (the approved gray reads 3.03 in dark). It is the rule the location row already follows (visited-hotspots-in-search DD-4), so the design system's sentence "on the highlighted row, secondary text takes `--sr-text`" becomes true for every row kind. Size, italics, the 40% cap and right alignment keep the scientific name secondary.
+
+**Alternatives rejected.**
+- Fixing dark only: a rule that differs by theme.
+- The accent color: it passes (5.35, 5.06) but means actionable, and the row's outline already spends it.
+- Darkening the highlight fill until muted passes: it changes the vocabulary four pickers and Search share and collides with the chosen option's `--sr-accent-bg`.
+
+**What would reverse it.** A change to `--sr-accent-bg-hover` in dark that lets `--sr-text-muted` clear 4.5:1 with margin would make muted possible again; the location row's rule would be revisited in the same change so the two stay one rule.
+
+## D-06: `--sr-text-footer` is the gray's literal, held equal to it by a guard (Stage 3, The Engineer)
+
+**Decision.** Both themes write the hex (`#676D7B`, `#8F8F97`), not `var(--sr-text-gray)`, and `lib/familyTreeCss.test.ts` asserts the two tokens equal in each theme.
+**Why.** Every parse-the-tokens guard in the suite reads a token block for a six-digit hex; an alias would read as no value there. Two declarations of one number are then compared to each other rather than restated (CLAUDE.md, v1.0.33).
+**Reverses if** the footer is ever given a fill of its own (D-02's condition).
+
+## D-07: the gray's token guard sits in `lib/familyTreeCss.test.ts`, with a tier row
+
+**Decision.** Three rows beside the existing muted-token row: the gray at 4.5:1 or more on `--sr-surface`, `--sr-bg`, `--sr-surface-faint`, `--sr-surface-subtle` and `--sr-accent-bg` in both themes; the gray never out-inks `--sr-text-muted` on those fills (D-01's tier); the footer equal to the gray. The contrast helpers moved to file scope, unchanged.
+**Evidence.** Seen red with each old value restored, with a light gray darker than muted, and with the footer left at the old value; the rewritten hover rows red with the swap put back (eleven mutations, all red, files restored by hash).
+
+## D-08: leg 10's broken control names the old gray by its hex, per theme
+
+**Decision.** `--expect-broken` forces the hovered second name to `#6B7280` (light) and `#8A8A92` (dark), the values this run replaced.
+**Evidence.** Fixed run 272 of 272 green (worst text on a hovered row 4.72:1 light, 4.64:1 dark, Chromium and WebKit, Inter and the SF fallback); broken run 272 of 272 red, the second name at 4.40 and 4.35. A colour just under the line shows the leg's threshold is sharp; a far-off colour would not.
+
+## D-09: the Tauri patch pins every `tauri-*` crate, and the lockfile carries only intended edges
+
+**Decision.** `cargo update -p <crate> --precise` for `tauri-utils` 2.9.3, `tauri-runtime` 2.11.3, `tauri-runtime-wry` 2.11.4, `tauri-codegen`, `tauri-macros` and `tauri-build` 2.6.3, then `tauri` 2.11.6 and `tauri-plugin-fs` 2.5.2, leaves first.
+**Why.** `tauri` 2.11.6 requires `tauri-runtime-wry ^2.11.4`, which admits 2.12; a bare `-p tauri --precise 2.11.6` took runtime-wry 2.12.5, tao 0.37.3, wry 0.57 and urlpattern 0.6 and dropped the vendored tao: the trap `tauri-assessment.md` names, reached by the route it recommended. That attempt was restored from a snapshot before anything else ran.
+**The edges.** Eight versions move: the seven `tauri*` crates above plus `tauri-plugin-fs`, and `tray-icon` 0.23.1 to 0.24.2, which `tauri` 2.11.6 itself requires (`^0.24`, optional) and which no target compiles (`cargo tree --target all -i tray-icon` prints nothing). The re-resolve also re-pointed two Windows-only edges (`iana-time-zone` to `windows-core` 0.61.2, `rustix` to `windows-sys` 0.61.2) and dropped `windows-core` 0.62.2; those were restored to their HEAD form by hand and `cargo metadata --locked` accepts the file, so no crate outside the intended edges moved. `tao` resolves from `src-tauri/vendor/tao`; `wry` stays 0.55.1 and `urlpattern` 0.3.0.
+**Reverses if** a later bump leaves the 2.11 line (the 2.13 build, `tauri-assessment.md` option C).
+
+## D-10: the two `fs` denies, not a narrowed scope
+
+**Decision.** `fs:deny-webview-data-windows` and `fs:deny-webview-data-linux` in `default.json`, the pair `fs:default` carries; the `$APPLOCALDATA/**` grants are unchanged.
+**Why.** It is the advisory's own fix and leaves every path the app uses as it was. Narrowing to `$APPLOCALDATA/data/**` would also need the `data` directory itself matched for `mkdir`, a glob question this run did not settle. The denies need plugin-fs 2.5.2: in 2.5.1 the two permissions carried no scope (the deny tables sat at the top of the plugin's permission file, outside any permission, where the framework does not read them), so they denied nothing, and 2.5.2 gives each its scope and its platform gate (the plugin's 2.5.2 changelog says the deny had no effect). A downgrade would therefore fail silently, with every write still working, so a guard row in `androidProjectPins.test.ts` holds both the denies and the lockfile's plugin-fs at 2.5.2 or later. (Corrected at D-18 from the security review's I-2; this entry first said 2.5.1's Linux deny covered all of `$APPLOCALDATA`.)
+**Evidence.** A debug build under a scratch identifier ran mkdir, write, read, exists and remove under `data/` (all pass), a write under each denied folder on macOS (both pass, the denies being Windows and Linux only), a write outside the grant (refused) and a read of the dotted `.window-state.json` (refused). The resolved `gen/schemas/capabilities.json` lists both denies. The scratch folders were removed by a before-and-after listing of `~/Library`.
+
+## D-11: Help's serial commas on body lines only
+
+**Decision.** Every three-item platform list in a Help body line takes the serial comma; the two headings (`### iCloud Sync (Mac, iPhone and iPad)`, `### Troubleshooting (Mac, Windows, iPhone, iPad and Android)`) keep theirs, because a heading's text is its anchor and `HelpDocs.tsx`'s contents list and `helpToc.test.ts` read it. In-app strings with the same lists (`lib/icloud/icloudCopy.ts`) are outside this run.
+
+## D-12: Help's "Clearing the eBird backup also removes" sentence left as it is
+
+Its examples are given as examples ("That includes, for example,"), so leaving out the stored per-region hotspot lists makes it incomplete, not wrong, and `targetsPublishedClaims.test.ts` pins its opening. Recorded so the non-action reads as a decision.
+
+## D-13: the held copy's shape
+
+**Decision.** One patch per surface in `held/`, each carrying a new guard file of its own so it applies and tests alone; the privacy policy and its page in one patch, because `privacyPageParity` holds them identical. Patch 07 teaches the two earlier held-copy guards (`familyTreeSurfacesPublishedClaims`, `hotspotReportsSurfacesPublishedClaims`) that 01 renumbers the website's rows and 02 moves the listing's recorded length, each mapping applied only once its new text is in the published file, so 07 is right with 01, with 02, or with both. Patch 06 also teaches `fastlaneMetadata.test.ts`'s guard-the-guard that the next version's changelogs may be held before the bump. The F-Droid description's cut is one rule (each tab keeps its README section's first sentence); the App Store's is three named cuts. Every combination was applied in a scratch copy of the tree: the touched suites green alone and together, typecheck clean, and the full suite green apart from one test that the scratch copy's symlinked `node_modules` cannot load (it passes in the real tree).
+
+## D-14: no bare `cargo check` for iOS on this Mac
+
+The iOS targets fail inside the Tauri Swift package's build (UIKit not resolved against the macOS SDK) with HEAD's lockfile as with this one, so it is this Mac's bare-cargo setup, not the bump. The iOS compile is first proven by the ship's Xcode build; the Android check (`aarch64-linux-android`, NDK 27.2 clang) and the desktop check and tests pass.
+
+## D-15: the website's Targets frame uses stand-in county answers from the demo data
+
+**Decision.** `held/capture-targets.mjs` serves the built app with a stub backend: the demo export, and for the county the demo export's own species plus a short roster of real regional species it lacks (the lifers), and a seeded share of that list reported on each of the last 30 days at the county's own demo hotspot. It spends no key and every non-loopback request is aborted. It stays with the held copy rather than in `website/tools/`, which is published, until the user approves the row.
+
+## D-16: the held-copy review's outcome (the user's review, 2026-11-30)
+
+**Decision.** The user read the review page and the proposed website and approved every held item except H-05. Applied: H-01 (the website's Targets row and its frame), H-02 and H-10 (the App Store description), H-03 (the F-Droid description), H-04 (the privacy policy's effective date) and H-09 (its Statistics paragraph), H-06 (the README's Attribution), H-07 and H-08 (the website's Updating line, "Mac", the hero's serial comma and the F-Droid footer link), H-12 and H-13 (the 1.0.80 sentence), and the earlier guards' later-edit mappings (patch 07). The page's search-result description also read "macOS"; it was named in the review as part of H-08 and changed with it.
+
+**H-05 is declined.** The sentence naming the storage host that eBird's site icon redirects to is not added. The user's reasoning, paraphrased: the policy describes what SnowRaven does, and what a provider does with a request it receives is for that provider's own policy. The host stays in the Tauri `img-src` policy, because the app needs it to draw the icon. The held guard row that required every `img-src` host to be named in the policy is dropped with it, and the remaining date row lives in `privacyDate1080PublishedClaims.test.ts`. `held/04-privacy-policy-and-page.patch` is kept as the proposal that was shown; what was applied is that patch without its H-05 lines.
+
+**Reverses if** the app itself begins to request that host directly (a URL in source, not a redirect), which would make it the app's own behavior.
+
+**Q-1 and Q-2** (naming the phone's own backup on the three privacy sentences; refreshing the App Store record's other stale notes) carry no change in this release and go to the idea inbox.
+
+## D-17: H-11's "since 1.0.69" was wrong, and the note is held again in a corrected form
+
+**Decision.** The held H-11 text said the escapee check has started on its own "since 1.0.69". The Tester could not confirm the version, and the source shows the check has started on its own since it first shipped: the Statistics tab has passed `active: computed` to the check's hook from the 0.5.87 commit on, under that build's own auto-start requirement. So the approved sentence would have replaced one untrue clause with another. `appstore/LISTING.md` keeps its HEAD wording for that note until the user approves the corrected sentence, which drops the version: the check starts on its own when the Statistics tab opens with a key set and the stored answers do not cover every species. The rest of patch 02 is applied.
+
+**Evidence.** `git show 33685f29:frontend/src/lib/useExoticProvenance.ts` (the auto-start effect) and the single `useExoticProvenance({ active: computed, … })` call site in `BirdingStats.tsx`, unchanged since.

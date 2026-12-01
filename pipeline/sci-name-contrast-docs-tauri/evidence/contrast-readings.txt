@@ -1,0 +1,181 @@
+Built-app contrast readings, sci-name-contrast-docs-tauri (frontend/dist of 2026-11-30 14:17).
+Probe: evidence/contrast-probe.mjs. Served dist with a stub backend answering the tracked demo export; every non-loopback request aborted.
+Faces: 'inter' = Inter served through SR_VERIFY_FACE_DIR (Inter resolves by width test); 'sf' = Inter absent, the stack resolves to system-ui (SF on this Mac).
+
+===== out-inter.json
+face inter | non-loopback requests aborted 12 | eBird-backed paths answered locally {'/map/hotspot-region': 16, '/media/embed-status': 4}
+   chromium light Inter resolves | Inter, system-ui, "Segoe UI", Roboto, sans-serif
+   chromium dark Inter resolves | Inter, system-ui, "Segoe UI", Roboto, sans-serif
+   webkit light Inter resolves | Inter, system-ui, Segoe UI, Roboto, sans-serif
+   webkit dark Inter resolves | Inter, system-ui, Segoe UI, Roboto, sans-serif
+GRAY: worst per (engine, theme, fill)  [readings]
+   ('chromium', 'dark', '--sr-accent-bg') 4.645 [2] Family Tree tree / node selected: 'Anatidae'
+   ('chromium', 'dark', '--sr-bg') 6.2 [9] Weather / rest: 'Also for your browser:'
+   ('chromium', 'dark', '--sr-surface') 5.521 [959] Calendar / rest: 'S'
+   ('chromium', 'dark', '--sr-surface-faint') 5.297 [22] Multimedia / row hovered: 'Corvus brachyrhynchos'
+   ('chromium', 'dark', '--sr-surface-subtle') 4.641 [6] Family Tree table / family row hovered: 'Anatidae'
+   ('chromium', 'light', '--sr-accent-bg') 4.624 [2] Family Tree tree / node selected: 'Anatidae'
+   ('chromium', 'light', '--sr-bg') 4.962 [9] Weather / rest: 'Also for your browser:'
+   ('chromium', 'light', '--sr-surface') 5.185 [959] Calendar / rest: 'S'
+   ('chromium', 'light', '--sr-surface-faint') 4.968 [22] Multimedia / row hovered: 'Corvus brachyrhynchos'
+   ('chromium', 'light', '--sr-surface-subtle') 4.717 [6] Family Tree table / family row hovered: 'Anatidae'
+   ('webkit', 'dark', '--sr-accent-bg') 4.645 [2] Family Tree tree / node selected: 'Anatidae'
+   ('webkit', 'dark', '--sr-bg') 6.2 [9] Weather / rest: 'Also for your browser:'
+   ('webkit', 'dark', '--sr-surface') 5.521 [959] Calendar / rest: 'S'
+   ('webkit', 'dark', '--sr-surface-faint') 5.297 [22] Multimedia / row hovered: 'Corvus brachyrhynchos'
+   ('webkit', 'dark', '--sr-surface-subtle') 4.641 [6] Family Tree table / family row hovered: 'Anatidae'
+   ('webkit', 'light', '--sr-accent-bg') 4.624 [2] Family Tree tree / node selected: 'Anatidae'
+   ('webkit', 'light', '--sr-bg') 4.962 [9] Weather / rest: 'Also for your browser:'
+   ('webkit', 'light', '--sr-surface') 5.185 [959] Calendar / rest: 'S'
+   ('webkit', 'light', '--sr-surface-faint') 4.968 [22] Multimedia / row hovered: 'Corvus brachyrhynchos'
+   ('webkit', 'light', '--sr-surface-subtle') 4.717 [6] Family Tree table / family row hovered: 'Anatidae'
+GRAY states covered: 22
+     App footer / rest 20
+     Breeding Codes / rest 348
+     Breeding Codes / row hovered 348
+     Calendar / rest 340
+     Chart tip (phone) / rest 4
+     Checklists / rest 272
+     Family Tree / rest 120
+     Family Tree Find / option hovered 4
+     Family Tree Find / option keyboard-active 4
+     Family Tree readout / selected 4
+     Family Tree table / family row hovered 4
+     Family Tree table / family row hovered, open 4
+     Family Tree table / open family (rest) 328
+     Family Tree tree / node hovered 4
+     Family Tree tree / node selected 4
+     Family Tree tree / rest 116
+     Life Lists / rest 804
+     Multimedia / rest 596
+     Multimedia / row hovered 596
+     Named Birds / rest 36
+     Species Detail Splits/Lumps / panel open 24
+     Weather / rest 12
+HIGHLIGHTED SCIENTIFIC NAMES:
+   chromium light Species picker ink --sr-accent-bg-hover 17.689 'Larus marinus' sr-truncate
+   chromium light Search ink --sr-accent-bg-hover 17.689 'Mniotilta varia' sr-palette-row-sci
+   chromium dark Species picker ink --sr-accent-bg-hover 8.842 'Larus marinus' sr-truncate
+   chromium dark Search ink --sr-accent-bg-hover 8.842 'Mniotilta varia' sr-palette-row-sci
+   webkit light Species picker ink --sr-accent-bg-hover 17.689 'Larus marinus' sr-truncate
+   webkit light Search ink --sr-accent-bg-hover 17.689 'Mniotilta varia' sr-palette-row-sci
+   webkit dark Species picker ink --sr-accent-bg-hover 8.842 'Larus marinus' sr-truncate
+   webkit dark Search ink --sr-accent-bg-hover 8.842 'Mniotilta varia' sr-palette-row-sci
+ANY GRAY UNDER 4.5: []
+OTHER TOKENS UNDER 4.5 (not this run): [('ink', '--sr-surface', 3.037, 'By category', 0.45), ('ink', '--sr-surface', 4.195, 'By category', 0.45), ('muted', '#E7EAEC', 2.121, "Map couldn't load. Check you", 1), ('muted', '#E7EAEC', 4.366, "Map couldn't load. Check you", 1), ('muted', '--sr-surface-subtle', 1.831, 'Every code', 0.45), ('muted', '--sr-surface-subtle', 2.309, 'Every code', 0.45)]
+
+===== out-sf.json
+face sf | non-loopback requests aborted 10 | eBird-backed paths answered locally {'/map/hotspot-region': 16, '/media/embed-status': 4}
+   chromium light Inter absent | Inter, system-ui, "Segoe UI", Roboto, sans-serif
+   chromium dark Inter absent | Inter, system-ui, "Segoe UI", Roboto, sans-serif
+   webkit light Inter absent | Inter, system-ui, Segoe UI, Roboto, sans-serif
+   webkit dark Inter absent | Inter, system-ui, Segoe UI, Roboto, sans-serif
+GRAY: worst per (engine, theme, fill)  [readings]
+   ('chromium', 'dark', '--sr-accent-bg') 4.645 [2] Family Tree tree / node selected: 'Anatidae'
+   ('chromium', 'dark', '--sr-bg') 6.2 [9] Weather / rest: 'Also for your browser:'
+   ('chromium', 'dark', '--sr-surface') 5.521 [959] Calendar / rest: 'S'
+   ('chromium', 'dark', '--sr-surface-faint') 5.297 [22] Multimedia / row hovered: 'Corvus brachyrhynchos'
+   ('chromium', 'dark', '--sr-surface-subtle') 4.641 [6] Family Tree table / family row hovered: 'Anatidae'
+   ('chromium', 'light', '--sr-accent-bg') 4.624 [2] Family Tree tree / node selected: 'Anatidae'
+   ('chromium', 'light', '--sr-bg') 4.962 [9] Weather / rest: 'Also for your browser:'
+   ('chromium', 'light', '--sr-surface') 5.185 [959] Calendar / rest: 'S'
+   ('chromium', 'light', '--sr-surface-faint') 4.968 [22] Multimedia / row hovered: 'Corvus brachyrhynchos'
+   ('chromium', 'light', '--sr-surface-subtle') 4.717 [6] Family Tree table / family row hovered: 'Anatidae'
+   ('webkit', 'dark', '--sr-accent-bg') 4.645 [2] Family Tree tree / node selected: 'Anatidae'
+   ('webkit', 'dark', '--sr-bg') 6.2 [9] Weather / rest: 'Also for your browser:'
+   ('webkit', 'dark', '--sr-surface') 5.521 [959] Calendar / rest: 'S'
+   ('webkit', 'dark', '--sr-surface-faint') 5.297 [22] Multimedia / row hovered: 'Corvus brachyrhynchos'
+   ('webkit', 'dark', '--sr-surface-subtle') 4.641 [6] Family Tree table / family row hovered: 'Anatidae'
+   ('webkit', 'light', '--sr-accent-bg') 4.624 [2] Family Tree tree / node selected: 'Anatidae'
+   ('webkit', 'light', '--sr-bg') 4.962 [9] Weather / rest: 'Also for your browser:'
+   ('webkit', 'light', '--sr-surface') 5.185 [959] Calendar / rest: 'S'
+   ('webkit', 'light', '--sr-surface-faint') 4.968 [22] Multimedia / row hovered: 'Corvus brachyrhynchos'
+   ('webkit', 'light', '--sr-surface-subtle') 4.717 [6] Family Tree table / family row hovered: 'Anatidae'
+GRAY states covered: 22
+     App footer / rest 20
+     Breeding Codes / rest 348
+     Breeding Codes / row hovered 348
+     Calendar / rest 340
+     Chart tip (phone) / rest 4
+     Checklists / rest 272
+     Family Tree / rest 120
+     Family Tree Find / option hovered 4
+     Family Tree Find / option keyboard-active 4
+     Family Tree readout / selected 4
+     Family Tree table / family row hovered 4
+     Family Tree table / family row hovered, open 4
+     Family Tree table / open family (rest) 328
+     Family Tree tree / node hovered 4
+     Family Tree tree / node selected 4
+     Family Tree tree / rest 116
+     Life Lists / rest 804
+     Multimedia / rest 596
+     Multimedia / row hovered 596
+     Named Birds / rest 36
+     Species Detail Splits/Lumps / panel open 24
+     Weather / rest 12
+HIGHLIGHTED SCIENTIFIC NAMES:
+   chromium light Species picker ink --sr-accent-bg-hover 17.689 'Larus marinus' sr-truncate
+   chromium light Search ink --sr-accent-bg-hover 17.689 'Mniotilta varia' sr-palette-row-sci
+   chromium dark Species picker ink --sr-accent-bg-hover 8.842 'Larus marinus' sr-truncate
+   chromium dark Search ink --sr-accent-bg-hover 8.842 'Mniotilta varia' sr-palette-row-sci
+   webkit light Species picker ink --sr-accent-bg-hover 17.689 'Larus marinus' sr-truncate
+   webkit light Search ink --sr-accent-bg-hover 17.689 'Mniotilta varia' sr-palette-row-sci
+   webkit dark Species picker ink --sr-accent-bg-hover 8.842 'Larus marinus' sr-truncate
+   webkit dark Search ink --sr-accent-bg-hover 8.842 'Mniotilta varia' sr-palette-row-sci
+ANY GRAY UNDER 4.5: []
+OTHER TOKENS UNDER 4.5 (not this run): [('ink', '--sr-surface', 3.037, 'By category', 0.45), ('ink', '--sr-surface', 4.195, 'By category', 0.45), ('muted', '#E7EAEC', 2.121, "Map couldn't load. Check you", 1), ('muted', '#E7EAEC', 4.366, "Map couldn't load. Check you", 1), ('muted', '--sr-surface-subtle', 1.831, 'Every code', 0.45), ('muted', '--sr-surface-subtle', 2.309, 'Every code', 0.45)]
+
+===== out-tg-inter.json
+face inter | non-loopback requests aborted 0 | eBird-backed paths answered locally {'/map/hotspot-region': 8, '/map/county-species': 4, '/map/county-day-obs': 120}
+   chromium light Inter resolves | Inter, system-ui, "Segoe UI", Roboto, sans-serif
+   chromium dark Inter resolves | Inter, system-ui, "Segoe UI", Roboto, sans-serif
+   webkit light Inter resolves | Inter, system-ui, Segoe UI, Roboto, sans-serif
+   webkit dark Inter resolves | Inter, system-ui, Segoe UI, Roboto, sans-serif
+GRAY: worst per (engine, theme, fill)  [readings]
+   ('chromium', 'dark', '--sr-surface') 5.521 [191] Targets (keyed, Media) / rest: 'Catharus ustulatus'
+   ('chromium', 'dark', '--sr-surface-faint') 5.297 [2] Targets (keyed, Media) / row hovered: 'Strix varia'
+   ('chromium', 'light', '--sr-surface') 5.185 [191] Targets (keyed, Media) / rest: 'Polioptila caerulea'
+   ('chromium', 'light', '--sr-surface-faint') 4.968 [2] Targets (keyed, Media) / row hovered: 'Falco peregrinus'
+   ('webkit', 'dark', '--sr-surface') 5.521 [191] Targets (keyed, Media) / rest: 'Poecile atricapillus'
+   ('webkit', 'dark', '--sr-surface-faint') 5.297 [2] Targets (keyed, Media) / row hovered: 'Plegadis falcinellus'
+   ('webkit', 'light', '--sr-surface') 5.185 [191] Targets (keyed, Media) / rest: 'Megaceryle alcyon'
+   ('webkit', 'light', '--sr-surface-faint') 4.968 [2] Targets (keyed, Media) / row hovered: 'Passerina cyanea'
+GRAY states covered: 4
+     Targets (keyed, Breeding) / rest 248
+     Targets (keyed, Breeding) / row hovered 4
+     Targets (keyed, Media) / rest 516
+     Targets (keyed, Media) / row hovered 4
+HIGHLIGHTED SCIENTIFIC NAMES:
+ANY GRAY UNDER 4.5: []
+OTHER TOKENS UNDER 4.5 (not this run): []
+
+===== out-tg-sf.json
+face sf | non-loopback requests aborted 0 | eBird-backed paths answered locally {'/map/hotspot-region': 8, '/map/county-species': 4, '/map/county-day-obs': 120}
+   chromium light Inter absent | Inter, system-ui, "Segoe UI", Roboto, sans-serif
+   chromium dark Inter absent | Inter, system-ui, "Segoe UI", Roboto, sans-serif
+   webkit light Inter absent | Inter, system-ui, Segoe UI, Roboto, sans-serif
+   webkit dark Inter absent | Inter, system-ui, Segoe UI, Roboto, sans-serif
+GRAY: worst per (engine, theme, fill)  [readings]
+   ('chromium', 'dark', '--sr-surface') 5.521 [191] Targets (keyed, Media) / rest: 'Catharus ustulatus'
+   ('chromium', 'dark', '--sr-surface-faint') 5.297 [2] Targets (keyed, Media) / row hovered: 'Strix varia'
+   ('chromium', 'light', '--sr-surface') 5.185 [191] Targets (keyed, Media) / rest: 'Polioptila caerulea'
+   ('chromium', 'light', '--sr-surface-faint') 4.968 [2] Targets (keyed, Media) / row hovered: 'Falco peregrinus'
+   ('webkit', 'dark', '--sr-surface') 5.521 [191] Targets (keyed, Media) / rest: 'Plegadis falcinellus'
+   ('webkit', 'dark', '--sr-surface-faint') 5.297 [2] Targets (keyed, Media) / row hovered: 'Setophaga striata'
+   ('webkit', 'light', '--sr-surface') 5.185 [191] Targets (keyed, Media) / rest: 'Megaceryle alcyon'
+   ('webkit', 'light', '--sr-surface-faint') 4.968 [2] Targets (keyed, Media) / row hovered: 'Passerina cyanea'
+GRAY states covered: 4
+     Targets (keyed, Breeding) / rest 248
+     Targets (keyed, Breeding) / row hovered 4
+     Targets (keyed, Media) / rest 516
+     Targets (keyed, Media) / row hovered 4
+HIGHLIGHTED SCIENTIFIC NAMES:
+ANY GRAY UNDER 4.5: []
+OTHER TOKENS UNDER 4.5 (not this run): []
+
+===== Family Tree harness leg 10 (fixed, then --expect-broken)
+leg10-broken.log:MEASURE leg 10 (family names whole at 100%, and the hovered row): 272 of 272 declared checks measured, 272 failed
+leg10-broken.log:expect-broken: leg 1 0 of 0 failed, leg 2 0 of 0 failed, leg 3 0 of 0 failed, leg 4 0 of 0 failed, leg 5 0 of 0 failed, leg 6 0 of 0 failed, leg 7 0 of 0 failed, leg 8 0 of 0 failed, leg 9 0 of 0 failed, leg 10 272 of 272 failed, leg 11 0 of 0 failed, leg 12 0 of 0 failed, leg 13 0 
+leg10-fixed.log:MEASURE leg 10 (family names whole at 100%, and the hovered row): 272 of 272 declared checks measured, 0 failed
+leg10-fixed.log:272 checks in 145 s; all green

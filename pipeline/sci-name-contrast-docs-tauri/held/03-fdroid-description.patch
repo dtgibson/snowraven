@@ -1,0 +1,85 @@
+diff --git a/fastlane/metadata/android/en-US/full_description.txt b/fastlane/metadata/android/en-US/full_description.txt
+index 6d1b204..1a16b1c 100644
+--- a/fastlane/metadata/android/en-US/full_description.txt
++++ b/fastlane/metadata/android/en-US/full_description.txt
+@@ -1,37 +1,46 @@
+ SnowRaven reads your eBird and Macaulay Library exports and gives you weather and tides for your checklists, your history with every species, life-list statistics, and an interactive map, on your own phone or tablet. It is free and open source, built by one birder for their own data, and it works alongside eBird and the Macaulay Library.
+ 
+ Weather
+-Paste a checklist ID and get a weather and tide summary ready to drop into the checklist comment, or look up the forecast for any place and time ahead. The Weather/tide Planner lays out the coming sunrises and sunsets, each with its tide and forecast weather.
++Paste a checklist ID and get a weather and tide summary ready to drop into the checklist comment, or look up the forecast for any place and time ahead.
+ 
+ Statistics
+-A dashboard built from your eBird backup: life-list totals and growth, milestones, and when and where you bird. A weather section reads back the weather blocks SnowRaven and RainCrow write into checklist comments: the conditions on the outings you wrote a block for.
++A dashboard built from your eBird backup: life-list totals and growth, milestones, and when and where you bird.
+ 
+ Map Explorer
+-Your sightings on an interactive map, with nearby eBird hotspots and where species new to you were reported recently. Counties shade by your counts or by how complete your county list is, with a California Breeding Bird Atlas overlay.
++Your sightings on an interactive map, with nearby eBird hotspots and where species new to you were reported recently.
+ 
+ Species Detail
+-Your whole history with one bird: sightings, field notes, breeding codes, a map of every observation, and any splits, lumps, or renames along the way. A weather card shows the skies and temperatures you found it in, from SnowRaven and RainCrow weather blocks.
++Your whole history with one bird: sightings, field notes, breeding codes, a map of every observation, and any splits, lumps, or renames along the way.
+ 
+ Calendar
+-A year of your birding as twelve month grids, each day shaded by how many species you saw. Fold the years together, or narrow it to a single species.
++A year of your birding as twelve month grids, each day shaded by how many species you saw.
+ 
+ Targets
+-A county's targets over your own record: the lifers there, the birds you have yet to photograph, record, or film, and the ones you have never given a breeding code. Rank them by eBird's frequencies or by what has been reported lately.
++A county's targets over your own record: the lifers there, the birds you have yet to photograph, record, or film, and the ones you have never given a breeding code.
+ 
+ Multimedia
+-Your life list as a media checklist: which species you have photographed, recorded, and filmed, and which you still need. Narrow it by sex and age.
++Your life list as a media checklist: which species you have photographed, recorded, and filmed, and which you still need.
+ 
+ Breeding Codes
+ Every species you have recorded breeding evidence for, as a matrix against eBird's breeding codes, colored by evidence tier.
+ 
++Family Tree
++Your life list arranged by eBird's classification, every order and family you have recorded with how much of each you have seen, as a table and as a tree you can zoom.
++
++Hotspot Reports
++Your own record at any one place you have birded, an eBird hotspot or one of your personal locations: your life list there, a map, your checklists by protocol, and the weather on your visits from the weather blocks in your checklist comments.
++
+ Checklists
+ Your checklists as whole outings: search every comment you have written, and filter by what an outing has.
+ 
++Life Lists
++Lists every species you have recorded along with its first checklist and place, everywhere or in one country, state, or county you have birded, and turns into a photo, audio, or video life list, or any combination of them.
++
+ List Comparer
+ Two life lists side by side, or any two public checklists: what they share and what only one has.
+ 
+ Named Birds
+-Tag an individual bird by name in a species comment and SnowRaven gathers everything you have on it: sightings, places, a timeline, its own media. With several named birds, one strip puts them all on a shared time axis.
++Tag an individual bird by name in a species comment and SnowRaven gathers everything you have on it: sightings, places, a timeline, its own media.
+ 
+ Privacy
+ Private by default, and in your control: no account, no analytics, no telemetry, no server we run. Your eBird backup, Macaulay Library export, and API keys stay on your device, and in your phone's own backup if you use one. The Android app has no Google services, no Firebase, and no crash reporter. SnowRaven's own code makes no request to Google. Its screens are drawn by your phone's Android System WebView, a system component that may contact Google on its own; SnowRaven turns off the WebView's Safe Browsing and usage statistics, and has no setting for the rest. Privacy policy: https://snowraven.dtgibson.com/privacy.html
+diff --git a/frontend/src/lib/fdroidDescription1080PublishedClaims.test.ts b/frontend/src/lib/fdroidDescription1080PublishedClaims.test.ts
+new file mode 100644
+index 0000000..50832e3
+--- /dev/null
++++ b/frontend/src/lib/fdroidDescription1080PublishedClaims.test.ts
+@@ -0,0 +1,20 @@
++/// <reference types="node" />
++// Held with the F-Droid description's 1.0.80 copy (sci-name-contrast-docs-tauri,
++// held item H-03): every tab has its own heading line, in the default order.
++// The 4,000-character limit is fastlaneMetadata.test.ts's.
++import { describe, it, expect } from 'vitest'
++import { readFileSync } from 'node:fs'
++import { DEFAULT_TAB_ORDER, TAB_LABELS } from './tabLayout'
++
++const TEXT = readFileSync(new URL('../../../fastlane/metadata/android/en-US/full_description.txt', import.meta.url), 'utf8')
++
++describe('H-03: the F-Droid description names every tab', () => {
++  it('has a heading line for every tab in DEFAULT_TAB_ORDER, in that order', () => {
++    const lines = TEXT.split('\n')
++    const at = DEFAULT_TAB_ORDER.map(t => lines.indexOf(TAB_LABELS[t]))
++    expect(at.every(i => i > -1), DEFAULT_TAB_ORDER.filter((_, i) => at[i] === -1).join(', ')).toBe(true)
++    expect([...at].sort((a, b) => a - b)).toEqual(at)
++    // each heading is followed by its one-line body
++    for (const i of at) expect(lines[i + 1].length, lines[i]).toBeGreaterThan(40)
++  })
++})

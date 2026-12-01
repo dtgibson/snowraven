@@ -1,0 +1,43 @@
+diff --git a/README.md b/README.md
+index eed2a53..ec80e62 100644
+--- a/README.md
++++ b/README.md
+@@ -99,6 +99,6 @@ Clone the repo, then `cd frontend && npm install && npm run dev` (with `cd backe
+ 
+ ## Attribution
+ 
+-Weather: [OpenWeather](https://openweathermap.org/) · Checklist & media data: [eBird](https://ebird.org/) / [Macaulay Library](https://www.macaulaylibrary.org/).
++Weather: [OpenWeather](https://openweathermap.org/) · Tides: [NOAA Tides & Currents](https://tidesandcurrents.noaa.gov/) · Checklist & media data: [eBird](https://ebird.org/) / [Macaulay Library](https://www.macaulaylibrary.org/).
+ 
+ The weather lookup mirrors the output format of [raincrow.app](https://raincrow.app/), the original idea and inspiration. SnowRaven exists to self-host your *own* checklist lookups, please don't circumvent that free service's rate limits. If you find this useful, consider [buying raincrow.app's creator a coffee](https://ko-fi.com/parkerdavisaz).
+diff --git a/frontend/src/lib/readmeAttribution1080PublishedClaims.test.ts b/frontend/src/lib/readmeAttribution1080PublishedClaims.test.ts
+new file mode 100644
+index 0000000..26e6d16
+--- /dev/null
++++ b/frontend/src/lib/readmeAttribution1080PublishedClaims.test.ts
+@@ -0,0 +1,25 @@
++/// <reference types="node" />
++// Held with README.md's 1.0.80 copy (sci-name-contrast-docs-tauri, held item
++// H-06): the Attribution line credits every data provider the app's own calls
++// reach, NOAA's tides among them, as the website footer already does.
++import { describe, it, expect } from 'vitest'
++import { readFileSync } from 'node:fs'
++
++const read = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8')
++const README = read('README.md')
++const SCOPE = read('src-tauri/capabilities/default.json')
++
++describe('H-06: README Attribution credits the tide provider', () => {
++  const at = README.indexOf('\n## Attribution\n')
++  const section = README.slice(at, README.indexOf('\n## ', at + 5) === -1 ? undefined : README.indexOf('\n## ', at + 5))
++  it('the section is found and names weather, tides, and checklist and media data', () => {
++    expect(at).toBeGreaterThan(-1)
++    expect(section).toContain('[OpenWeather](https://openweathermap.org/)')
++    expect(section).toContain('Tides: [NOAA Tides & Currents](https://tidesandcurrents.noaa.gov/)')
++    expect(section).toContain('[eBird](https://ebird.org/)')
++    expect(section).toContain('[Macaulay Library](https://www.macaulaylibrary.org/)')
++  })
++  it('the credit traces to a real call: the app fetches NOAA\'s tide API', () => {
++    expect(SCOPE).toContain('https://api.tidesandcurrents.noaa.gov/api/prod/datagetter')
++  })
++})
