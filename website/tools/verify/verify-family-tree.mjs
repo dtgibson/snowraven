@@ -2666,6 +2666,12 @@ async function pressLeg(name, browser, base) {
 //       zoom reaches one line per row and from there reaches full zoom (each
 //       step is under the 6% the ends snap within, and from the drawn pitch
 //       each snapped back);
+//   (k) the selection always has a row (D-114): with a species selected, Fit,
+//       Collapse all and the zero key each leave an active item that is drawn
+//       and the panel's Focus changing what the box paints;
+//   (l) in the phone outline, a tap on the arrow of the last row in the box
+//       draws a new name whole inside the box, and Find on an open order
+//       taller than the box shows the order's own row inside the box;
 //   (j) a scroll made straight after a zoom is kept through the renders that
 //       follow it (the tab's session hand-off 250 ms later), set once with no
 //       second try. Under the slow-frame rehearsal that is the order of
@@ -2941,7 +2947,7 @@ function goneUnderYear(csv) {
 /** The handful with a year of its own for each species, so a Year choice takes one off the list. */
 const HANDFUL_YEARS_CSV = HANDFUL_CSV.split('\n').map((l, i) => (i === 0 ? l : l.replace('2024-01-03', `20${17 + i}-01-03`))).join('\n')
 const READABLE_CASES = [
-  { label: 'phone full screen, every species, the option on, Both', viewport: { width: 390, height: 844 }, touch: true, csv: () => FIVE_CSV, on: true, names: 'Both', scale: 1, all: true },
+  { label: 'phone full screen, every species, the option on, Both', viewport: { width: 390, height: 844 }, touch: true, csv: () => FIVE_CSV, on: true, names: 'Both', scale: 1, all: true, outline: true },
   { label: 'phone full screen, the demo list, the option off, Common, 200% text', viewport: { width: 390, height: 844 }, touch: true, csv: () => DEMO_CSV, on: false, names: 'Common', scale: 2, all: false },
   { label: 'tablet portrait, a handful, the option on, Scientific', viewport: { width: 820, height: 1180 }, touch: true, csv: () => HANDFUL_YEARS_CSV, on: true, names: 'Scientific', scale: 1, all: false },
   { label: 'tablet landscape, every species, the option off, Both', viewport: { width: 1180, height: 820 }, touch: true, csv: () => FIVE_CSV, on: false, names: 'Both', scale: 1, all: true },
@@ -2949,8 +2955,10 @@ const READABLE_CASES = [
   { label: 'desktop full screen, the demo list, the option on, Both', viewport: { width: 1440, height: 900 }, touch: false, csv: () => DEMO_CSV, on: true, names: 'Both', scale: 1, fullScreen: true, all: false },
 ]
 /** Checks a case makes: the ways into a zoom that every case runs, and the relayouts and the sweep the `all` cases add. */
-const READABLE_EVERY = 14
+const READABLE_EVERY = 15
 const READABLE_MORE = 6
+/** The phone outline's two placements, at the one case marked `outline`. */
+const READABLE_OUTLINE = 2
 const STILL_STATES = ['arrival', 'Expand all', 'Collapse all', 'Fit', 'a selection made in full screen']
 const STILL_ROSTERS = [['every species, the option on', () => FIVE_CSV, true], ['the demo list, the option off', () => DEMO_CSV, false]]
 
@@ -3256,6 +3264,135 @@ async function readableCase(name, browser, base, cfg) {
       await way('Focus on the largest order lands at one line per row with its first row at the top of the box, or centers an order that fits',
         chosen && has && r !== null && r.activeInBox && (tall ? Math.abs(r.pitch - r.line) <= 0.5 && r.firstRowTop !== null && Math.abs(r.firstRowTop) <= 2 : r.pitch >= r.line - 0.5),
         r, full, `${order}, ${count} species, ${tall ? 'taller than the box' : 'fits the box'}; the first row ${r?.firstRowTop}px from the box's top; the order drawn in the box ${r?.activeInBox}; the Focus control ${has ? 'pressed' : 'not offered'}`)
+    }
+    // 20. THE SELECTION ALWAYS HAS A ROW (D-114; the Tester's D-1). With a
+    // species selected, Fit, Collapse all and the zero key each close its
+    // level. The selection then rests on the branch still shown: the tree names
+    // an active item that is drawn with the active look, the panel shows that
+    // branch, and the panel's Focus acts on it, read by what the box PAINTS
+    // (a zoom step out first where the tree is at full zoom, so Focus has a
+    // pitch to change). The first always-readable build kept the species
+    // selected with no row: no active item, and a Focus that did nothing.
+    {
+      const pick = goneUnderYear(csv)
+      const find = page.getByRole('combobox', { name: 'Find a species, genus, family, or order' })
+      const focus = page.locator('#panel-family-tree .sr-ft-readout').getByRole('button', { name: 'Focus', exact: true })
+      const shot = async () => {
+        const clip = await page.evaluate(() => {
+          const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0).getBoundingClientRect()
+          const top = Math.max(0, b.top), bottom = Math.min(innerHeight, b.bottom)
+          return { x: Math.max(0, b.left), y: top, width: Math.min(innerWidth, b.right) - Math.max(0, b.left), height: bottom - top }
+        })
+        return (await page.screenshot({ clip })).toString('base64')
+      }
+      const closers = [
+        ['Fit', async () => { await use(tool(FIT_NAME)) }],
+        ['Collapse all', async () => { await use(tool('Collapse all')) }],
+        ['the zero key', async () => { await focusBox(); await page.keyboard.press('0') }],
+      ]
+      const seen = []
+      let last = null
+      for (const [what, close] of closers) {
+        await reset()
+        await find.fill(pick.name)
+        await page.getByRole('listbox').getByRole('option').first().click()
+        await steadyActive(page)
+        const before = await read()
+        await close()
+        // The species level is closed: wait for the tree to name a drawn branch as active (the old build never does).
+        const moved = await until(() => {
+          const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+          const id = b?.getAttribute('aria-activedescendant')
+          const el = id ? document.getElementById(id) : null
+          return !!el && el.getAttribute('aria-level') !== '4' && el.classList.contains('is-active') && b.querySelector('[role="treeitem"][aria-level="4"]') === null
+        }, null, 4000)
+        const r = await read()
+        // Focus has a pitch to change: from full zoom, one step out first.
+        if ((await tool('Zoom out').getAttribute('aria-disabled')) !== 'true' && (await zoomNow()) === '100%') {
+          await use(tool('Zoom out'))
+          await until(() => document.querySelector('#panel-family-tree .sr-ft-zoomval')?.textContent !== '100%', null, 3000)
+          await settle(page)
+        }
+        const has = await focus.count() > 0
+        const p0 = await shot()
+        const z0 = await zoomNow()
+        if (has) { await use(focus); await until(was => document.querySelector('#panel-family-tree .sr-ft-zoomval')?.textContent !== was, z0, 3000); await settle(page) }
+        const after = await read()
+        const p1 = await shot()
+        last = after
+        seen.push({ what, species: before?.active ?? null, moved, active: r?.active ?? null, look: r?.activeInBox ?? false, panel: r?.readout ?? null, has, painted: p0 !== p1, inBox: after?.activeInBox ?? false })
+      }
+      await way('with a species selected, Fit, Collapse all and the zero key each move the selection to the branch still shown: an active item drawn, the panel showing it, and its Focus changing what the box paints',
+        seen.length === 3 && seen.every(x => (x.species ?? '').startsWith('Species, ') && x.moved && x.active !== null && !x.active.startsWith('Species, ') && x.panel !== null && x.has && x.painted && x.inBox),
+        last, full, seen.map(x => `${x.what}: ${JSON.stringify(x.species)} then ${JSON.stringify(x.active)}, panel ${JSON.stringify(x.panel)}, Focus ${x.has ? (x.painted ? 'changed the box' : 'changed nothing') : 'not offered'}, the active item in the box after it ${x.inBox}`).join('; '))
+    }
+    if (cfg.outline) {
+      // 21. THE OUTLINE: A BRANCH OPENED ON THE LAST ROW OF THE BOX (the Tester's
+      // D-2). Orders only, at full zoom; the lowest order whose row is whole in
+      // the box has less than a row under it. A tap on its arrow must draw a
+      // name that was not there, whole, inside the box.
+      {
+        await reset()
+        await use(tool('Collapse all'))
+        await until(() => { const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert); return !!b && b.querySelector('[role="treeitem"][aria-expanded="true"]') === null && b.scrollTop === 0 }, null, 5000)
+        await settle(page)
+        const WHOLE = () => {
+          const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+          const r = b.getBoundingClientRect()
+          const top = r.top + (b.querySelector('.sr-ft-colhead')?.getBoundingClientRect().height ?? 0), bottom = Math.min(innerHeight, r.top + b.clientHeight)
+          const rows = [...b.querySelectorAll('[role="treeitem"]')].map(e => ({ e, q: e.getBoundingClientRect() })).filter(x => x.q.height > 0 && x.q.top >= top - 0.5 && x.q.bottom <= bottom + 0.5)
+          rows.sort((x, y) => x.q.top - y.q.top)
+          const lastRow = rows[rows.length - 1]
+          const a = lastRow?.e.querySelector('[data-tw]')?.getBoundingClientRect()
+          return {
+            // By the mark, never by its name: an order and its first family can share one (Cuckoos).
+            ids: rows.map(x => x.e.getAttribute('data-n')),
+            labels: Object.fromEntries(rows.map(x => [x.e.getAttribute('data-n'), x.e.getAttribute('aria-label')])),
+            last: lastRow && a ? { n: lastRow.e.getAttribute('data-n'), label: lastRow.e.getAttribute('aria-label'), open: lastRow.e.getAttribute('aria-expanded'), under: Math.round(bottom - lastRow.q.bottom), row: Math.round(lastRow.q.height), x: a.left + a.width / 2, y: a.top + a.height / 2 } : null,
+            top: b.scrollTop,
+          }
+        }
+        const before = await page.evaluate(WHOLE)
+        let after = null
+        if (before.last !== null) {
+          await pressAt({ x: before.last.x, y: before.last.y })
+          await until(n => document.querySelector(`#panel-family-tree .sr-ft-box:not([inert]) [data-n="${n}"]`)?.getAttribute('aria-expanded') === 'true', before.last.n, 4000)
+          await settle(page)
+          after = await page.evaluate(WHOLE)
+        }
+        const fresh = after === null ? [] : after.ids.filter(n => !before.ids.includes(n)).map(n => after.labels[n])
+        const r = await read()
+        await way('the outline: a tap on the arrow of the last row in the box opens it and draws a row that was not there, whole, inside the box, with the pressed row still whole in it',
+          before.last !== null && before.last.open === 'false' && before.last.under < before.last.row && fresh.length > 0 && fresh.every(l => !(l ?? '').startsWith('Order, ')) && after.ids.includes(before.last.n),
+          r, full, `${before.last?.label}, the last whole row with ${before.last?.under}px under it; the box scrolled ${before.top}px then ${after?.top}px; new rows whole in the box: ${fresh.length ? fresh.slice(0, 3).join('; ') : 'none'}`)
+      }
+      // 22. THE OUTLINE: FIND ON AN OPEN BRANCH TALLER THAN THE BOX (the Tester's
+      // D-3). Everything open, the largest order found: its own highlighted row
+      // must be whole inside the box, not the middle of its rows.
+      {
+        await reset()
+        await expandAll()
+        const [order, count] = largestOrder(namesOfCsv(csv), cfg.on)
+        const find = page.getByRole('combobox', { name: 'Find a species, genus, family, or order' })
+        await find.fill(order)
+        const opt = page.getByRole('listbox').getByRole('option').filter({ has: page.locator('.sr-ft-find-kind', { hasText: 'Order' }) }).first()
+        const chosen = await opt.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)
+        if (chosen) await opt.click()
+        await steadyActive(page)
+        const r = await read()
+        const row = await page.evaluate(() => {
+          const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+          const q = b.getBoundingClientRect()
+          const top = q.top + (b.querySelector('.sr-ft-colhead')?.getBoundingClientRect().height ?? 0), bottom = Math.min(innerHeight, q.top + b.clientHeight)
+          const e = b.querySelector('.sr-ft-node.is-active')
+          const a = e?.getBoundingClientRect()
+          return a ? { level: e.getAttribute('aria-level'), open: e.getAttribute('aria-expanded'), whole: a.top >= top - 0.5 && a.bottom <= bottom + 0.5, from: Math.round(a.top - top), box: Math.round(bottom - top) } : null
+        })
+        const tall = r !== null && count * r.pitch > r.usable
+        await way('the outline: Find on an open order taller than the box shows the order\'s own highlighted row whole inside the box',
+          chosen && tall && row !== null && row.level === '1' && row.open === 'true' && row.whole,
+          r, full, `${order}, ${count} species, open and ${tall ? 'taller than the box' : 'no taller than the box'}; its row ${row === null ? 'not drawn' : `${row.from}px from the top of a ${row.box}px box, whole inside it ${row.whole}`}`)
+      }
     }
     // 11. A filter change at the floor: the selection removed (the option off) or kept (on), the zoom kept, nothing fitted.
     {
@@ -3610,7 +3747,7 @@ const PER_ENGINE = [8, 8, 26, 8, 8, 2 * HEADLINE_WIDTHS.length * 4, 12, 8,
   NAMES_STATES.length * (NARROW_WIDTHS.length * 4 + 1), NAMES_STATES.length * TABLET_WIDTHS.length + HOVER_CHECKS,
   (WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS) + (LINE_GATES ? WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS - 1 + WORLD_CONTROLS.length + 1 + CYCLE.length + CEILING_GATED.length : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 9,
   PRESS_CONFIGS.length * 4 + EDGE_PRESSES.length,
-  READABLE_CASES.length * READABLE_EVERY + READABLE_CASES.filter(c => c.all).length * READABLE_MORE + STILL_ROSTERS.length * STILL_STATES.length]
+  READABLE_CASES.length * READABLE_EVERY + READABLE_CASES.filter(c => c.all).length * READABLE_MORE + READABLE_CASES.filter(c => c.outline).length * READABLE_OUTLINE + STILL_ROSTERS.length * STILL_STATES.length]
 const EXPECTED = PER_ENGINE.map(() => 0)
 try {
   for (const [name, engine] of ENGINES) {

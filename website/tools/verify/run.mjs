@@ -157,14 +157,14 @@ const BUDGET_MS = {
   // (family-tree-unseen-branches QA-47, QA-48), and the always-readable tree
   // after every way into a zoom (leg 18, D-112). The text legs run once per
   // face the machine has (Inter only on the Linux runner; Inter and SF on a
-  // Mac with SR_VERIFY_FACE_DIR). MEASURED 2,459 s on the dev Mac with both
+  // Mac with SR_VERIFY_FACE_DIR). MEASURED 2,536 s on the dev Mac with both
   // faces at the always-readable build, the sum of its four parts run as CI
-  // runs them, the eighteenth leg 519 s of it (1,969 s at seventeen legs
+  // runs them, the eighteenth leg 593 s of it (1,969 s at seventeen legs
   // at the 1.0.80 prep; 1,836 s at sixteen; 989 s at ten,
   // family-rollups-and-tree D-80, which GitHub's runner ran in one face in
-  // 627 to 674 s), so 9,900 s is four times it, rounded up to 300 s, the
+  // 627 to 674 s), so 10,200 s is four times it, rounded up to 300 s, the
   // margin the other budgeted harnesses carry for a shared runner.
-  'verify-family-tree.mjs': 9_900_000,
+  'verify-family-tree.mjs': 10_200_000,
   // All-white pigeon (all-white-pigeon-stat schema 14.8): the open list on two
   // tabs at two phone sizes once per face the machine has, the play's
   // conditions with their real waits (a 2.6 s play is watched to its end), and
@@ -226,6 +226,13 @@ const budgetFor = unit => OVERRIDE_MS ?? unit.budgetMs ?? BUDGET_MS[unit.harness
 // four times its larger reading, up to 300 s: 2,400 s. The first run on GitHub
 // gives leg 18's real figure; rebudget it then if four times that is more.
 //
+// RE-READ AGAIN AFTER D-114, which added three checks to leg 18 (the
+// selection's row at every case, and the phone outline's two placements): the
+// four parts read 880 s, 673 s, 390 s and 593 s, leg 18 about 288 s of it in
+// Chromium and 305 s in WebKit. By the same ratios GitHub's runner should
+// take about 651 s for it, so its budget is 2,700 s (4 x 651 is 2,604); the
+// other three are unmoved.
+//
 // WHAT HOLDS THIS TOGETHER. This file refuses to run (in every mode) when a
 // shard names a harness that is not on disk, when a harness is named whole
 // twice or both whole and in parts, when two parts are the same, when a shard
@@ -247,7 +254,7 @@ const SHARDS = [
   { name: 'family-tree-chromium-legs-1-17', units: [{ harness: FT, args: ['--engine=chromium', '--legs=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17'], budgetMs: 3_600_000 }] },
   { name: 'family-tree-webkit-legs-1-11', units: [{ harness: FT, args: ['--engine=webkit', '--legs=1,2,3,4,5,6,7,8,9,10,11'], budgetMs: 3_000_000 }] },
   { name: 'family-tree-webkit-legs-12-17', units: [{ harness: FT, args: ['--engine=webkit', '--legs=12,13,14,15,16,17'], budgetMs: 2_400_000 }] },
-  { name: 'family-tree-leg-18', units: [{ harness: FT, args: ['--legs=18'], budgetMs: 2_400_000 }] },
+  { name: 'family-tree-leg-18', units: [{ harness: FT, args: ['--legs=18'], budgetMs: 2_700_000 }] },
   { name: 'hotspot-reports-pigeon', units: [{ harness: 'verify-hotspot-reports.mjs' }, { harness: 'verify-all-white-pigeon.mjs' }] },
   { name: 'rest', rest: true },
 ]

@@ -120,7 +120,7 @@ jobs:
   #   family-tree-chromium-legs-1-17  3,600 s + 600 s = 70 min
   #   family-tree-webkit-legs-1-11    3,000 s + 600 s = 60 min
   #   family-tree-webkit-legs-12-17   2,400 s + 600 s = 50 min
-  #   family-tree-leg-18              2,400 s + 600 s = 50 min
+  #   family-tree-leg-18              2,700 s + 600 s = 55 min
   #   hotspot-reports-pigeon          1,800 s + 480 s + 600 s = 48 min, 50
   #   rest                            six at 180 s and two at 600 s, 2,280 s,
   #                                   + 600 s = 48 min, 50
@@ -134,7 +134,7 @@ jobs:
   # 512 s + 106 s, 12 min; rest 580 s, 11 min. The two WebKit figures are read
   # from that log's timestamps, not timed apart. family-tree-leg-18 (the
   # always-readable leg, D-112, in both engines) has not run here yet: by that
-  # run's ratios to the dev Mac it should take about 569 s, 11 min, so it
+  # run's ratios to the dev Mac it should take about 651 s, 12 min, so it
   # does not set the run's length. Legs 16 and 17 were rewritten with it, and
   # the figures above for the shards that hold them are from before. The
   # Frontend job took 12.5 min on that run without the gate, so the run as a
@@ -156,7 +156,7 @@ jobs:
           - shard: family-tree-webkit-legs-12-17
             timeout: 50
           - shard: family-tree-leg-18
-            timeout: 50
+            timeout: 55
           - shard: hotspot-reports-pigeon
             timeout: 50
           - shard: rest
