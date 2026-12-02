@@ -804,28 +804,35 @@ italic at 0.71875rem `--sr-text-gray`.
   and set back three ways at once, never by color alone: its names, second
   names and figures in `--sr-text-muted`, at regular weight
   (400, where the user's own are 500 to 700, zeros unbolded), and with a dashed
-  line wherever a line leads to it (a branch, a leader, a count's edge, the
-  active path over it); the dashes reinforce and keep the existing lines' token.
+  line wherever a line leads to it (a branch, a leader, the active path over
+  it); the dashes reinforce and keep the existing lines' token.
   Its state is said in words wherever a row has room ("Not on this list" at a
   row's end, and in place of a genus line's count) and in every accessible name
   (", not on this list"); an empty branch says it with its zero ("0 of
   {world}") and adds no word. The phrase stays true under every filter, so it
   never says "unseen". An active set-back node takes the same fill and ring as
-  any node and keeps its quiet name, stepping up in weight only. A folded count
-  says how many of what it stands for are the user's ("{seen} of {m} species").
+  any node and keeps its quiet name, stepping up in weight only.
   It is a remembered display choice, off by default, that changes none of the
   view's figures, and nothing is minted for it. The Family Tree's Show the rest
   of the tree (`.is-off` on `.sr-ft-node`, `.sr-ft-sp`, `.sr-ft-frow`) is the
   exemplar.
-- **A zoomable surface's bulk controls land where the next press can be read.**
-  Expand all, Collapse all and Reset land at full zoom from the top, and Fit is
-  the one control that shows the whole surface. No control that changes what is
-  drawn leaves the view at a zoom where a press on what it shows has no room to
-  draw its result: at the fit of a large expanded tree a branch opened or closed
-  draws nothing, and on a phone the presses read as dead. Expand all keeps the
-  selection and does not scroll to it, as Collapse all does; Reset alone clears
-  it. The Family Tree's tree (`components/familyTree/FamilyTreeDiagram.tsx`) is
-  the exemplar.
+- **A zoomable surface of text never goes below one readable line per row, and
+  its overview comes from closing levels, never from shrinking.** Zooming out
+  stops at compact rows (one line for each name); nothing folds into a count or
+  a dot; and "fit" means opening the surface to the deepest level whose rows all
+  fit the box, the top level from the top when even that does not fit. The bulk
+  controls land at full zoom from the top, each keeps the selection without
+  scrolling to it, and Reset alone clears it. Why: three reports from the
+  user's own phone and tablet. A tree shrunk in proportion to its leaves gives
+  the largest branch most of the box and folds the rest, so the fit of a large
+  tree was a nearly blank box, presses on it drew nothing and read as dead, a
+  count could ignore a press, and the steps back in passed through screens
+  holding one thin line (1.0.80 moved Expand all's landing; 1.0.82's report
+  showed the state itself was the fault). No device size avoids it, so the
+  state is removed and not repaired. The picture a small screen shows in the
+  page follows the same rule: the top level only, one line each. The Family
+  Tree's tree (`components/familyTree/FamilyTreeDiagram.tsx`) is the exemplar;
+  the rule is `pipeline/family-tree-unseen-branches/design-spec.md`, section 9.
 
 - **An expensive answer the app must go and FETCH is a thing you run, not a number
   that appears.** Where a section's figure costs thousands of provider requests, it

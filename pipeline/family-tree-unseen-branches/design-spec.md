@@ -2,6 +2,8 @@
 
 The Engineer builds from this document. The user reviewed the first direction on the design preview page on 2026-11-28 and took every recommendation (`decisions.md`, D-52); what follows is that direction, stated as settled.
 
+**Amended 2026-12-01 (section 9, "The tree is always readable").** After a third report from the user's own devices about the tree's zoomed-out state, the user chose that the tree never draws smaller than one readable line per row. Section 9 is that rule; where an earlier sentence of this spec or of the prior spec spoke of the fit, of counts, or of dots, section 9 governs, and the sentences it replaces are marked where they stand.
+
 This spec amends `pipeline/family-rollups-and-tree/design-spec.md`, the spec of the tab as shipped at 1.0.77, and does not restate it. That document is called **the prior spec** below. Everything in the prior spec that this one does not name stands as written. IDs with no "prior" are this run's (`prd.md`, `schema.md`).
 
 The mockup is `pipeline/family-tree-unseen-branches/design.html`, the prior run's approved mockup with the option added, drawn over eBird's whole classification as the bundled family asset holds it. It opens on the approved state. Every value the build needs is in this document; the mockup is the picture, not the source. In it, everything under `.mk-*` is review chrome, the looks and the placement marked "not chosen" in its bar are a record of what was offered, and the `data-treat` attribute that switches them is not built. Class names below are the mockup's; where the built tab's names differ, the built names win and the declarations carry over.
@@ -32,7 +34,7 @@ No token is added and no rule for an on-list node, row, or control changes. With
 
 ### 2. The set-back look (FR-13, NFR-09)
 
-**What is set back:** every off-list species (`leaf.off`) and every empty branch (`isEmptyBranch`), the branch's own node and everything beneath it; a level-of-detail count only when every node of its run is set back (`Mark.off`). Nothing else. A branch with one listed species among hundreds is drawn as the birder's own. There are two states only, on the list and off it: a bird the backup holds that the current Region, Year, Media, or Include Escapees setting leaves off the list is set back exactly like one never recorded.
+**What is set back:** every off-list species (`leaf.off`) and every empty branch (`isEmptyBranch`), the branch's own node and everything beneath it. Nothing else. (Until 2026-12-01 a level-of-detail count was set back too; counts are no longer drawn, section 9.) A branch with one listed species among hundreds is drawn as the birder's own. There are two states only, on the list and off it: a bird the backup holds that the current Region, Year, Media, or Include Escapees setting leaves off the list is set back exactly like one never recorded.
 
 **Tone.** Names, second names, and figures of a set-back node or row use `--sr-text-muted`. Ratios against every surface a set-back name is drawn on, from the tokens and read back as drawn in Chromium and WebKit, which agree to two decimals:
 
@@ -47,15 +49,13 @@ No token is added and no rule for an on-list node, row, or control changes. With
 
 **Weight.** A set-back name is 400 at every level, where an own order is 700, an own family 600, and an own genus and species 500. Zeros in a set-back figure are not bold.
 
-**Line.** The branch line to every set-back node is dashed, an open empty branch's leader is dashed, a set-back count's pill has a dashed edge, and the lineage path over set-back nodes is dashed. The dashes reinforce the tone, the weight, and the words; they are not the sole carrier of the state, so they keep the existing lines' token and are not held to 3 to 1, the posture the existing branch lines already have.
+**Line.** The branch line to every set-back node is dashed, an open empty branch's leader is dashed, and the lineage path over set-back nodes is dashed. The dashes reinforce the tone, the weight, and the words; they are not the sole carrier of the state, so they keep the existing lines' token and are not held to 3 to 1, the posture the existing branch lines already have.
 
 **The cues that are not color, by place:**
 
 | Where | Cue |
 |---|---|
 | Tree node | Weight 400; the figure "0/{world}" (order, family) or "0" (genus) unbolded; a dashed line to it |
-| Tree count | The words "**0** of {m} species"; no fill; a dashed edge |
-| A run too small for a count | A hollow dot on its branch line where an own run has a filled dot |
 | Table species row | The visible words "Not on this list"; the name plain text at 400 where an own name is a link at 500 |
 | Table family row, order heading | The zeros of "0 of {world}" as text; the name at 400 |
 | Table genus line | "Not on this list" in place of a count; the name at 400 |
@@ -84,24 +84,19 @@ A set-back ancestor can only occur when the active node is itself set back.
 .sr-ft-node.is-off.is-path .sr-ft-nm { color: var(--sr-text-muted); }
 .sr-ft-node.is-off.is-active .sr-ft-nm { color: var(--sr-text-muted); font-weight: 600; }
 .sr-ft-node.is-off .sr-ft-leader { border-top-style: dashed; }
-/* counts */
-.sr-ft-bundle b { font-weight: 600; color: var(--sr-text); }
-.sr-ft-bundle.is-off { background: transparent; border-style: dashed; }
-.sr-ft-bundle.is-off b { font-weight: 500; color: inherit; }
-/* edges: three more paths beside the three the tree has */
+/* edges: two more paths beside the tree's own */
 .sr-ft-edges .e-line-off { fill: none; stroke: var(--sr-border-medium); stroke-width: 1.25; stroke-dasharray: 3 3; }
 .sr-ft-edges .e-path-off { fill: none; stroke: var(--sr-accent); stroke-width: 2; stroke-linecap: butt; stroke-dasharray: 5 4; }
-.sr-ft-edges .e-dot-off  { fill: var(--sr-surface); stroke: var(--sr-border-input); stroke-width: 1.25; }
 ```
 
-The hollow dot is the existing dot's circle (radius 2.5 px) with the fill and ring above. `--sr-border-input` holds 3 to 1 as its ring on both lanes (light 3.43 and 3.28, dark 3.61 and 3.46).
+The count rules (`.sr-ft-bundle`) and the hollow dot (`.e-dot-off`) that stood here are retired with counts and dots (2026-12-01, section 9).
 
 ### 3. The tree with the option on (FR-12 to FR-21; schema 7)
 
-- **What is drawn:** every order, family, genus, and species of the option-on model in taxonomic position, as nodes like any other: they expand, collapse, take the active state by pointer and keys, appear in the readout, are found, and are fitted by Focus. Layout, pitches, lanes, the columns and outline forms, level of detail, zoom, Fit, Reset, and the keyboard table are the prior spec's, unchanged.
+- **What is drawn:** every order, family, genus, and species of the option-on model in taxonomic position, as nodes like any other: they expand, collapse, take the active state by pointer and keys, appear in the readout, are found, and are brought into the box by Focus. Layout, pitches, lanes, the columns and outline forms, Reset, and the keyboard table are the prior spec's, unchanged. Zoom's lower limit, Fit, Focus, the `0` key, and level of detail are section 9's (amended 2026-12-01).
 - **Node content.** A set-back branch is the prior chip with its figure reading "0/{world}" (order, family) or "0" (genus). A set-back species is its name, and its second name where the room holds two lines, with no media cell.
 - **Arrival and Reset.** An empty branch arrives closed. Every branch open on arrival with the option off is open with it on. An off-list species inside an open genus that holds a listed species is shown in place, in sequence. So in the columns form the first thing read is still the birder's species by name, now with the rest of each genus they have touched beside them, and one closed gray chip for each genus, family, and order they have not. In the outline form, the birder's orders open to their families and empty orders are closed.
-- **Expand all** opens every branch of the model in both option states and lands at full zoom from the top of the tree, as Collapse all and Reset land (amended 2026-11-30, D-99). It used to land at the fit, where the whole classification is 1 to 4% of full zoom and a press that opens or closes a branch has no room to draw what it opened, so on a phone the taps read as dead. Fit remains the one press that shows the whole tree.
+- **Expand all** opens every branch of the model in both option states and lands at full zoom from the top of the tree, as Collapse all and Reset land (amended 2026-11-30, D-99). It used to land at the fit, where the whole classification is 1 to 4% of full zoom and a press that opens or closes a branch has no room to draw what it opened, so on a phone the taps read as dead. Fit no longer shrinks the tree at all: it closes levels until the tree fits the box (amended 2026-12-01, section 9.2).
   - **The selection after Expand all:** kept, and not scrolled to. The top of the tree is in view, the active node stays active and the readout keeps showing it, and the node itself may be off screen. This is what Collapse all does today, so the pair behaves as one; Reset is the one of the three that clears the selection. The sideways scroll is left where it is.
   - The press rule is the prior spec's (its section 9.7) and is unchanged. Collapse all and Reset are unchanged.
 - **Turning the option on or off is a relayout, never an arrival.** No reset, no fit, no scroll to the top. Zoom, expansion, and the active node are kept. Place is kept by one rule with two cases:
@@ -109,9 +104,9 @@ The hollow dot is the existing dot's circle (radius 2.5 px) with the fill and ri
   2. Otherwise the node at the top of the box holds, with its offset, by the existing anchor rule; if it has left the model its nearest drawn ancestor is used, then the top. This holds at the very top of the tree too: the first node in the box stays where it was and what precedes it in eBird's sequence arrives above it, reached by scrolling up.
 - **Turning the option off with a set-back node active:** the active node becomes its nearest ancestor that is in the option-off model, or nothing. If that makes a different node active and it is outside the box, the least scroll that shows it.
 - **A node the option adds arrives without animation,** as nodes do on a filter change. The entrance motion stays for children a press adds, under set-back branches as under any.
-- **Counts.** With the option off a count reads as it always has ("{m} species"; "{n} {orders | families | genera} · {m} species"). With the option on it says how many of the species it stands for are on the list: "**{seen}** of {m} species" for a run of species, and "{n} {order | orders | family | families | genus | genera} · **{seen}** of {m} species" otherwise, with {seen} in `--sr-text` at 600 and the rest as today. A run with none on the list is set back: the same words with a plain zero, no fill, a dashed edge. A press on a count zooms to its run as today. No total of off-list birds is shown anywhere.
-- **The zoom readout** never reads "0%": with the whole classification open the fit is under half a percent of full zoom, and the readout's least value is "1%".
-- **The still on the still tier:** the same still, drawn from the option's model with the look applied: the tree from its top at the larger of the true fit and one line per order, cut by its box with the existing fade. With the option on its first lines are eBird's first orders, set back, and the birder's orders stand out below them in the primary color and weight. Its accessible name gains a clause while the option is on (section 8). The opener, its helper line, and full screen are unchanged, and zoom, place, expansion, and the active node survive full screen in both option states.
+- **Counts are not drawn** (amended 2026-12-01, section 9.1). The tree never folds a run of branches into a count or a dot, with the option on or off, so the count wording this bullet gave ("{seen} of {m} species") is retired. No total of off-list birds is shown anywhere.
+- **The zoom readout** is section 9.5's (amended 2026-12-01): a percentage of full zoom that never falls below the floor's share. The "1%" least value is retired with the fit.
+- **The still on the still tier** is section 9.6's (amended 2026-12-01): the option's model's orders only, one line each, from the top, with the look applied, cut by its box with the existing fade. With the option on its first lines are eBird's first orders, set back, and the birder's orders stand out below them in the primary color and weight, which is the picture the user approved. Its accessible name gains a clause while the option is on (section 8). The opener, its helper line, and full screen are unchanged, and zoom, place, expansion, and the active node survive full screen in both option states.
 - **Footer lines** are unchanged in both option states.
 
 ### 4. The readout with a set-back node active (FR-15)
@@ -206,6 +201,122 @@ In the shipped narrow form's block (`@container sr-ft-list (width < 15rem)`, aft
 
 An on-list node or row never carries the phrase.
 
+### 9. The tree is always readable (re-entry from the device check, 2026-12-01)
+
+**Why.** Three reports from the user's own iPhone and iPad named the tree's zoomed-out state: taps that read as dead after Expand all (fixed at 1.0.80 by moving Expand all's landing, D-99), and then, on 1.0.82, a tree that after Fit did not seem to answer taps and at its smallest was not visible at all. The measurement found nothing stuck. Below one line per row the tree gives each branch height in proportion to its species, so the largest order takes most of the box, everything else folds into a count, and the result is a nearly blank box, a count that does nothing when pressed, and whole screens holding one thin line. No size of device avoids it. The user was shown the pictures and two options and chose this one: **the tree never draws smaller than one readable line per row, and the whole tree at a glance comes from closing branches, never from shrinking them.** They accepted what it costs: the shrunken one-screen picture and most of the zoom range.
+
+Pitches named below (`line`, `twoLine`, `full`) are the prior spec's, section 9.4, unchanged. "Usable height" is the box's height less the column header (columns form) and the plane's top and bottom padding, the same figure the old fit divided.
+
+#### 9.1 The rule
+
+- **The floor.** The pitch is never below `line` and never above `full`, in every form, on every tier, in every Names state, at every text size, with the option on or off. Nothing the user can do, and nothing the code does on its own, produces a pitch under `line`.
+- **Every row is named.** At a pitch of `line` or more every sibling has room for a line, so every drawn node is a name on a line of its own. The prior spec's level-of-detail rule 2 never applies and is removed: no count, no dot, and no hidden run is drawn anywhere on the tab, the still included.
+- **In Both,** a label takes its second line where its row holds `twoLine` and shows its leading name alone where it does not, as today. At the floor every label is one line.
+- **Connectors stay as shipped** (1.25 px in `--sr-border-medium`, dashed to set-back nodes). They are never the only thing in the box, because every row they lead to is a name, and column or indent position carries the hierarchy with them.
+- **The box is never nearly blank.** At every scroll position the number of named rows inside the box is at least the smaller of two figures: the rows the drawn tree has, and the rows the box holds at `full` (usable height over `full`, rounded down). Space is empty only below the last row of a tree shorter than the box.
+- **Every press shows.** A press on a branch's arrow, or on a branch that is already active, opens or closes it and the rows it adds or removes are drawn inside the box, starting at the pressed row. A press on a name selects it: the row takes the active look and the readout fills. No mark on the tree ignores a press.
+
+#### 9.2 Fit
+
+Fit keeps its place in the toolbar, its glyph, and its word. It no longer changes the pitch below `line`. It closes levels.
+
+- **Levels.** Orders, families, genera, species. "Opened to a level" means every branch above that level is open and every branch at that level is closed; opened to species means every branch is open. Empty branches (option on) are opened and closed on the same terms as any.
+- **Which level.** Fit opens the tree to the deepest level whose rows all fit: rows at that level, times `line`, is no more than the usable height. Rows are the slot total the layout itself reports for that expansion in the current form, never a separate count. If not even the orders fit, it opens to orders.
+- **Pitch.** Usable height over those rows, held between `line` and `full`. So a tree that fits with room to spare spreads up to full size and no further, and a tree that does not fit is at `line`.
+- **Place.** From the top of the tree. The sideways scroll is left where it is, as Collapse all leaves it.
+- **The selection.** Kept, and not shown: the active node stays active and the readout keeps showing it, whether or not the closed levels hide its row. Fit does not leave the selected node's branch open. This is what Collapse all does, and it keeps Fit's result the same for any selection, so it always fits.
+- **No motion.** The rows arrive at once, as after Collapse all.
+- **It is computed at the press.** A later resize, rotation, or change of the readout's height keeps the expansion and the zoom as any relayout does; it does not fit again.
+- **What a person sees.** With the option on, on a phone, the 45 orders at one line each, which scroll about two boxes. With the option off and a list of some twenty orders, the orders in one box on most screens. Under a Region or Year filter that leaves a small list, families or genera as well.
+- **Enabled or not.** Fit is `disabled` exactly when a press would change nothing: the expansion already equals the level Fit would choose, the pitch equals the pitch Fit would set, and the box is at its top. Otherwise it is enabled. It is native `disabled`, as Zoom in is at full zoom today, because nothing needs reading at the control. It is also disabled, with the other tree tools, while there is no tree.
+- **Accessible name.** "Fit the tree to the box". The visible word stays "Fit", and the still-tier cell's caption stays "Fit".
+
+#### 9.3 Zoom out, Zoom in, pinch, the wheel, and the keys
+
+- **Zoom out** steps by 1.5 about the box's middle and stops at `line`, snapping to it within 6% as it snapped to the fit. It is `disabled` at `line`, native, with no reason line: it has reached its limit, as Zoom in has at `full`, and the readout beside it says where the zoom is.
+- **Zoom in** is unchanged: it steps to `full` and is `disabled` there.
+- **Pinch out, a trackpad pinch out, and Ctrl or Command with the wheel** stop at `line`. Past the limit the gesture does nothing; the tree does not rubber-band below it.
+- **Keys, with focus in the tree:** `+` or `=` zooms in one step; `-` zooms out one step and does nothing at `line`; `0` does exactly what the Fit control does at that moment, and nothing while Fit is disabled.
+- From `full`, Zoom out reaches the floor in at most two presses in every form, tier, and Names state, because the step is 1.5 and `full` is never more than 2.25 times `line`.
+
+#### 9.4 Focus, a press on a branch, a filter change, and Find
+
+- **Focus** (the readout's action on a branch) sets the pitch to the usable height over that branch's rows as it is now expanded, held between `line` and `full`. If the branch then fits in the box it is centered, as today. If it does not, its first row sits at the top of the box and the rest scrolls. Focus changes no expansion.
+- **A press that opens or closes a branch** keeps the pitch. The branch that re-fitted the tree when it was at the fit is removed with the fit.
+- **A filter change that removes the selected node or the anchor** keeps the zoom and falls back by the anchor rule (the nearest drawn ancestor, then the top). It never fits. (With the option on this cannot happen, FR-19.)
+- **Find's reveal** lands as it does today. Its rule of raising the zoom to one line per leaf can no longer be needed, since the zoom is never below it.
+- **A press on a count** no longer exists, because no count is drawn.
+
+#### 9.5 The zoom readout and the hint
+
+- **The readout** shows the pitch as a whole percentage of `full`, as today: `round(pitch / full x 100)` and a percent sign. Its least value is the floor's share of `full`, read from the metrics and never typed in: 69% (columns) and 79% (outline) in Common and Scientific, 50% and 55% in Both; on the still tier 60% and 65%, and 45% and 50% in Both. Every enabled press of Zoom out or Zoom in changes the figure.
+- **The hint** in the resting readout is one sentence in every state: "Drag to move. Pinch, or hold Ctrl or Command and scroll, to zoom." The second hint, about counts, is removed.
+
+#### 9.6 The still (phone in the page)
+
+- **What it draws.** The model's orders only, one line each at the outline's `line`, in eBird's sequence from the top, each with its leading name and its "seen/world" figure, with the set-back look on empty orders. Nothing beneath an order is drawn, whatever is open in the tab's own view.
+- **What it ignores.** The tab's expansion, zoom, place, and selection. It draws no active look and no lineage, even when the last state had a selection: it is an inert picture, and a highlighted row in it would read as a control. The selection is still held and is drawn again in full screen.
+- **Cut and fade.** Where the orders are taller than the box, the box cuts them and the existing 3.5rem fade covers the bottom edge; where they are not, there is no fade. Its box, its name, the opener, and the press that opens full screen are unchanged.
+- **Why restated.** The old rule drew the current expansion at the larger of the fit and one line per order, which after Expand all in full screen came out as one name and two counts. At arrival the old rule and this one draw the same picture, the one the user approved.
+
+#### 9.7 A view kept from before
+
+- The tree's zoom is per-session and is not stored, so an update or a relaunch starts at arrival, which is full zoom. No saved view at the old fit exists on disk.
+- Within a session a view is kept as a fraction of `full` and a place. When a kept view is turned back into a pitch (on a resize, a rotation, entering or leaving full screen, a change of form, Names, or text size, a new model, or a return from the table), the pitch is held between the new form's `line` and `full` **inside the layout function, before anything is drawn.** A fraction below the floor, from any source, lands at `line` at the kept place.
+- No frame is ever drawn below the floor and then corrected: the clamp is not an effect that runs after a paint.
+- The kept view's "at the fit" flag is removed. Nothing follows the fit on a relayout.
+
+#### 9.8 By surface, and what stays as shipped
+
+- **One rule everywhere.** Phone in full screen, tablet in both orientations, and desktop in the page and in full screen follow sections 9.1 to 9.5 and 9.7 with no branch by device, width, or orientation. Only the figures of `line` and `full` differ, through the metrics the tree already has. The phone in the page is the still, section 9.6.
+- **Stays exactly as shipped:** where Expand all, Collapse all, and Reset land (full zoom, from the top; section 3); where Find lands; keeping place when the option changes (section 3); the press rule and the keyboard table apart from `0`; the set-back look apart from counts and dots; full screen, the opener, and the still's box and name; the table; every figure.
+
+#### 9.9 Strings
+
+| Home | String, exactly |
+|---|---|
+| Fit, visible word and still-tier caption | "Fit" (unchanged) |
+| Fit, accessible name | "Fit the tree to the box" (was "Fit the whole tree") |
+| Zoom readout | "{n}%", n as section 9.5 gives it |
+| Readout hint, every state | "Drag to move. Pinch, or hold Ctrl or Command and scroll, to zoom." (unchanged) |
+| Removed | "Where names do not fit, a branch shows as a count. Zoom in, or press a count, to see every name."; "Zoom in to this part of the tree"; every tree count form ("{m} species", "{n} {orders, families, genera} · {m} species", and the option-on forms with "{seen} of") |
+
+**Help** (`docs/HELP.md`, the Family Tree section; in-app, written without a stop). Three passages change, and the claims guard follows them:
+
+- In place of the sentences from "Zoom with the toolbar's buttons" through "to see every name.": "Zoom with the toolbar's buttons, with Ctrl or Command and the scroll wheel, or by pinching. Zooming out stops at compact rows, one line for each name, so every name stays readable. **Fit** closes branches until the tree fits in the box, down to the deepest level that fits (species, genera, families, or orders), and shows the orders from the top when even those do not fit; **Reset** returns to where it opened. In the tree, **Expand all** opens every branch and shows the tree from its top at full size, and **Collapse all** closes every branch down to the orders; all three keep what you have selected. Drag to move around, or scroll."
+- In place of "and **Focus**, which fits that branch in the box": "and **Focus**, which brings that branch into the box, zooming out as far as compact rows if it needs to".
+- In place of "and plus, minus and zero zoom in, out and to fit": "plus and minus zoom in and out, and zero does what **Fit** does".
+
+No sentence of the README, the website, or the App Store listing changes: "a tree you can zoom" stays true. No published picture changes: the toolbar keeps the Fit control and the readout, and the published Family Tree picture shows the tree at full zoom.
+
+#### 9.10 For the Engineer
+
+1. No code path yields a pitch under `line`: the zoom tools, pinch and wheel, the keys, Focus, Fit, a branch press, every relayout, and a kept view all hold it. `kFit`, the at-fit state, and the re-fit inside the branch press are removed.
+2. Fit is the level rule of section 9.2, with its disabled state computed from the same function that performs it, so the two cannot disagree.
+3. Counts, dots, their press, their title, the counts hint, the count strings, the `.sr-ft-bundle` rules, and the set-back count and hollow-dot rules are deleted, not hidden.
+4. The window clamp (`DIAGRAM_MOUNTED_MAX`) only trims what is mounted outside the box. It never folds or drops a row inside the box. By arithmetic it does not bind at `line` until a box is several thousand pixels tall; confirm that at the tallest box the app can have, and state the figure.
+5. The still draws from the model's orders alone (section 9.6); it does not read the tab's expansion, view, or active node.
+6. The clamp of a kept view happens before layout (section 9.7).
+7. A tool that becomes disabled by its own press (Fit, Zoom out at the floor) is handled as Zoom in at full zoom is handled today; this section changes no focus behavior.
+8. The harness legs that go to the fit to count marks, or press Fit last, are rewritten to the properties of section 9.11.
+
+#### 9.11 For the Tester
+
+Each holds in WebKit and Chromium, with touch and without, at phone full screen, tablet portrait and landscape, and desktop in the page and in full screen; at 100% and 200% text; in both forms and all three Names states; with the option off and on; on the demo list, a made-up list, and a list of every species; and after every way in (the Fit control, `0`, Zoom out held, `-` held, pinch out, the wheel, Focus on the largest order, a filter change, rotation, full screen in and out, the table and back).
+
+1. The pitch is at least `line` and at most `full`.
+2. The tree holds no count and no dot element, and the still holds none.
+3. Named rows inside the box are at least the smaller of the drawn tree's rows and the rows the box holds at `full`, read at the top, the middle, the bottom, and inside the largest order.
+4. A tap on a branch's arrow changes the rows drawn inside the box. A tap on a name gives that row the active look and fills the readout. Each is checked by what is drawn, not by the state it sets.
+5. After Fit: either every row of the tree is inside the box, or only orders are open; the box is at its top; the selection is what it was; Fit is disabled; a second press and `0` change nothing.
+6. Fit is enabled after any change that would make its press visible (a branch opened, a zoom step, a scroll away from the top).
+7. Zoom out is disabled exactly at `line` and Zoom in exactly at `full`; the readout never shows the same figure after two enabled presses in a row, and never a figure under the floor's share.
+8. Focus on a branch taller than the box lands at `line` with the branch's first row at the top of the box; Focus on one that fits centers it.
+9. The still, after each of arrival, Expand all, Collapse all, Fit, and a selection made in full screen: orders only, one line each from the top, no active look, the same picture every time for the same model.
+10. A view forced below the floor (a kept fraction under the floor's share, set by the test) draws its first frame at `line`: no frame below it is ever observed.
+11. The hint reads the one sentence in every state, and the removed strings appear nowhere in the tab.
+12. The mounted-mark clamp is never exceeded and never removes a row from inside the box.
+
 ## Component Usage
 
 - **`ToggleSwitch`** (shared, boxed) for the option. No new control form.
@@ -213,7 +324,7 @@ An on-list node or row never carries the phrase.
 - **`Button`** for every control, the withheld Expand all included; **`OutboundLink`** for the Birds of the World family link on empty families as on any.
 - **The Life Lists media presence cell** is absent on a set-back row and leaf, never drawn empty.
 - **The house combobox** for Find, with one added line in a result row.
-- The tree's nodes, counts, edges, lanes, and readout and the table's rows are the prior spec's elements with one added class each for the set-back state (`is-off` in the mockup), set from `leaf.off`, `isEmptyBranch`, and `Mark.off` only. Three paths join the tree's edge layer beside the three it has: the lines to set-back nodes, the hollow dots, and the lineage over set-back nodes.
+- The tree's nodes, edges, lanes, and readout and the table's rows are the prior spec's elements with one added class each for the set-back state (`is-off` in the mockup), set from `leaf.off` and `isEmptyBranch` only. Two paths join the tree's edge layer: the lines to set-back nodes and the lineage over set-back nodes. The count pill and the dot, own and set back, are not components of the tree any more (2026-12-01, section 9).
 
 ## Design Tokens Applied
 
@@ -222,17 +333,13 @@ No token is added. Every color below exists in both themes.
 | Use | Token |
 |---|---|
 | Set-back names, second names, figures, the words on a row, the readout's state line, Find's phrase | `--sr-text-muted` |
-| Set-back branch lines, leaders, and a set-back count's edge, all dashed | `--sr-border-medium` |
-| The hollow dot's ring | `--sr-border-input` |
-| The hollow dot's fill | `--sr-surface` |
-| A set-back count's ground | none (transparent) |
-| The listed figure inside a count | `--sr-text` |
+| Set-back branch lines and leaders, all dashed | `--sr-border-medium` |
 | Active fill, ring, and twisty, and the lineage path, on a set-back node | `--sr-accent-bg`, `--sr-accent` |
 | Hover | `--sr-surface-subtle` |
 | The empty-list line above a view that stays | `--sr-text`, `--sr-border-subtle` |
 | The withheld Expand all | `--sr-border`, `--sr-surface-subtle`, `--sr-text-disabled` (the shared disabled-control look); its note in `--sr-text-muted` |
 
-**For the parse-the-tokens test (NFR-09).** Text pairs, each at 4.5 to 1 in both themes: `--sr-text-muted` on `--sr-surface`, `--sr-surface-faint`, `--sr-surface-subtle`, and `--sr-accent-bg`. Non-text pair, at 3 to 1 in both themes: `--sr-border-input` on `--sr-surface` and on `--sr-surface-faint` (the hollow dot's ring against its own fill and against the lane beside it).
+**For the parse-the-tokens test (NFR-09).** Text pairs, each at 4.5 to 1 in both themes: `--sr-text-muted` on `--sr-surface`, `--sr-surface-faint`, `--sr-surface-subtle`, and `--sr-accent-bg`. No non-text pair carries the state alone since 2026-12-01: the hollow dot, whose ring was the one such pair, is retired with dots (section 9), so the rows that held it are removed, not left to pass on a mark that is never drawn.
 
 **Type.** No new role. A set-back name keeps its level's size; only its weight and color change. The words on a row use the note size (0.71875rem); the readout's state line 0.75rem; Find's phrase 0.6875rem.
 
@@ -279,14 +386,12 @@ No em dashes, American spelling ("grayed"), the serial comma, tab names from `TA
 | The phrase, as a visible label (table species row, empty genus line, readout state line, Find result) | "Not on this list" |
 | Standing note under a filter | "Grayed birds are not on the list these settings describe, so some may be birds you have recorded." |
 | Table genus line, option on, a genus with listed species | "{n} on this list" |
-| Tree count, option on, a run of species | "{seen} of {m} species" |
-| Tree count, option on, a run of branches | "{n} order · {seen} of {m} species"; "{n} orders · ..."; "{n} family · ..."; "{n} families · ..."; "{n} genus · ..."; "{n} genera · ..." |
 | Tree node names, set back | "Species, {names}, not on this list"; "Genus, {names}, 0 species, not on this list"; "Family, {names}, 0 of {world} species, not on this list"; "Order, {names}, 0 of {world} species, not on this list" |
 | The still's name, option on | "Your family tree: {N} species in {F} {family | families} and {O} {order | orders}, shown with the rest of the tree" |
 | The withheld Expand all's note, iPhone and iPad apps | "Expand all needs iOS 18 or later while Show the rest of the tree is on. Open one family at a time, or use Find." |
 | The same note, anywhere else the predicate is false | "Expand all needs newer system or browser software while Show the rest of the tree is on. Open one family at a time, or use Find." |
-| Zoom readout's least value | "1%" |
-| Unchanged and reused | "No species match these filters."; "No countable species in your eBird backup yet."; "Family totals are world species and do not change with the filters."; "Nothing matches this search."; "{n} species" (genus line and counts with the option off); "{n} species seen"; "{seen} of {world} world species"; "{n} of {world} world {family | families}"; "Birds of the World" with its accessible name; every other string of the prior spec |
+| The tree's zoom, Fit, hint, and Help strings | Section 9.9 (2026-12-01). The tree count strings and the readout's "1%" least value that stood in this table are retired |
+| Unchanged and reused | "No species match these filters."; "No countable species in your eBird backup yet."; "Family totals are world species and do not change with the filters."; "Nothing matches this search."; "{n} species" (the table's genus line with the option off); "{n} species seen"; "{seen} of {world} world species"; "{n} of {world} world {family | families}"; "Birds of the World" with its accessible name; every other string of the prior spec |
 
 The option's name inside the two notes is read from the label constant, not retyped. Which of the two notes shows is a named predicate's answer, never a raw platform read. Help (`docs/HELP.md`) follows FR-38 and uses the option's name, "grayed" for the set-back birds, and the phrase above.
 
@@ -300,9 +405,9 @@ The option's name inside the two notes is read from the label constant, not rety
 | Estimated page height in the table | Accepted on the two conditions in section 5 |
 | Engines that cannot skip off-screen layout | The option stays; the table's Expand all is present and inert with its reason in place while the option is on |
 | The words on every set-back table row | Kept: "Not on this list", visible |
-| Tree counts with the option on | "{seen} of {m} species" |
+| Tree counts with the option on | "{seen} of {m} species" at D-52; superseded 2026-12-01 by the user's later choice (section 9): no count is drawn |
 | Keeping place on the option's change | The active node when it is in the box, otherwise the top node (section 3) |
-| The still | The same still from the option's model |
+| The still | The same still from the option's model; its rule restated 2026-12-01 as orders only (section 9.6), the same picture at arrival |
 | A family filling in | Nothing new is drawn |
 
 ## Considered and not built
@@ -325,7 +430,8 @@ The Planner's errand of the same day (`decisions.md`, D-53) amends the PRD on FR
 |---|---|---|
 | Keeping place on the option's change | Section 3: the active node in the box holds; otherwise the top node, at the very top too | FR-18's top anchor together with "the active node is in view"; schema 7's "the existing anchor rule" |
 | The genus line's words with the option on | Section 5: "{n} on this list" | FR-24 fixes the figure; the words are this spec's |
-| A count in the tree | Section 3: "{seen} of {m} species" with the option on | Schema 7 and D-36 passed the ruling here; it is not one of FR-08's figures |
+| A count in the tree | Section 9.1: none is drawn (2026-12-01; it was "{seen} of {m} species" with the option on) | Schema 7 and D-36 passed the ruling here; the prior spec's level-of-detail rule 2 |
+| The tree's lower zoom limit, Fit, Focus, and the still | Section 9 | The prior spec's sections 9.4 to 9.6 and 10.1; prior QA-55's "every drawn node inside the box" now holds by closing levels, not by shrinking |
 | A set-back active node | Section 2: the same fill and ring; the name stays muted and steps to 600 | FR-13's "no weaker": the two shape cues are identical and the weight step is kept |
 | The option's place | Section 1: the view bar | PRD Open Question 3's default |
 | The limit on older engines | Interaction Notes: Expand all withheld, present and inert | FR-45 as first written; schema 6.6 and D-34 recommend this form |
@@ -340,7 +446,8 @@ Not settled on the mockup, and owed a look in the built app before the deploy ga
 - **The words under the name on a real phone** in a family of several hundred species: the row is three lines in Both.
 - **The estimated page height:** the largest single shift when scrolling back up through families never drawn, in WebKit, and the two conditions of section 5.
 - **The row pitch estimates** for containment, measured per form in both engines and both faces. The mockup's are rough.
-- **The zoom readout** at the fit with the whole classification open: confirm it reads "1%" and never "0%".
+- **The always-readable tree (section 9) on the user's iPhone and iPad,** in Safari before anything ships: Fit at each orientation and with the readout grown by a selection; zooming out to compact rows and tapping there; the still after Expand all in full screen. The list in section 9.11 is what to try.
+- **Compact rows under a thumb:** a row at the floor is one line tall (1.375rem in the outline). Every action on a row also has a toolbar, readout, or keyboard path, but the look says whether the floor is comfortable to tap.
 - **The view bar at widths between the still tier and a wide window,** and at 150% and 200% text: where the option wraps, and that it never crowds Names.
 - **The withheld Expand all** on the fallback path (WebKit with the containment rule removed): the inert look, the note's place, and that a screen reader reads the reason.
 - **Screen readers:** how VoiceOver and TalkBack read a set-back node, a set-back row, the busy state of a family, and the option's switch.

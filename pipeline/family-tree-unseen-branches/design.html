@@ -1163,7 +1163,7 @@ body.mk-fs { overflow: hidden; }
           <button type="button" class="sr-ft-tool sr-ft-tool--icon" id="zoomOut" aria-label="Zoom out"><span data-icon="zoomout" data-size="15" data-sw="2.2"></span><span class="cap" aria-hidden="true">Zoom out</span></button>
           <span class="sr-ft-zoomval" id="zoomVal" aria-hidden="true">100%</span>
           <button type="button" class="sr-ft-tool sr-ft-tool--icon" id="zoomIn" aria-label="Zoom in"><span data-icon="zoomin" data-size="15" data-sw="2.2"></span><span class="cap" aria-hidden="true">Zoom in</span></button>
-          <button type="button" class="sr-ft-tool" id="zoomFit" aria-label="Fit the whole tree"><span data-icon="fit" data-size="14" data-sw="2.2"></span><span class="t">Fit</span><span class="cap" aria-hidden="true">Fit</span></button>
+          <button type="button" class="sr-ft-tool" id="zoomFit" aria-label="Fit the tree to the box"><span data-icon="fit" data-size="14" data-sw="2.2"></span><span class="t">Fit</span><span class="cap" aria-hidden="true">Fit</span></button>
         </span>
         <span class="sr-ft-tablebar mk-hidden" id="tableTools">
           <label class="sr-ctl-label sr-ft-label" for="sortSel">Sort</label>
@@ -1923,13 +1923,13 @@ function assignSlots() {
   T.total = s; T.slotNode = map;
 }
 const usableH = () => T.M.boxH - T.M.headH - T.M.padTop - T.M.padBot;
-/* Fit is a true fit: the whole drawn tree inside the box, always. Where the
-   orders do not each get a line, level of detail does what it does anywhere
-   (a run of small orders is one count). */
-const kFit = () => Math.min(T.M.kMax, usableH() / Math.max(1, T.total));
-/* The still tier's still is not the fit: it is the tree from its top at one
-   line per order (or the fit, where that is larger), cut by its box. */
-const stillK = () => Math.min(T.M.kMax, Math.max(usableH() / Math.max(1, T.total), MODEL.orders.length * T.M.L / Math.max(1, T.total)));
+/* The floor (2026-12-01, family-tree-unseen-branches design-spec section 9):
+   the tree never draws below one line per row, so the least pitch is one
+   line, every row is a name, and nothing folds into a count or a dot. The
+   name kFit is kept for the least pitch; it is no longer a fit. */
+const kFit = () => Math.min(T.M.kMax, T.M.L);
+/* The still: the orders only, one line each, from the top, cut by its box. */
+const stillK = () => T.M.L;
 /* The view, kept (schema 11.3). The anchor is the node whose row holds the
    top of the box, with its ancestors, so it means the same place in either
    form and after a filter; a node no longer drawn falls back to its nearest
@@ -2134,7 +2134,7 @@ function render() {
   const lo = kFit(), { kMax } = T.M;
   /* With the whole classification open the fit is under half a percent of full zoom; the readout never says 0%. */
   $('zoomVal').textContent = Math.max(1, Math.round(k / kMax * 100)) + '%';
-  $('zoomOut').disabled = k <= lo + 0.01; $('zoomIn').disabled = k >= kMax - 0.01; $('zoomFit').disabled = k <= lo + 0.01 && box.scrollTop < 1;
+  $('zoomOut').disabled = k <= lo + 0.01; $('zoomIn').disabled = k >= kMax - 0.01; $('zoomFit').disabled = !T.M.preview && fitIsNoop();
 }
 let raf = 0;
 const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); };
@@ -2143,9 +2143,26 @@ box.addEventListener('scroll', schedule, { passive: true });
 /* ── Tree actions ── */
 const visH = () => T.M.boxH - T.M.headH;
 function centerOn(first, slots) { const c = T.M.padTop + (first + slots / 2) * T.k; box.scrollTop = Math.max(0, c - visH() / 2); }
-function fit() { assignSlots(); T.k = 0; setK(kFit()); box.scrollTop = 0; render(); }
+/* Fit closes levels: the tree opened to the deepest level (orders, families,
+   genera, species) whose rows all fit the box at one line each, the orders
+   when even those do not fit, spread up to full size where there is room,
+   from the top. The selection is kept and not shown, as after Collapse all. */
+function fitLevel() {
+  const keep = T.exp; let best = null;
+  for (let d = 0; d <= 3; d++) {
+    const exp = new Set(); for (const [id, n] of MODEL.byId) if (n.kids && n.level < d) exp.add(id);
+    T.exp = exp; assignSlots();
+    if (d > 0 && T.total * T.M.L > usableH() + 0.5) break;
+    best = { exp, k: clamp(usableH() / Math.max(1, T.total), T.M.L, T.M.kMax) };
+  }
+  T.exp = keep; assignSlots(); return best;
+}
+function fitIsNoop() { const f = fitLevel(); if (box.scrollTop >= 1 || Math.abs(T.k - f.k) > 0.01 * T.M.kMax + 0.5 || f.exp.size !== T.exp.size) return false; for (const id of f.exp) if (!T.exp.has(id)) return false; return true; }
+function fit() { const f = fitLevel(); T.exp = f.exp; assignSlots(); T.k = f.k; T.atFit = false; sizePlane(); box.scrollTop = 0; render(); renderReadout(false); }
 function zoomStep(dir, anchorY) { setK(T.k * (dir > 0 ? 1.5 : 1 / 1.5), anchorY); render(); }
-function focusSpan(first, slots) { setK(usableH() / Math.max(1, slots)); centerOn(first, slots); render(); }
+/* Focus: the branch at the most compact readable pitch that fits it; where it
+   cannot fit, one line per row with its first row at the top of the box. */
+function focusSpan(first, slots) { setK(usableH() / Math.max(1, slots)); if (slots * T.k > usableH() + 0.5) box.scrollTop = Math.max(0, T.M.padTop + first * T.k - T.M.padTop); else centerOn(first, slots); render(); }
 function ensureVisible(n) {
   const { padTop, L } = T.M, y0 = padTop + n.first * T.k, y1 = padTop + (n.first + n.slots) * T.k, st = box.scrollTop;
   if (y1 - y0 >= L ? (y1 < st + L || y0 > st + visH() - L) : (y0 < st + L / 2 || y1 > st + visH() - L / 2)) centerOn(n.first, n.slots);
@@ -2179,8 +2196,8 @@ function toggle(n) {
 /* Expand all and Collapse all both land at full zoom from the top, where a
    press on a branch has room to draw what it opens (2026-11-30,
    family-tree-unseen-branches D-99; Expand all used to land at the fit). Fit
-   is the one-press overview of the whole tree. The selection is kept and the
-   tree is not scrolled to it. */
+   closes levels and never shrinks the tree (2026-12-01). The selection is
+   kept and the tree is not scrolled to it. */
 function expandAll(open) { T.exp.clear(); if (open) for (const [id, n] of MODEL.byId) if (n.kids) T.exp.add(id); assignSlots(); T.k = 0; setK(T.M.kMax); box.scrollTop = 0; render(); renderReadout(false); }
 /* The arrival state, at full zoom from the top. Wide: every branch open, so
    the first thing read is species by name. Narrow: orders open to families.
@@ -2340,7 +2357,7 @@ box.addEventListener('pointerdown', wholeIntoView, true);
 box.addEventListener('focus', wholeIntoView);
 
 /* ── The readout ── */
-const restHint = () => (T.k < T.M.L - 0.01 ? 'Where names do not fit, a branch shows as a count. Zoom in, or press a count, to see every name.' : 'Drag to move. Pinch, or hold Ctrl or Command and scroll, to zoom.');
+const restHint = () => 'Drag to move. Pinch, or hold Ctrl or Command and scroll, to zoom.';
 function renderReadout(animate) {
   const ro = $('readout'), n = T.active ? MODEL.byId.get(T.active) : null, media = MODEL.mediaShown;
   const eyebrow = t => `<p class="sr-ft-eyebrow">${t}</p>`;
@@ -2434,7 +2451,7 @@ function layoutTree() {
   if (colhead._form !== T.form) { colhead._form = T.form; colhead._w = 0; }
   assignSlots();
   /* The still's view is derived and never written to the tab's view. */
-  if (still) { T.k = stillK(); sizePlane(); box.scrollTop = 0; box.scrollLeft = 0; render(); return; }
+  if (still) { const keepExp = T.exp, keepActive = T.active; T.exp = new Set(); T.active = null; assignSlots(); T.k = stillK(); sizePlane(); box.scrollTop = 0; box.scrollLeft = 0; render(); T.exp = keepExp; T.active = keepActive; return; }
   T.k = T.view.atFit ? kFit() : clamp(T.view.zoom * T.M.kMax, kFit(), T.M.kMax); T.atFit = T.view.atFit;
   sizePlane(); restoreView(); render(); renderReadout(false);
 }
