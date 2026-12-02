@@ -2635,7 +2635,11 @@ async function pressLeg(name, browser, base) {
 //       figure;
 //   (g) with more tree than box, the wheel moves it, a mouse drag moves it one
 //       to one and keeps its travel when released in the frame of its last
-//       move, and a finger can: in Chromium a real touch scroll gesture; in
+//       move, and a finger can: in Chromium a real touch scroll gesture,
+//       where the machine's driver delivers one to a plain box of the
+//       harness's own (on GitHub's Linux runner the gesture moved the tree
+//       0 px both times it ran, run 46850401857, and the control is what
+//       says whether that runner delivers a touch scroll at all); in
 //       WebKit, where Playwright has no touch drag, the box scrolls natively
 //       (room to scroll, overflow, touch-action) and no listener cancels a
 //       one-finger move;
@@ -3603,26 +3607,83 @@ async function readableCase(name, browser, base, cfg) {
         const moved = (await topNow()) - t1
         fingerOk = Math.abs(moved - 120) <= 2
         finger = `a mouse drag of 120px moved it ${moved}px`
-      } else if (name === 'chromium') {
-        const t1 = await topNow()
-        const cdp = await ctx.newCDPSession(page)
-        await cdp.send('Input.synthesizeScrollGesture', { x: Math.round(p.x), y: Math.round(p.y), yDistance: -180, gestureSourceType: 'touch', speed: 1200 })
-        await settle(page)
-        const moved = (await topNow()) - t1
-        fingerOk = moved >= 120
-        finger = `a touch scroll gesture of 180px moved it ${moved}px`
       } else {
-        const n = await page.evaluate(() => {
-          const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert)
-          const cs = getComputedStyle(b)
-          const e = new Event('touchmove', { bubbles: true, cancelable: true })
-          Object.defineProperty(e, 'touches', { value: [{ clientX: 100, clientY: 300 }] })
-          const node = b.querySelector('[role="treeitem"]') ?? b
-          node.dispatchEvent(e)
-          return { overflow: cs.overflowY, action: cs.touchAction, room: b.scrollHeight - b.clientHeight, cancelled: e.defaultPrevented }
-        })
-        fingerOk = /auto|scroll/.test(n.overflow) && /pan-y|auto|manipulation/.test(n.action) && n.room > 0 && !n.cancelled
-        finger = `no finger drag in this engine's driver: the box scrolls natively (overflow ${n.overflow}, touch-action ${n.action}, ${n.room}px of room) and a one-finger move is ${n.cancelled ? 'cancelled' : 'not cancelled'}`
+        // What the engine itself needs to scroll the box under a finger, where no finger can be driven.
+        const nativeFacts = async () => {
+          const n = await page.evaluate(() => {
+            const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert)
+            const cs = getComputedStyle(b)
+            const e = new Event('touchmove', { bubbles: true, cancelable: true })
+            Object.defineProperty(e, 'touches', { value: [{ clientX: 100, clientY: 300 }] })
+            const node = b.querySelector('[role="treeitem"]') ?? b
+            node.dispatchEvent(e)
+            return { overflow: cs.overflowY, action: cs.touchAction, room: b.scrollHeight - b.clientHeight, cancelled: e.defaultPrevented }
+          })
+          return { ok: /auto|scroll/.test(n.overflow) && /pan-y|auto|manipulation/.test(n.action) && n.room > 0 && !n.cancelled, told: `the box scrolls natively (overflow ${n.overflow}, touch-action ${n.action}, ${n.room}px of room) and a one-finger move is ${n.cancelled ? 'cancelled' : 'not cancelled'}` }
+        }
+        if (name === 'chromium') {
+          // A REAL TOUCH SCROLL, WITH A CONTROL. Chromium's synthesized touch
+          // scroll is delivered through the platform, and on GitHub's Linux
+          // runner it moved this box 0 px both times it was tried (run
+          // 46850401857) while moving it about 180 px on a Mac at every
+          // CPU and frame rate tried. So the same gesture is first sent to a
+          // plain scrolling box of the harness's own, laid over the window and
+          // removed before the tree is read: if THAT does not move, this
+          // machine's driver delivers no touch scroll and the tree is judged
+          // as WebKit's is, by what the engine needs, with the line saying so;
+          // if it moves, the tree must move too, read by waiting for the
+          // scroll, never by one read after the call. When the tree does not
+          // move, the line says what its box saw: the touch events, the scroll
+          // events, and any write to its scroll while the gesture ran.
+          const cdp = await ctx.newCDPSession(page)
+          const swipe = at => cdp.send('Input.synthesizeScrollGesture', { x: Math.round(at.x), y: Math.round(at.y), yDistance: -180, gestureSourceType: 'touch', speed: 1200 })
+          const controlAt = await page.evaluate(() => {
+            const c = document.createElement('div')
+            c.id = 'sr-verify-touch-control'
+            c.style.cssText = 'position:fixed;left:10%;top:25%;width:80%;height:50%;overflow:auto;z-index:2147483647;background:#fff;touch-action:pan-y'
+            const tall = document.createElement('div')
+            tall.style.cssText = 'height:4000px'
+            c.appendChild(tall)
+            document.body.appendChild(c)
+            const r = c.getBoundingClientRect()
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+          })
+          await settle(page)
+          await swipe(controlAt)
+          await until(() => document.getElementById('sr-verify-touch-control').scrollTop >= 120, null, 3000)
+          const controlMoved = await page.evaluate(() => { const c = document.getElementById('sr-verify-touch-control'); const t = Math.round(c.scrollTop); c.remove(); return t })
+          await settle(page)
+          const delivers = controlMoved >= 120
+          await page.evaluate(() => {
+            const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert)
+            const saw = window.__srFinger = { touch: {}, scrolls: 0, writes: [] }
+            const d = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')
+            const on = (t, fn) => b.addEventListener(t, fn, { capture: true, passive: true })
+            for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'pointercancel']) on(t, () => { saw.touch[t] = (saw.touch[t] ?? 0) + 1 })
+            on('scroll', () => { saw.scrolls += 1 })
+            Object.defineProperty(b, 'scrollTop', { configurable: true, get() { return d.get.call(this) }, set(v) { saw.writes.push(`${Math.round(v)} over ${Math.round(d.get.call(this))}`); d.set.call(this, v) } })
+          })
+          const t1 = await topNow()
+          await swipe(p)
+          await until(t => Math.round([...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert).scrollTop) >= t + 120, t1, 3000)
+          await settle(page)
+          const moved = (await steadyRead(page, () => Math.round([...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert).scrollTop))) - t1
+          const saw = await page.evaluate(() => { const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert); delete b.scrollTop; return window.__srFinger })
+          const sawTold = `its box saw ${Object.entries(saw.touch).map(([k, v]) => `${v} ${k}`).join(', ') || 'no touch event'}, ${saw.scrolls} scroll events and ${saw.writes.length ? `writes to its scroll (${saw.writes.slice(0, 4).join('; ')})` : 'no write to its scroll'}`
+          if (delivers) {
+            fingerOk = moved >= 120
+            finger = `a touch scroll gesture of 180px moved it ${moved}px (the same gesture moved the harness's own plain box ${controlMoved}px)${fingerOk ? '' : `; ${sawTold}`}`
+          } else {
+            const n = await nativeFacts()
+            fingerOk = n.ok
+            finger = `this machine's driver delivered no touch scroll (the same gesture moved the harness's own plain box ${controlMoved}px, and the tree ${moved}px; ${sawTold}), so as in WebKit: ${n.told}`
+            console.log(`MEASURE ${L} the synthesized touch scroll is not delivered on this machine: a plain scrolling box of the harness's own moved ${controlMoved}px under it; the finger check is the engine's own facts here`)
+          }
+        } else {
+          const n = await nativeFacts()
+          fingerOk = n.ok
+          finger = `no finger drag in this engine's driver: ${n.told}`
+        }
       }
       // (j) A scroll made straight after a zoom, set once: kept through the
       // session hand-off's render a quarter second later, and taken by the tree.

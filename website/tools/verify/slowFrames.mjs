@@ -81,6 +81,37 @@ function parseSlow(raw) {
 /** The rehearsal's delay in milliseconds, 0 when it is off. */
 export const SLOW_MS = parseSlow(process.env.SR_VERIFY_SLOW_MS)
 
+// THE SECOND SWITCH: SR_VERIFY_CPU_THROTTLE, Chromium only. The delay above
+// holds back frame callbacks and nothing else, so the page's own work still
+// runs at this Mac's speed; a shared runner is slower at that too, and a check
+// can lose to it in a way no frame delay shows. This asks Chromium to slow the
+// page's main thread by a whole factor (DevTools' Emulation.setCPUThrottlingRate),
+// in every page of every context a harness opens. Unset, empty, 0 or 1 is off.
+// Digits only, 2 to 20; anything else stops the harness. WebKit has no such
+// control, so a harness run in WebKit with this set runs at full speed there
+// and its banner says so.
+//
+// WHAT IT IS FOR, AND ITS LIMITS. It was added to chase run 46850401857, where
+// a synthesized touch scroll moved the Family Tree 0 px on GitHub's runner,
+// and it did NOT reproduce that: at factors 4, 6, 10 and 20, with and without
+// frames 300 ms late, the tree moved its 180 px on this Mac every time. So it
+// is a tool for looking, not a rehearsal a build owes, until a failure is
+// found that it reproduces. It slows the page's main thread only: scrolling
+// and other work the engine does off that thread keep their pace. And unlike
+// the frame delay it has no proof line: nothing in a page says how fast its
+// thread would have run, so the banner states what was asked for.
+const MAX_CPU = 20
+function parseCpu(raw) {
+  if (raw === undefined || raw === '') return 1
+  const n = /^[0-9]+$/.test(raw) ? Number(raw) : NaN
+  if (!Number.isInteger(n) || n < 0 || n > MAX_CPU) {
+    throw new Error(`SR_VERIFY_CPU_THROTTLE must be a whole number from 0 to ${MAX_CPU}, written in digits only; it was ${JSON.stringify(raw)}`)
+  }
+  return Math.max(1, n)
+}
+/** The factor Chromium's main thread is slowed by, 1 when it is off. */
+export const CPU_RATE = parseCpu(process.env.SR_VERIFY_CPU_THROTTLE)
+
 /** The init script that delays every frame callback in a page by `ms`. */
 export function slowFramesScript(ms) {
   // Once per window: `setContent` runs a context's init scripts again in the
@@ -120,23 +151,32 @@ function timerPolled(page) {
   return page
 }
 
-function slowBrowser(browser) {
+/** A page as the rehearsal wants it: the main thread slowed where the engine can, and waits on a timer under the frame delay. */
+async function rehearsed(page, engine) {
+  if (CPU_RATE > 1 && engine === 'chromium') {
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setCPUThrottlingRate', { rate: CPU_RATE })
+  }
+  return SLOW_MS > 0 ? timerPolled(page) : page
+}
+
+function slowBrowser(browser, engine) {
   const content = slowFramesScript(SLOW_MS)
   const newContext = browser.newContext.bind(browser)
   const newPage = browser.newPage.bind(browser)
   browser.newContext = async (...args) => {
     const ctx = await newContext(...args)
-    await ctx.addInitScript({ content })
+    if (SLOW_MS > 0) await ctx.addInitScript({ content })
     const ctxNewPage = ctx.newPage.bind(ctx)
-    ctx.newPage = async (...a) => timerPolled(await ctxNewPage(...a))
+    ctx.newPage = async (...a) => rehearsed(await ctxNewPage(...a), engine)
     return ctx
   }
   // A page made straight from the browser owns a context of its own; the
   // script reaches it from its first navigation on.
   browser.newPage = async (...args) => {
     const page = await newPage(...args)
-    await page.context().addInitScript({ content })
-    return timerPolled(page)
+    if (SLOW_MS > 0) await page.context().addInitScript({ content })
+    return rehearsed(page, engine)
   }
   return browser
 }
@@ -148,12 +188,12 @@ function slowBrowser(browser) {
  *   const { chromium, webkit } = slowPlaywright(requirePlaywright())
  */
 export function slowPlaywright(pw) {
-  if (SLOW_MS === 0) return pw
+  if (SLOW_MS === 0 && CPU_RATE === 1) return pw
   for (const name of ['chromium', 'webkit', 'firefox']) {
     const type = pw[name]
     if (!type || type.__srSlow) continue
     const launch = type.launch.bind(type)
-    type.launch = async (...args) => slowBrowser(await launch(...args))
+    type.launch = async (...args) => slowBrowser(await launch(...args), name)
     type.__srSlow = true
   }
   return pw
@@ -161,7 +201,10 @@ export function slowPlaywright(pw) {
 
 /** The line a harness prints when the rehearsal is on, or null. */
 export function slowBanner() {
-  return SLOW_MS === 0 ? null : `MEASURE slow frames: every frame callback in every page runs ${SLOW_MS} ms after it is asked for (SR_VERIFY_SLOW_MS)`
+  const frames = SLOW_MS === 0 ? null : `every frame callback in every page runs ${SLOW_MS} ms after it is asked for (SR_VERIFY_SLOW_MS)`
+  const cpu = CPU_RATE === 1 ? null : `Chromium's main thread runs ${CPU_RATE} times slower in every page (SR_VERIFY_CPU_THROTTLE; WebKit has no such control and runs at full speed)`
+  if (frames === null && cpu === null) return null
+  return `MEASURE slow ${frames === null ? 'machine' : 'frames'}: ${[frames, cpu].filter(Boolean).join('; ')}`
 }
 
 /**
