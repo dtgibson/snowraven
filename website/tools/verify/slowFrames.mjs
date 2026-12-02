@@ -15,8 +15,9 @@
 // whole milliseconds. Unset, empty or 0 is off, and a harness then runs exactly
 // as it did before this file existed. `run.mjs` spawns each harness with its
 // own environment, so the variable reaches every harness it runs. Anything else
-// that is not a whole number from 0 to 5000 stops the harness rather than
-// running it at full speed under a name that says it was slowed.
+// that is not a whole number from 0 to 5000, written in digits only, stops the
+// harness rather than running it at full speed under a name that says it was
+// slowed; a value of spaces is one of those.
 //
 // WHAT IS DELAYED: `requestAnimationFrame`. Each callback is handed to the
 // engine's own `requestAnimationFrame` SR_VERIFY_SLOW_MS after it was asked
@@ -63,11 +64,16 @@ const MAX_MS = 5000
 /** How often a `waitForFunction` with no `polling` of its own checks under the rehearsal: about a frame. */
 const WAIT_POLL_MS = 16
 
+// Digits only. `Number()` reads a string of spaces as 0, so a value that was
+// only spaces switched the rehearsal off without a word, and it reads forms
+// nobody means here ("3e2", "0x10", " 300 "); each of those is refused, loudly,
+// as any other value that is not a whole number in range is.
+// `frontend/src/lib/verifySlowFrames.test.ts` holds the accepted and refused sets.
 function parseSlow(raw) {
   if (raw === undefined || raw === '') return 0
-  const n = Number(raw)
+  const n = /^[0-9]+$/.test(raw) ? Number(raw) : NaN
   if (!Number.isInteger(n) || n < 0 || n > MAX_MS) {
-    throw new Error(`SR_VERIFY_SLOW_MS must be a whole number of milliseconds from 0 to ${MAX_MS}; it was ${JSON.stringify(raw)}`)
+    throw new Error(`SR_VERIFY_SLOW_MS must be a whole number of milliseconds from 0 to ${MAX_MS}, written in digits only; it was ${JSON.stringify(raw)}`)
   }
   return n
 }
