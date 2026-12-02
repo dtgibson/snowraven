@@ -91,9 +91,10 @@
 //      14 the set-back look as drawn in both themes, with color taken away;
 //      15 the estimated page height against ESTIMATE_TOLERANCE in each form
 //      and the Find reveal of the last species; 16 the tree's mounted marks
-//      (after Expand all at its landing, then from Fit across a zoom sweep),
-//      its place across the toggle, its reveal, the phone path's two reveals
-//      and the phone still's name. Legs 16 and 17 read a place or a count
+//      (after Expand all at its landing, then at each zoom step down to one
+//      line per row across the tree, then after Fit), its place across the
+//      toggle, its reveal, the phone path's two reveals and the phone still's
+//      name. Legs 16 and 17 read a place or a count
 //      only once what the step before it makes is drawn (the tree's plane,
 //      the tree drawn at a scroll it has taken, the switch turned) and the
 //      reading is steady across 300 ms (900 ms for the place across the
@@ -130,14 +131,30 @@
 //      the zoom Reset gives with the first node in the box and the box at its
 //      top, the mounted marks under the clamp; two presses on the first
 //      order's name (active from a press before Expand all) each add or remove
-//      drawn names and each act on the mark pressed; Fit after it holds the
-//      whole drawn tree in the box. Then, at a phone in landscape with the
+//      drawn names and each act on the mark pressed; Fit after it closes
+//      levels, so the drawn tree is inside the box or only orders are open
+//      (design-spec 9.2). Then, at a phone in landscape with the
 //      tree in the page, the box cut at the window's top or bottom edge, a
 //      press on the name nearest the cut reaches that name and selects it.
 //      Broken: Fit pressed straight after Expand all (1.0.79's landing) and
 //      the page scrolled as a touch press begins on a box partly out of view
 //      (1.0.79's press). It was also seen red, unforced, against 1.0.79's
 //      own build.
+//  18. THE TREE IS ALWAYS READABLE (family-tree-unseen-branches design-spec 9
+//      and 9.11; D-112), the third device report's case: after EVERY way into a
+//      zoom (Zoom out pressed to its limit, the minus key held, Ctrl and
+//      Command with the wheel, both pinches, Fit, the zero key, Focus on the
+//      largest order, a filter change, rotation, full screen in and out, the
+//      table and back, and on three of the six cases Names, the text size, the
+//      option, the three landings and every branch open across the tree) the
+//      rows are a line apart or more, no count and no dot exists, and the box
+//      holds named rows; a tap on an arrow changes the names drawn and a tap
+//      on a name draws the active look and fills the readout; Fit closes
+//      levels; no two enabled zoom presses show one figure; a drag moves a
+//      tree taller than its box; and the phone still is orders only, the same
+//      picture whatever was done in full screen. The leg's own comment lists
+//      what is not driven by real input. Broken: the old folding put back, and
+//      nine more under `--break18=`.
 //
 // Lines starting `MEASURE` are the readings recorded in the run's evidence. The
 // run declares how many configurations each leg measures and fails on a short
@@ -148,7 +165,7 @@
 // names untruncated, the rows' built form forced back, the family name held to
 // the 48px column the old threshold left it and the hovered second name to the
 // gray's old value, under 4.5:1 on the hover fill; for legs 11 to 17, the
-// defects listed with them) and
+// defects listed with them; for leg 18, the old folding put back) and
 // must then see a failure in EVERY leg, so the harness is shown able to see
 // what it guards.
 //
@@ -203,13 +220,14 @@
 // moved here, where `run.mjs` picks it up. It still finds the shared helpers
 // from either place:
 //
-//   node website/tools/verify/verify-family-tree.mjs [dist] [--expect-broken] [--legs=1,2,3,4,5,6,7,8,9,10]
+//   node website/tools/verify/verify-family-tree.mjs [dist] [--expect-broken] [--legs=1,2,3,4,5,6,7,8,9,10] [--break18=fold]
 
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadavg } from 'node:os'
+import { createRequire } from 'node:module'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const VERIFY = existsSync(join(HERE, 'serveDist.mjs')) ? HERE : resolve(HERE, '../../../website/tools/verify')
@@ -218,17 +236,19 @@ const { serveDist } = await import(pathToFileURL(join(VERIFY, 'serveDist.mjs')).
 const { requirePlaywright } = await import(pathToFileURL(join(VERIFY, 'playwright.mjs')).href)
 const { dismissWelcome } = await import(pathToFileURL(join(VERIFY, 'dismissWelcome.mjs')).href)
 const { slowPlaywright, slowBanner, slowProof, SLOW_MS } = await import(pathToFileURL(join(VERIFY, 'slowFrames.mjs')).href)
+/** Reads a screenshot's pixels (leg 18's ink reading), from website/tools' own dependency. */
+const sharp = createRequire(join(VERIFY, 'playwright.mjs'))('sharp')
 
 // SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
 // (`slowFrames.mjs`); unset, the run is unchanged.
 const { chromium, webkit } = slowPlaywright(requirePlaywright())
 const DIST = resolve(process.argv.slice(2).find(a => !a.startsWith('--')) ?? process.env.SR_VERIFY_DIST ?? join(ROOT, 'frontend/dist'))
 const MODE = process.argv.includes('--expect-broken') ? 'broken' : 'fixed'
-// `--legs=1,3` runs only those legs (a development aid; the gate runs all seventeen).
-const LEGS_RUN = (process.argv.find(a => a.startsWith('--legs=')) ?? '--legs=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17').slice(7).split(',').map(Number)
+// `--legs=1,3` runs only those legs (a development aid; the gate runs all eighteen).
+const LEGS_RUN = (process.argv.find(a => a.startsWith('--legs=')) ?? '--legs=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18').slice(7).split(',').map(Number)
 // A list naming no leg ran nothing and read "0 checks ... all green".
-if (LEGS_RUN.some(n => !Number.isInteger(n) || n < 1 || n > 17)) {
-  console.error(`--legs names legs 1 to 17, comma-separated; it read ${JSON.stringify(process.argv.find(a => a.startsWith('--legs=')))}`)
+if (LEGS_RUN.some(n => !Number.isInteger(n) || n < 1 || n > 18)) {
+  console.error(`--legs names legs 1 to 18, comma-separated; it read ${JSON.stringify(process.argv.find(a => a.startsWith('--legs=')))}`)
   process.exit(2)
 }
 /** Asked to measure in the stack's first face: a page that draws another fails. */
@@ -389,8 +409,8 @@ const BREAK_FAMILY = '.sr-ft-fname { max-width: 48px !important; } .sr-ft-fname 
 // -- Measurement ---------------------------------------------------------------
 
 const failures = []
-const legFailures = Array(17).fill(0)
-const legMeasured = Array(17).fill(0)
+const legFailures = Array(18).fill(0)
+const legMeasured = Array(18).fill(0)
 function check(leg, name, ok, detail = '') {
   legMeasured[leg - 1]++
   if (!ok) legFailures[leg - 1]++
@@ -590,7 +610,7 @@ async function focusLeg(name, browser, base) {
     await showView(page, 'Tree')
     await page.waitForSelector('[role="tree"] [role="treeitem"]')
     const bar = page.getByRole('toolbar', { name: 'View tools' })
-    for (const tool of ['Zoom in', 'Zoom out', 'Fit the whole tree', 'Zoom in']) {
+    for (const tool of ['Zoom in', 'Zoom out', FIT_NAME, 'Zoom in']) {
       const r = await pressToLimit(page, bar, tool)
       check(1, `${name} desktop ${tool} keeps focus at its limit`, r.reached && r.focusOn && !r.native && r.zoomSame,
         `reached ${r.reached}, focus ${r.focus}, native disabled ${r.native}, zoom ${r.zoom}`)
@@ -603,7 +623,7 @@ async function focusLeg(name, browser, base) {
     await showView(page, 'Tree')
     await openFullScreen(page)
     const bar = page.locator('.sr-ft-host.sr-map-fs-panel').getByRole('toolbar', { name: 'View tools' })
-    for (const tool of ['Zoom in', 'Zoom out', 'Fit the whole tree', 'Zoom in']) {
+    for (const tool of ['Zoom in', 'Zoom out', FIT_NAME, 'Zoom in']) {
       const r = await pressToLimit(page, bar, tool)
       check(1, `${name} phone full screen ${tool} keeps focus at its limit`, r.reached && r.focusOn && !r.native && r.zoomSame,
         `reached ${r.reached}, focus ${r.focus}, native disabled ${r.native}, zoom ${r.zoom}`)
@@ -1399,6 +1419,8 @@ const HANDFUL_ML = [ML_LINES[0], ...HANDFUL.map(([cn, sci], i) =>
   [String(614000000 + i), 'Photo', q(cn), q(sci), ML_TEMPLATE_REST.replace('S9000000000', `S9${String(800000000 + i).padStart(9, '0')}`)].join(','))].join('\n') + '\n'
 const COPY_SRC = readFileSync(join(ROOT, 'frontend/src/lib/familyTreeCopy.ts'), 'utf8')
 const REST_LABEL = /export const REST_OF_TREE_LABEL = '([^']+)'/.exec(COPY_SRC)[1]
+/** The Fit control's accessible name, read from the copy module, never typed in here. */
+const FIT_NAME = /export const FIT_LABEL = '([^']+)'/.exec(COPY_SRC)[1]
 const OPEN_TREE = /export const OPEN_TREE_LABEL = '([^']+)'/.exec(COPY_SRC)[1]
 const OFF_WORD = `N${/const PHRASE_TAIL = '([^']+)'/.exec(COPY_SRC)[1]}`
 const STILL_SUFFIX = /\$\{offList \? '([^']+)' : ''\}/.exec(COPY_SRC)[1]
@@ -1915,7 +1937,7 @@ async function lookLeg(name, browser, base) {
         `active set-back ring ${offActive.ring} fill ${offActive.fill}, on-list ${onActive.ring} ${onActive.fill}; ${act.n} active and lineage labels, worst ${act.worst}`)
       // QA-11's grayscale half in the tree's other states: at Fit, at full zoom, in the outline form, in the still.
       const states = [
-        ['at Fit', async () => { await page.locator('.sr-ft-tools').getByRole('button', { name: 'Fit the whole tree', exact: true }).click({ force: true }) }],
+        ['at Fit', async () => { await page.locator('.sr-ft-tools').getByRole('button', { name: FIT_NAME, exact: true }).click({ force: true }) }],
         ['at full zoom', async () => { const z = page.locator('.sr-ft-tools').getByRole('button', { name: 'Zoom in', exact: true }); for (let i = 0; i < 14 && await z.isEnabled() && (await z.getAttribute('aria-disabled')) !== 'true'; i++) await z.click() }],
         ['in the outline form', async () => { await page.setViewportSize({ width: 700, height: 900 }) }],
         ['in the still', async () => { await page.setViewportSize({ width: 390, height: 844 }) }],
@@ -1925,33 +1947,28 @@ async function lookLeg(name, browser, base) {
         await page.waitForTimeout(500)
         const t = await page.evaluate(TOLD_APART)
         check(14, `${name} set-back look ${label}, ${theme}: told apart with color taken away`, t.ok,
-          `labels ${t.onN} on-list and ${t.offN} set-back, luminance between them ${t.ratio}; counts ${t.onB} on-list and ${t.offB} set-back, ${t.dashedB} of those dashed; ${t.dashed} dashed set-back branches`)
+          `labels ${t.onN} on-list and ${t.offN} set-back, luminance between them ${t.ratio}; ${t.dashed} dashed set-back branches`)
       }
       await page.setViewportSize({ width: 1440, height: 900 })
     } finally { await ctx.close() }
   }
 }
 /** With color taken away: a set-back taxon of the tree is still told apart.
- *  A node label by its luminance against an on-list label (1.3:1 or more); a
- *  count the level of detail merged by its dashed edge, which on-list counts
- *  lack; and the dashed branches. */
+ *  A node label by its luminance against an on-list label (1.3:1 or more),
+ *  and the dashed branches. (Until the always-readable change a count the
+ *  level of detail merged was told apart by a dashed edge; no count is drawn.) */
 const TOLD_APART = () => {
   const lum = c => { const [r, g, b] = (c.match(/[\d.]+/g) ?? []).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
   const vis = e => e.getClientRects().length > 0
   const q = sel => [...document.querySelectorAll(`#panel-family-tree ${sel}`)].filter(vis)
   const onN = q('.sr-ft-node:not(.is-off):not(.is-active):not(.is-path) .sr-ft-nm'), offN = q('.sr-ft-node.is-off:not(.is-active):not(.is-path) .sr-ft-nm')
-  const onB = q('.sr-ft-bundle:not(.is-off)'), offB = q('.sr-ft-bundle.is-off')
   let ratio = null
   if (onN.length && offN.length) {
     const [x, y] = [lum(getComputedStyle(onN[0]).color), lum(getComputedStyle(offN[0]).color)].sort((p, r) => r - p)
     ratio = Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100
   }
-  const dashedB = offB.filter(b => getComputedStyle(b).borderTopStyle === 'dashed').length
-  const solidOnB = onB.filter(b => getComputedStyle(b).borderTopStyle !== 'dashed').length
   const dashed = [...document.querySelectorAll('#panel-family-tree .sr-ft-edges :is(.e-line-off, .e-path-off)')].filter(p => (p.getAttribute('d') ?? '') !== '' && getComputedStyle(p).strokeDasharray !== 'none').length
-  const nodesOk = offN.length === 0 || (ratio !== null && ratio >= 1.3)
-  const bundlesOk = dashedB === offB.length && solidOnB === onB.length
-  return { ok: (offN.length + offB.length) > 0 && nodesOk && bundlesOk, onN: onN.length, offN: offN.length, onB: onB.length, offB: offB.length, ratio, dashedB, dashed }
+  return { ok: offN.length > 0 && ratio !== null && ratio >= 1.3, onN: onN.length, offN: offN.length, ratio, dashed }
 }
 
 // Leg 15 -------------------------------------------------------------------------
@@ -2073,9 +2090,10 @@ async function estimateLeg(name, browser, base) {
 
 // Leg 16 -------------------------------------------------------------------------
 // THE TREE WITH THE OPTION (QA-39, QA-16, QA-17, QA-26): the mounted marks never
-// exceed the layout's own clamp at arrival, after the tree's Expand all, across
-// a zoom-and-scroll sweep and across the toggle both ways, at the handful and
-// at every species; an on-list leaf made active keeps its offset in the box
+// exceed the layout's own clamp at arrival, after the tree's Expand all, at
+// each zoom step down to one line per row across the tree with every branch
+// open (the most rows a box holds), after Fit and across the toggle both ways,
+// at the handful and at every species; an on-list leaf made active keeps its offset in the box
 // within one pixel across the toggle on and off; a Find reveal of an off-list
 // species in the tree makes it the active node, in view; on the phone tier the
 // still's name gains the copy module's suffix with the option on and not off;
@@ -2084,7 +2102,7 @@ async function estimateLeg(name, browser, base) {
 // chosen after the still has drawn (QA-26, D-81). Broken: the box scrolled
 // after each toggle; the phone path has its own, a choice on the still
 // swallowed while full screen opens.
-const MOUNTED = () => document.querySelectorAll('#panel-family-tree .sr-ft-box :is(.sr-ft-node, .sr-ft-bundle)').length
+const MOUNTED = () => document.querySelectorAll('#panel-family-tree .sr-ft-box [data-n]').length
 const ACTIVE = () => {
   // The live box: the still's own box is inert and drawn beside it on a phone.
   const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(b => !b.inert && b.getClientRects().length > 0)
@@ -2177,7 +2195,10 @@ async function treeLeg(name, browser, base) {
       await sw.click()
       const t2 = top === null ? null : await placeAfter(false, top.name)
       const noActive = await page.evaluate(() => !document.querySelector('#panel-family-tree .sr-ft-box')?.getAttribute('aria-activedescendant'))
-      check(16, `${name} the tree keeps its place across the toggle on and off with no active node (case 2)`, set > 0 && want > 0 && held === want && top !== null && noActive && t1 !== null && t2 !== null && Math.abs(t1 - top.top) <= 1 && Math.abs(t2 - top.top) <= 1,
+      // Since the diagram writes the box's scroll only when the view moves it
+      // (D-108's reversal), the first set is taken at any frame rate: a second
+      // set means a render threw the first back.
+      check(16, `${name} the tree keeps its place across the toggle on and off with no active node (case 2)`, set === 1 && want > 0 && held === want && top !== null && noActive && t1 !== null && t2 !== null && Math.abs(t1 - top.top) <= 1 && Math.abs(t2 - top.top) <= 1,
         `the box scrolled to ${want}px, taken ${set > 0 ? `on set ${set} of ${SCROLL_SETS}` : `on none of ${SCROLL_SETS} sets`}, and held ${held}px; ${top?.name} at ${top?.top}px, then ${t1}px, then ${t2}px; no active node ${noActive}`)
     } finally { await ctx.close() }
   }
@@ -2281,7 +2302,8 @@ async function setTreeScroll(page, frac, { drawn = true } = {}) {
   let want = 0
   for (let set = 1; set <= SCROLL_SETS; set++) {
     want = await page.evaluate(f => {
-      const b = document.querySelector('#panel-family-tree .sr-ft-box')
+      // The live box: on a phone in full screen the still's own box is inert.
+      const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0) ?? document.querySelector('#panel-family-tree .sr-ft-box')
       const from = Math.round(b.scrollTop)
       window.__ftScrollFramed = false
       // The page's own (delayed, with the rehearsal on) frame callbacks, which
@@ -2292,7 +2314,7 @@ async function setTreeScroll(page, frac, { drawn = true } = {}) {
       return Math.round(b.scrollTop)
     }, frac)
     const got = await page.waitForFunction(([want, drawn]) => {
-      const box = document.querySelector('#panel-family-tree .sr-ft-box')
+      const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0) ?? document.querySelector('#panel-family-tree .sr-ft-box')
       if (Math.abs(box.scrollTop - want) > 1) return 'back'
       if (!drawn) return window.__ftScrollFramed ? 'taken' : false
       const b = box.getBoundingClientRect()
@@ -2336,8 +2358,8 @@ async function steadyActive(page) {
 async function mountedSweep(name, label, page) {
   // Each read waits for the state its press makes to be drawn, never a fixed
   // pause: the tree drawn before the first (its first box has no plane), every
-  // drawn branch open after Expand all, the fit after Fit, a new pitch after
-  // each Zoom in, the box at its new offset, and the option's set-back marks
+  // drawn branch open after Expand all, a new pitch after each Zoom out, the
+  // box at its new offset, Fit at its limit, and the option's set-back marks
   // present or gone.
   const tool = n => page.locator('.sr-ft-tools').getByRole('button', { name: n, exact: true })
   const reads = []
@@ -2348,30 +2370,40 @@ async function mountedSweep(name, label, page) {
   await read()
   await tool('Expand all').click()
   await until(() => [...document.querySelectorAll('#panel-family-tree .sr-ft-box [role="treeitem"][aria-expanded]')].every(e => e.getAttribute('aria-expanded') === 'true'))
-  // Expand all lands at full zoom from the top (FR-46); Fit then takes the
-  // sweep to the fit, so it still zooms in from there step by step.
-  await read()
-  await tool('Fit the whole tree').click()
-  await until(() => document.querySelector('#panel-family-tree .sr-ft-tools [aria-label="Zoom out"]')?.getAttribute('aria-disabled') === 'true')
+  // Expand all lands at full zoom from the top (FR-46). The tree never draws
+  // under one line per row (design-spec 9.1), so the most a box can hold is
+  // every branch open at that floor: the sweep zooms out to it a press at a
+  // time and reads across the tree at each step.
   await read()
   // A scroll set here is written back if a render commits before the tree
-  // takes it, as case 2's was: with frame callbacks 300 ms late none of the
-  // six held, the zoom's own 250 ms session hand-off landing first. So each is
-  // set through `setTreeScroll` (taken by frames: a zoomed-in place can hold
-  // no whole row) and the sweep prints how many reads held the place set. A
-  // read where the tree holds the box still reads the clamp, so the check
-  // does not turn on it.
+  // takes it, as case 2's was, so each is set through `setTreeScroll` (taken
+  // by frames: a place can hold no whole row) and the sweep prints how many
+  // reads held the place set. A read where the tree holds the box still reads
+  // the clamp, so the check does not turn on it.
   let held = 0
   let sets = 0
-  for (let i = 0; i < 6; i++) {
-    const h = await planeH()
-    await tool('Zoom in').click()
-    await until(h => (document.querySelector('#panel-family-tree .sr-ft-plane')?.style.height ?? '') !== h, h)
-    const { want, set } = await setTreeScroll(page, i / 6, { drawn: false })
-    sets += set || SCROLL_SETS
-    await read()
-    if (await page.evaluate(y => Math.abs(document.querySelector('#panel-family-tree .sr-ft-box').scrollTop - y) <= 1, want)) held++
+  let places = 0
+  const across = async () => {
+    for (const frac of [0, 1 / 4, 2 / 4, 3 / 4]) {
+      const { want, set } = await setTreeScroll(page, frac, { drawn: false })
+      sets += set || SCROLL_SETS
+      places++
+      await read()
+      if (await page.evaluate(y => Math.abs(document.querySelector('#panel-family-tree .sr-ft-box').scrollTop - y) <= 1, want)) held++
+    }
   }
+  await across()
+  for (let i = 0; i < 4 && (await tool('Zoom out').getAttribute('aria-disabled')) !== 'true'; i++) {
+    const h = await planeH()
+    await tool('Zoom out').click()
+    await until(h => (document.querySelector('#panel-family-tree .sr-ft-plane')?.style.height ?? '') !== h, h)
+    await across()
+  }
+  const floor = (await tool('Zoom out').getAttribute('aria-disabled')) === 'true'
+  // Fit closes levels (design-spec 9.2): read once it is at its limit.
+  await tool(FIT_NAME).click({ force: true })
+  await until(n => document.querySelector(`#panel-family-tree .sr-ft-tools [aria-label="${n}"]`)?.getAttribute('aria-disabled') === 'true', FIT_NAME)
+  await read()
   // The option's change is drawn in the commit that turns the switch (a
   // relayout, FR-18), so the switch's own state is the observable.
   const sw = page.getByRole('switch', { name: REST_LABEL })
@@ -2384,8 +2416,9 @@ async function mountedSweep(name, label, page) {
   await toggled()
   await toggled()
   const most = Math.max(...reads)
-  check(16, `${name} the tree's mounted marks stay under the clamp, ${label}`, most <= MOUNTED_MAX && Math.min(...reads) > 0, `most ${most} of ${MOUNTED_MAX} across ${reads.length} states`)
-  return `${most} (${reads.join(', ')}; ${held} of 6 zoom reads at the scroll set, in ${sets} sets)`
+  const folded = await page.evaluate(() => document.querySelectorAll('#panel-family-tree :is(.sr-ft-bundle, [data-last], .e-dot, .e-dot-off)').length)
+  check(16, `${name} the tree's mounted marks stay under the clamp with no row folded, ${label}`, most <= MOUNTED_MAX && Math.min(...reads) > 0 && floor && folded === 0, `most ${most} of ${MOUNTED_MAX} across ${reads.length} states, down to one line per row ${floor}, ${folded} counts or dots`)
+  return `${most} (${reads.join(', ')}; ${held} of ${places} reads at the scroll set, in ${sets} sets)`
 }
 
 // Leg 17 -------------------------------------------------------------------------
@@ -2396,7 +2429,8 @@ async function mountedSweep(name, label, page) {
 // the box at its top and the mounted marks under the clamp; two presses on the
 // first order's name (made active before Expand all, so each press opens or
 // closes it) each add or remove drawn names and each act on the mark pressed;
-// Fit after it holds the whole drawn tree inside the box. Then, at a phone in
+// Fit after it closes levels: the drawn tree inside the box, or only orders
+// open, from the top, with Fit at its limit (design-spec 9.2). Then, at a phone in
 // landscape with the tree in the page and its box cut at the window's top or
 // bottom edge, presses on the name nearest the cut each reach that name and
 // select it (FR-47: the page used to scroll under the finger as the press
@@ -2405,7 +2439,7 @@ async function mountedSweep(name, label, page) {
 // begins on a box partly out of view (1.0.79's press).
 const BREAK_PRESS = `document.addEventListener('click', e => {
   if (e.target instanceof Element && e.target.closest('.sr-ft-tools [aria-label="Expand all"]'))
-    setTimeout(() => document.querySelector('.sr-ft-tools [aria-label="Fit the whole tree"]')?.click(), 0)
+    setTimeout(() => document.querySelector('.sr-ft-tools [aria-label=${JSON.stringify(FIT_NAME)}]')?.click(), 0)
 }, true)
 document.addEventListener('pointerdown', e => {
   const box = e.target instanceof Element ? e.target.closest('.sr-ft-box') : null
@@ -2415,15 +2449,15 @@ document.addEventListener('pointerdown', e => {
 }, true)`
 /** The mark under each pointerdown and each click, read off the event's own target. */
 const PRESS_LOG = `window.__ftPress = { down: null, click: null }
-{ const mark = t => { const m = t instanceof Element ? t.closest('[data-n]') : null; return m ? (m.classList.contains('sr-ft-bundle') ? 'count ' : '') + m.getAttribute('data-n') : 'none' }
+{ const mark = t => { const m = t instanceof Element ? t.closest('[data-n]') : null; return m ? m.getAttribute('data-n') : 'none' }
   window.addEventListener('pointerdown', e => { window.__ftPress.down = mark(e.target) }, true)
   window.addEventListener('click', e => { window.__ftPress.click = mark(e.target) }, true) }`
-/** The names drawn in the live box's visible part (the phone still's own box is inert), sorted, a count as its text in brackets. */
+/** The names drawn in the live box's visible part (the phone still's own box is inert), sorted. */
 const DRAWN_NAMES = () => {
   const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
   const b = box.getBoundingClientRect()
-  return [...box.querySelectorAll('.sr-ft-node, .sr-ft-bundle')].filter(e => { const r = e.getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom && r.height > 0 })
-    .map(e => (e.classList.contains('sr-ft-bundle') ? `[${e.textContent}]` : (e.querySelector('.sr-ft-nm')?.textContent ?? ''))).sort().join('|')
+  return [...box.querySelectorAll('.sr-ft-node')].filter(e => { const r = e.getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom && r.height > 0 })
+    .map(e => e.querySelector('.sr-ft-nm')?.textContent ?? '').sort().join('|')
 }
 /** The tree's first order in the live box: its mark, label, the point of its name, and whether it sits in the box at its top. */
 const FIRST_ORDER = () => {
@@ -2438,14 +2472,18 @@ const FIRST_ORDER = () => {
     inBox: r.top >= b.top + head - 1 && r.bottom <= b.bottom,
   }
 }
-/** Where the live box sits: the zoom readout, its scroll, its mounted marks, and whether the plane lies inside it. */
+/** Where the live box sits: the zoom readout, its scroll, its mounted marks, whether the plane lies inside it, whether only orders are open, and whether Fit is at its limit. */
 const LANDING = () => {
   const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
   const plane = box.querySelector('.sr-ft-plane').getBoundingClientRect(), b = box.getBoundingClientRect()
+  const items = [...box.querySelectorAll('[role="treeitem"]')]
   return {
     zoom: document.querySelector('#panel-family-tree .sr-ft-zoomval')?.textContent ?? null, top: Math.round(box.scrollTop),
-    mounted: box.querySelectorAll('.sr-ft-node, .sr-ft-bundle').length,
+    mounted: box.querySelectorAll('[data-n]').length,
     planeInBox: plane.top >= b.top - 1 && plane.bottom <= b.top + box.clientHeight + 1, over: Math.round(plane.bottom - (b.top + box.clientHeight)),
+    ordersOnly: items.length > 0 && items.every(e => e.getAttribute('aria-level') === '1' && e.getAttribute('aria-expanded') !== 'true'),
+    fitOff: [...document.querySelectorAll('#panel-family-tree .sr-ft-tools .sr-ft-tool')].some(t => t.getAttribute('aria-disabled') === 'true' && t.querySelector('.t')?.textContent === 'Fit'),
+    folded: document.querySelectorAll('#panel-family-tree :is(.sr-ft-bundle, [data-last], .e-dot, .e-dot-off)').length,
   }
 }
 const PRESS_CONFIGS = [
@@ -2520,11 +2558,11 @@ async function pressLeg(name, browser, base) {
           p !== null && p.inBox && moved && pr.down === p.n && (!cfg.touch || pr.click === p.n),
           `drawn names ${moved ? 'changed' : 'unchanged'}; pressed ${p?.n}, pointerdown on ${pr.down}, click on ${pr.click}`)
       }
-      await use(tool('Fit the whole tree'))
-      await until(page, () => document.querySelector('#panel-family-tree .sr-ft-tools [aria-label="Zoom out"]')?.getAttribute('aria-disabled') === 'true')
+      await use(tool(FIT_NAME))
+      await until(page, () => [...document.querySelectorAll('#panel-family-tree .sr-ft-tools .sr-ft-tool')].some(t => t.getAttribute('aria-disabled') === 'true' && t.querySelector('.t')?.textContent === 'Fit'))
       const fit = await steadyRead(page, LANDING)
-      check(17, `${name} ${cfg.label}: Fit after Expand all holds the whole drawn tree in the box (QA-47)`, fit.planeInBox && fit.top <= 1 && fit.zoom !== resetZoom,
-        `zoom ${fit.zoom}, the plane ${fit.over}px past the box's foot, box scrolled ${fit.top}px`)
+      check(17, `${name} ${cfg.label}: Fit after Expand all closes levels: the drawn tree inside the box, or only orders open, from the top (QA-47, design-spec 9.2)`, (fit.planeInBox || fit.ordersOnly) && fit.top <= 1 && fit.fitOff && fit.folded === 0,
+        `zoom ${fit.zoom}, the plane ${fit.planeInBox ? 'inside the box' : `${fit.over}px past the box's foot`}, only orders open ${fit.ordersOnly}, box scrolled ${fit.top}px, Fit at its limit ${fit.fitOff}, ${fit.folded} counts or dots`)
       rows.push(`${cfg.label}: Expand all at ${land.zoom} (Reset ${resetZoom}), ${land.mounted} marks; presses ${seen.join(', ')}; Fit ${fit.zoom}`)
     } finally { await ctx.close() }
   }
@@ -2570,6 +2608,960 @@ async function pressLeg(name, browser, base) {
   console.log(`MEASURE ${name} presses on the tree: ${rows.join('; ')}`)
 }
 
+// Leg 18 -------------------------------------------------------------------------
+// THE TREE IS ALWAYS READABLE (family-tree-unseen-branches design-spec 9 and
+// 9.11; D-112). The third device report on this tree (iPhone and iPad, 1.0.82)
+// was a tree that after Fit was mostly a blank box and seemed dead to taps.
+// Nothing was stuck: under one line per row the tree folded runs of siblings
+// into counts, and 1.0.80 had moved one button's landing and left every other
+// way into that state. So this leg does not go to one button. ONE LIST, the
+// steps of `readableCase`, holds the ways a person reaches a zoom or changes
+// what is open, each by real input where the engine offers it, and after every
+// one the same reading (`R18`) is judged the same way (`judge`):
+//   (a) the pitch, read as the distance between drawn rows, is at least one
+//       line and at most full zoom, and the readout is never under the floor's
+//       share of full zoom (full zoom is measured after Reset, never typed in);
+//   (b) no count and no dot element exists, and every mark is a named item;
+//   (c) named rows drawn inside the box are at least the smaller of the tree's
+//       rows and the rows the box holds at full zoom.
+// And, each by what is DRAWN, never by the state a press sets:
+//   (d) a tap on a branch's arrow changes the names drawn in the box; a tap on
+//       a name gives that row the active fill and ring and fills the readout;
+//   (e) after Fit the tree is inside the box or only orders are open, the box
+//       is at its top, the selection is what it was, Fit is at its limit, and
+//       a second press and the zero key change nothing;
+//   (f) Zoom out is at its limit exactly at one line per row and Zoom in
+//       exactly at full zoom, and no two enabled presses in a row show one
+//       figure;
+//   (g) with more tree than box, the wheel moves it, a mouse drag moves it one
+//       to one and keeps its travel when released in the frame of its last
+//       move, and a finger can: in Chromium a real touch scroll gesture; in
+//       WebKit, where Playwright has no touch drag, the box scrolls natively
+//       (room to scroll, overflow, touch-action) and no listener cancels a
+//       one-finger move;
+//   (h) WHAT IS PAINTED, whatever the DOM says ("not visible" was the user's
+//       word): the box is photographed as drawn and again with the tree's
+//       names hidden, and the pixels that differ are counted (the connector
+//       lines are in both pictures, so a line with no name beside it counts
+//       for nothing). Over the part of the box the tree's rows cover there are
+//       at least MEAN_FLOOR such pixels for each pixel of height, and no band
+//       one full-zoom row tall holds fewer than BAND_FLOOR for each pixel of
+//       its height. THE BANDS ARE THE CHECK THAT TELLS THE OLD FIT APART; a
+//       share of the box does not. Read with this same instrument on the
+//       1.0.82 build at a phone size, the old fit painted 4.9 to 6.0 percent
+//       of the box (its count pills are filled shapes) against 4.9 to 5.6
+//       percent for the readable tree at arrival, while 3 to 6 of its 12
+//       bands held nothing; and its one-pill state painted 1.2 to 1.7
+//       percent, 4.8 to 6.5 pixels a pixel of height, 11 of 12 bands empty.
+//       A share is also a share of the box's WIDTH: every row named, this leg
+//       read 4.9 to 22.4 percent of a phone's box, 2.9 to 9.3 percent of a
+//       tablet's and 1.6 to 6.7 percent of a desktop's (one column of names
+//       in a 1,440 px box). So the floors are in pixels a pixel of height:
+//       this leg's least readings were 19.4 over the rows and 8.2 in a band
+//       in SF, 20.2 and 8.8 in Inter, and each floor is just under half the
+//       smaller. The phone still is read the same way, over the part its
+//       fade leaves whole (28.9 to 34.9 over the rows, 16.8 in a band).
+//       Every case prints its own;
+//   (i) a slow pinch moves: Command with the wheel in steps of 3 from full
+//       zoom reaches one line per row and from there reaches full zoom (each
+//       step is under the 6% the ends snap within, and from the drawn pitch
+//       each snapped back);
+//   (j) a scroll made straight after a zoom is kept through the renders that
+//       follow it (the tab's session hand-off 250 ms later), set once with no
+//       second try. Under the slow-frame rehearsal that is the order of
+//       D-108 and D-110: the render lands before the frame callback that
+//       takes the scroll.
+// Cases: the phone in full screen, a tablet in both orientations, and a
+// desktop in the page and in full screen, by touch and by mouse, in both
+// forms, the three Names states, 100% and 200% text, the option off and on,
+// over a handful, the demo list, every eighth species and every species. The
+// phone in the page is the still: orders only, one line each from the top, no
+// active look, the same picture after arrival, Expand all, Collapse all, Fit
+// and a selection made in full screen.
+//
+// NOT DRIVEN BY REAL INPUT, and said so in each check's line: a two-finger
+// pinch and WebKit's trackpad pinch are events sent to the box (Playwright has
+// neither gesture), so they exercise the tree's own handlers and not the
+// engine's recognition of a pinch; and a WebKit finger drag, as above.
+//
+// Broken (`--expect-broken`, and `--break18=<id>` for one at a time): `fold`,
+// the old folding put back as the user saw it (a count pill in the plane, the
+// names of all but two rows gone); `shrink`, the tree drawn at a third of its
+// pitch; `arrow` and `name`, presses on an arrow and on a name swallowed;
+// `fit`, Fit and the zero key swallowed; `readout`, the zoom figure held at
+// one value; `drag`, the box made unable to scroll; `blank`, every mark left
+// in the DOM and painted clear, which only (h) can see; `sticky`, a wheel
+// step under 6% thrown away as the old snap threw it; `writeback`, the
+// view's older place written to the box on every change to the page, as the
+// diagram's effect did before D-108's reversal.
+const HINT_TEXT = /export const HINT_REST = '([^']+)'/.exec(COPY_SRC)[1]
+/** Strings the always-readable change removed: none may be drawn or titled anywhere in the tab. */
+const REMOVED_STRINGS = ['Where names do not fit', 'press a count', 'Zoom in to this part of the tree', 'Fit the whole tree']
+const BREAK18 = {
+  fold: {
+    css: '#panel-family-tree .sr-ft-box:not([inert]) .sr-ft-plane [role="treeitem"]:nth-of-type(n+5) { display: none !important; }',
+    script: `new MutationObserver(() => {
+  for (const p of document.querySelectorAll('#panel-family-tree .sr-ft-plane')) {
+    if (p.querySelector('.sr-ft-bundle')) continue
+    const b = document.createElement('div')
+    b.className = 'sr-ft-bundle'; b.setAttribute('data-n', '0'); b.setAttribute('data-last', '1'); b.textContent = '45 orders \\u00b7 11,201 species'
+    b.style.cssText = 'position:absolute;left:12px;top:120px'
+    p.appendChild(b)
+  }
+}).observe(document, { subtree: true, childList: true })`,
+  },
+  shrink: { css: '#panel-family-tree .sr-ft-box:not([inert]) .sr-ft-plane { transform: scaleY(0.34); transform-origin: 0 0; }', script: '' },
+  // A press that begins on an arrow is swallowed where it ends (a mouse press ends on the box, which holds the pointer).
+  arrow: { css: '', script: `{ let on = false
+  document.addEventListener('pointerdown', e => { on = e.target instanceof Element && e.target.closest('#panel-family-tree [data-tw]') !== null }, true)
+  for (const t of ['pointerup', 'click']) document.addEventListener(t, e => { if (on && e.target instanceof Element && e.target.closest('#panel-family-tree .sr-ft-box')) e.stopImmediatePropagation() }, true) }` },
+  name: { css: '', script: `for (const t of ['pointerup', 'click']) document.addEventListener(t, e => { if (e.target instanceof Element && e.target.closest('#panel-family-tree .sr-ft-box') && !e.target.closest('[data-tw]')) e.stopImmediatePropagation() }, true)` },
+  fit: {
+    css: '',
+    script: `document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('.sr-ft-tools [aria-label=${JSON.stringify(FIT_NAME)}]')) e.stopImmediatePropagation() }, true)
+document.addEventListener('keydown', e => { if (e.key === '0') e.stopImmediatePropagation() }, true)`,
+  },
+  readout: { css: '', script: `new MutationObserver(() => { for (const z of document.querySelectorAll('#panel-family-tree .sr-ft-zoomval')) if (z.textContent !== '7%') z.textContent = '7%' }).observe(document, { subtree: true, childList: true, characterData: true })` },
+  blank: { css: '#panel-family-tree .sr-ft-box:not([inert]) .sr-ft-plane [data-n] { opacity: 0 !important; }', script: '' },
+  sticky: { css: '', script: `document.addEventListener('wheel', e => { if ((e.ctrlKey || e.metaKey) && Math.abs(e.deltaY) < 6 && e.target instanceof Element && e.target.closest('#panel-family-tree .sr-ft-box')) { e.preventDefault(); e.stopImmediatePropagation() } }, { capture: true, passive: false })` },
+  writeback: {
+    css: '',
+    script: `(() => {
+  const box = () => [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+  // A mouse drag's release puts the box back to the middle of its travel, as the render it made did.
+  let down = null
+  document.addEventListener('pointerdown', e => { const b = box(); if (b && e.pointerType === 'mouse' && e.target instanceof Element && b.contains(e.target)) down = b.scrollTop }, true)
+  document.addEventListener('pointerup', () => { const b = box(); if (b && down !== null) { const from = down, to = b.scrollTop; down = null; setTimeout(() => { b.scrollTop = (from + to) / 2 }, 0) } }, true)
+  // A scroll made in the half second after Zoom in is thrown back a quarter second later, as the session hand-off's render did.
+  let until = 0, at = 0
+  document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('.sr-ft-tools [aria-label="Zoom in"]')) { until = performance.now() + 500; setTimeout(() => { at = box()?.scrollTop ?? 0 }, 0) } }, true)
+  document.addEventListener('scroll', e => { const b = box(); if (b && e.target === b && performance.now() < until) setTimeout(() => { b.scrollTop = at }, 250) }, true)
+})()`,
+  },
+  drag: { css: '#panel-family-tree .sr-ft-box:not([inert]) { overflow: hidden !important; touch-action: none !important; }', script: `document.addEventListener('wheel', e => { if (e.target instanceof Element && e.target.closest('#panel-family-tree .sr-ft-box')) e.preventDefault() }, { capture: true, passive: false })
+document.addEventListener('touchmove', e => { if (e.target instanceof Element && e.target.closest('#panel-family-tree .sr-ft-box')) e.preventDefault() }, { capture: true, passive: false })` },
+}
+const BREAK18_ASK = (process.argv.find(a => a.startsWith('--break18=')) ?? '--break18=fold').slice(10)
+if (!Object.hasOwn(BREAK18, BREAK18_ASK)) {
+  console.error(`--break18 names one of ${Object.keys(BREAK18).join(', ')}; it read ${JSON.stringify(BREAK18_ASK)}`)
+  process.exit(2)
+}
+
+/** What the live tree draws, read off the drawing. `full` is the pitch at
+ *  full zoom for the metrics in force, measured after Reset (0 before it is). */
+const R18 = () => {
+  const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+  if (!box) return null
+  const r2 = v => Math.round(v * 100) / 100
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const outline = box.getAttribute('data-form') === 'outline'
+  const line = (outline ? 1.375 : 1.125) * rem
+  const b = box.getBoundingClientRect()
+  const head = box.querySelector('.sr-ft-colhead')?.getBoundingClientRect().height ?? 0
+  const top = b.top + head, bottom = b.top + box.clientHeight
+  const plane = box.querySelector('.sr-ft-plane')
+  if (!plane) return null
+  const shown = e => { const r = e.getBoundingClientRect(); return r.height > 0 && r.width > 0 }
+  // The marks that own a row: every item in the outline; a species or a closed branch in the columns form.
+  const owners = [...box.querySelectorAll(outline ? '[role="treeitem"]' : '.sr-ft-node--s, [role="treeitem"][aria-expanded="false"]')].filter(shown)
+  const mids = owners.map(e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2 }).sort((x, y) => x - y)
+  const gaps = []
+  for (let i = 1; i < mids.length; i++) gaps.push(mids[i] - mids[i - 1])
+  gaps.sort((x, y) => x - y)
+  const pitch = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null
+  const padTop = 0.5 * rem, padBot = 0.75 * rem
+  const planeH = plane.getBoundingClientRect().height
+  const rows = pitch ? Math.max(1, Math.round((planeH - padTop - padBot) / pitch)) : Math.max(1, owners.length)
+  // A named row inside the box: its middle in the box, its name real text at the body size, drawn a readable height.
+  const named = owners.filter(e => {
+    const r = e.getBoundingClientRect(), c = r.top + r.height / 2
+    const nm = e.querySelector('.sr-ft-nm')
+    if (c < top - 0.5 || c > bottom + 0.5 || nm === null || (nm.textContent ?? '').trim() === '') return false
+    return nm.getBoundingClientRect().height >= 0.6 * rem && parseFloat(getComputedStyle(nm).fontSize) >= 0.8 * rem
+  })
+  const inBox = owners.map(e => e.getBoundingClientRect()).filter(r => r.top >= top - 1 && r.bottom <= bottom + 1).sort((x, y) => x.top - y.top)
+  const tool = n => document.querySelector(`#panel-family-tree .sr-ft-tools [aria-label="${n}"]`)
+  const off = n => tool(n)?.getAttribute('aria-disabled') === 'true'
+  const items = [...box.querySelectorAll('[role="treeitem"]')].filter(shown)
+  const ad = box.getAttribute('aria-activedescendant')
+  const act = box.querySelector('.sr-ft-node.is-active')
+  const ar = act?.getBoundingClientRect()
+  const ro = document.querySelector('#panel-family-tree .sr-ft-readout')
+  return {
+    form: outline ? 'outline' : 'columns', rem, line: r2(line), pitch: pitch === null ? null : r2(pitch), least: gaps.length ? r2(gaps[0]) : null, rows,
+    named: named.length, usable: r2(box.clientHeight - head - padTop - padBot), boxH: box.clientHeight,
+    folded: document.querySelectorAll('#panel-family-tree :is(.sr-ft-bundle, [data-last], .e-dot, .e-dot-off)').length + box.querySelectorAll('[data-n]:not([role="treeitem"])').length,
+    unnamed: items.filter(e => (e.querySelector('.sr-ft-nm')?.textContent ?? '').trim() === '').length,
+    mounted: box.querySelectorAll('[data-n]').length,
+    zoom: document.querySelector('#panel-family-tree .sr-ft-zoomval')?.textContent ?? null,
+    outOff: off('Zoom out'), inOff: off('Zoom in'), fitOff: [...document.querySelectorAll('#panel-family-tree .sr-ft-tools .sr-ft-tool')].some(t => t.getAttribute('aria-disabled') === 'true' && t.querySelector('.t')?.textContent === 'Fit'),
+    native: [...document.querySelectorAll('#panel-family-tree .sr-ft-tools .sr-ft-tool')].filter(t => t.disabled).length,
+    top: Math.round(box.scrollTop), room: Math.round(box.scrollHeight - box.clientHeight),
+    planeInBox: head + planeH <= box.clientHeight + 1,
+    levels: [...new Set(items.map(e => e.getAttribute('aria-level')))].sort().join(''),
+    ordersOnly: items.length > 0 && items.every(e => e.getAttribute('aria-level') === '1' && e.getAttribute('aria-expanded') !== 'true'),
+    open: items.filter(e => e.getAttribute('aria-expanded') === 'true').length,
+    active: ad ? document.getElementById(ad)?.getAttribute('aria-label') ?? null : null,
+    activeInBox: ar ? ar.bottom > top && ar.top < bottom : false,
+    firstRowTop: inBox.length ? r2(inBox[0].top - top) : null,
+    readout: ro?.querySelector('.sr-ft-ro-name, .sr-birdname-text, .sr-birdname-link')?.textContent ?? null,
+    hint: ro?.querySelector('.sr-ft-ro-rest.ro-detail')?.textContent ?? null,
+  }
+}
+/** What the tree's names must paint (h): over the part of the box the rows
+ *  cover, this many pixels for each pixel of height; and in every band of it
+ *  one full-zoom row tall, this many. Each is half the least this leg read on
+ *  the build that introduced it (19.4 and 8.2: the MEASURE lines print them). */
+const MEAN_FLOOR = 9
+const BAND_FLOOR = 4
+const INK_CSS = '[data-ft18-empty] #panel-family-tree .sr-ft-plane [data-n] { visibility: hidden !important; }'
+/** What the tree's names paint in its box: the box photographed as drawn and
+ *  with the tree's marks hidden (lines, lanes, header and background stay),
+ *  the pixels that differ counted over the whole box and in bands one
+ *  full-zoom row tall. `covered` is the part of the box the tree's rows reach. */
+async function inkOf(page, full, still = false) {
+  const g = await page.evaluate(still => {
+    // The live box; or the phone still's own, which is inert and fades out over its last 3.5rem where it is cut.
+    const box = still ? document.querySelector('#panel-family-tree .sr-ft-boxwrap.is-still .sr-ft-box') : [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+    if (!box) return null
+    const b = box.getBoundingClientRect()
+    const head = box.querySelector('.sr-ft-colhead')?.getBoundingClientRect().height ?? 0
+    const plane = box.querySelector('.sr-ft-plane').getBoundingClientRect()
+    const top = Math.max(0, Math.ceil(b.top + head)), bottom = Math.min(innerHeight, Math.floor(b.top + box.clientHeight))
+    const left = Math.max(0, Math.ceil(b.left)), right = Math.min(innerWidth, Math.floor(b.left + box.clientWidth))
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const fade = still && box.closest('.sr-ft-boxwrap').classList.contains('is-cut') ? 3.5 * rem : 0
+    return { x: left, y: top, width: right - left, height: bottom - top, rowsEnd: Math.min(bottom - fade, plane.bottom - 0.75 * rem) - top, rowsStart: Math.max(top, plane.top + 0.5 * rem) - top }
+  }, still)
+  if (g === null || g.width <= 0 || g.height <= 0) return null
+  const clip = { x: g.x, y: g.y, width: g.width, height: g.height }
+  const raw = async () => (await sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer({ resolveWithObject: true }))
+  const a = await raw()
+  await page.evaluate(() => document.documentElement.setAttribute('data-ft18-empty', ''))
+  const e = await raw()
+  await page.evaluate(() => document.documentElement.removeAttribute('data-ft18-empty'))
+  const w = a.info.width, h = a.info.height
+  const scale = h / g.height
+  const perRow = new Array(h).fill(0)
+  let diff = 0
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 3
+      if (Math.abs(a.data[i] - e.data[i]) + Math.abs(a.data[i + 1] - e.data[i + 1]) + Math.abs(a.data[i + 2] - e.data[i + 2]) > 24) { diff++; perRow[y]++ }
+    }
+  }
+  // Bands one full-zoom row tall, over the part of the box the rows cover.
+  const band = Math.max(8, Math.round(full * scale))
+  const y0 = Math.max(0, Math.ceil(g.rowsStart * scale)), y1 = Math.min(h, Math.floor(g.rowsEnd * scale))
+  const bands = []
+  for (let y = y0; y + band <= y1; y += band) { let n = 0; for (let j = y; j < y + band; j++) n += perRow[j]; bands.push(n / band) }
+  let inRows = 0
+  for (let y = y0; y < y1; y++) inRows += perRow[y]
+  return {
+    share: diff / (w * h), covered: Math.max(0, y1 - y0) / h, width: Math.round(w / scale),
+    mean: y1 > y0 ? Math.round((inRows / (y1 - y0) / scale) * 10) / 10 : 0,
+    bands: bands.length, leastBand: bands.length ? Math.round((Math.min(...bands) / scale) * 10) / 10 : null,
+  }
+}
+/** What is wrong with what is painted; empty when it holds. */
+function judgeInk(ink) {
+  if (ink === null) return ['the box could not be photographed']
+  const p = []
+  if (ink.mean < MEAN_FLOOR) p.push(`the names paint ${ink.mean} pixels a pixel of height over the rows (${(100 * ink.share).toFixed(1)}% of the ${ink.width}px box), under ${MEAN_FLOOR}`)
+  if (ink.leastBand !== null && ink.leastBand < BAND_FLOOR) p.push(`a band of the box over the tree's rows holds ${ink.leastBand} painted pixels a pixel of height, under ${BAND_FLOOR}`)
+  return p
+}
+/** What is wrong with a reading against (a), (b) and (c); empty when it holds. */
+function judge(r, full) {
+  if (r === null) return ['no live tree was drawn']
+  const p = []
+  const share = Math.round((r.line / full) * 100)
+  if (r.pitch !== null && r.pitch < r.line - 0.5) p.push(`rows ${r.pitch}px apart, under one line (${r.line}px)`)
+  if (r.least !== null && r.least < r.line - 0.5) p.push(`two names ${r.least}px apart, under one line (${r.line}px)`)
+  if (r.pitch !== null && r.pitch > full + 0.5) p.push(`rows ${r.pitch}px apart, over full zoom (${full}px)`)
+  const z = parseInt(r.zoom ?? '', 10)
+  if (!(z >= share && z <= 100)) p.push(`the readout ${r.zoom}, outside ${share}% to 100%`)
+  if (r.folded > 0) p.push(`${r.folded} count or dot elements`)
+  if (r.unnamed > 0) p.push(`${r.unnamed} marks with no name`)
+  const need = Math.min(r.rows, Math.floor(r.usable / full))
+  if (r.named < need) p.push(`${r.named} named rows in the box, under ${need}`)
+  return p
+}
+/** Two tree items' accessible names name one node: the level and the leading name agree (a set-back state adds words after them). */
+const sameNode = (a, b) => typeof a === 'string' && typeof b === 'string' && a.split(', ').slice(0, 2).join(', ') === b.split(', ').slice(0, 2).join(', ')
+const told = (r, full) => (r === null ? 'no live tree' : `${r.form}, pitch ${r.pitch}px (a line ${r.line}px, full ${full}px), readout ${r.zoom}, ${r.named} named rows in the box of ${r.rows}, ${r.folded} counts or dots, ${r.mounted} mounted`)
+const atFloor = (r, full) => r !== null && r.pitch !== null && Math.abs(r.pitch - r.line) <= 0.5 && r.zoom === `${Math.round((r.line / full) * 100)}%`
+
+/** The order of each species of the asset, and each order's species in a roster. */
+const ORDER_OF = (() => {
+  const fam = JSON.parse(readFileSync(join(ROOT, 'frontend/src/assets/ebird-families.json'), 'utf8'))
+  const m = new Map()
+  for (const [order, , families] of fam.orders) for (const [, , , , genera] of families) for (const [, list] of genera) for (let i = 0; i < list.length; i += 2) if (typeof list[i] === 'string') m.set(list[i], order)
+  return m
+})()
+/** The largest order a roster holds (the option off), or of the whole asset (on): its scientific name. */
+function largestOrder(names, on) {
+  const n = new Map()
+  for (const cn of on ? ORDER_OF.keys() : names) { const o = ORDER_OF.get(cn); if (o) n.set(o, (n.get(o) ?? 0) + 1) }
+  return [...n].sort((a, b) => b[1] - a[1])[0]
+}
+/** A CSV's rows as cells, quoted cells (commas and line breaks inside them) read whole. */
+function csvRows(csv) {
+  const rows = []
+  let row = [], cell = '', quoted = false
+  for (let i = 0; i < csv.length; i++) {
+    const ch = csv[i]
+    if (quoted) {
+      if (ch === '"' && csv[i + 1] === '"') { cell += '"'; i++ } else if (ch === '"') quoted = false; else cell += ch
+    } else if (ch === '"') quoted = true
+    else if (ch === ',') { row.push(cell); cell = '' } else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = '' } else if (ch !== '\r') cell += ch
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row) }
+  return rows
+}
+const namesOfCsv = csv => { const rows = csvRows(csv); const i = rows[0].indexOf('Common Name'); return rows.slice(1).map(r => r[i]).filter(Boolean) }
+/** A species of the roster and a year the roster has in which it was not seen: choosing that year removes it. */
+function goneUnderYear(csv) {
+  const years = new Map()
+  const rows = csvRows(csv)
+  const iName = rows[0].indexOf('Common Name'), iDate = rows[0].indexOf('Date')
+  for (const c of rows.slice(1)) {
+    if (!ORDER_OF.has(c[iName]) || !/^\d{4}-/.test(c[iDate] ?? '')) continue
+    const y = c[iDate].slice(0, 4)
+    years.set(c[iName], (years.get(c[iName]) ?? new Set()).add(y))
+  }
+  const all = new Set([...years.values()].flatMap(s => [...s]))
+  for (const [name, ys] of years) {
+    const other = [...all].sort().find(y => !ys.has(y))
+    if (other) return { name, year: other }
+  }
+  throw new Error('every species of this roster is seen in every one of its years')
+}
+
+/** The handful with a year of its own for each species, so a Year choice takes one off the list. */
+const HANDFUL_YEARS_CSV = HANDFUL_CSV.split('\n').map((l, i) => (i === 0 ? l : l.replace('2024-01-03', `20${17 + i}-01-03`))).join('\n')
+const READABLE_CASES = [
+  { label: 'phone full screen, every species, the option on, Both', viewport: { width: 390, height: 844 }, touch: true, csv: () => FIVE_CSV, on: true, names: 'Both', scale: 1, all: true },
+  { label: 'phone full screen, the demo list, the option off, Common, 200% text', viewport: { width: 390, height: 844 }, touch: true, csv: () => DEMO_CSV, on: false, names: 'Common', scale: 2, all: false },
+  { label: 'tablet portrait, a handful, the option on, Scientific', viewport: { width: 820, height: 1180 }, touch: true, csv: () => HANDFUL_YEARS_CSV, on: true, names: 'Scientific', scale: 1, all: false },
+  { label: 'tablet landscape, every species, the option off, Both', viewport: { width: 1180, height: 820 }, touch: true, csv: () => FIVE_CSV, on: false, names: 'Both', scale: 1, all: true },
+  { label: 'desktop in the page, every eighth species, the option off, Common', viewport: { width: 1440, height: 900 }, touch: false, csv: () => CSV, on: false, names: 'Common', scale: 1, all: true },
+  { label: 'desktop full screen, the demo list, the option on, Both', viewport: { width: 1440, height: 900 }, touch: false, csv: () => DEMO_CSV, on: true, names: 'Both', scale: 1, fullScreen: true, all: false },
+]
+/** Checks a case makes: the ways into a zoom that every case runs, and the relayouts and the sweep the `all` cases add. */
+const READABLE_EVERY = 14
+const READABLE_MORE = 6
+const STILL_STATES = ['arrival', 'Expand all', 'Collapse all', 'Fit', 'a selection made in full screen']
+const STILL_ROSTERS = [['every species, the option on', () => FIVE_CSV, true], ['the demo list, the option off', () => DEMO_CSV, false]]
+
+async function readableCase(name, browser, base, cfg) {
+  const broke = MODE === 'broken' ? BREAK18[BREAK18_ASK] : { css: '', script: '' }
+  const csv = cfg.csv()
+  const phone = cfg.viewport.width <= 640
+  const { ctx, page } = await openRest(browser, base, cfg.viewport, { script: `${PRESS_LOG}\n${broke.script}`, css: broke.css, on: cfg.on, view: 'Tree', csv, touch: cfg.touch, scale: cfg.scale })
+  const L = `${name} ${cfg.label}:`
+  const rows = []
+  try {
+    const until = (fn, arg, timeout = 5000) => page.waitForFunction(fn, arg, { timeout }).then(() => true, () => false)
+    const tool = n => page.locator('#panel-family-tree .sr-ft-tools').getByRole('button', { name: n, exact: true })
+    // Forced: a tool at its limit is aria-disabled, which Playwright reads as not enabled, and a press on it is still a press.
+    const use = loc => (cfg.touch ? loc.tap({ force: true }) : loc.click({ force: true }))
+    const read = () => steadyRead(page, R18)
+    const zoomNow = () => page.evaluate(() => document.querySelector('#panel-family-tree .sr-ft-zoomval')?.textContent ?? null)
+    const names = n => page.locator('#panel-family-tree .sr-ft-namesseg').getByRole('button', { name: n, exact: true })
+    const live = () => page.waitForSelector('#panel-family-tree .sr-ft-box:not([inert]) .sr-ft-plane .sr-ft-node', { timeout: 60_000 })
+    const panelOpen = () => page.evaluate(() => !!document.querySelector('#panel-family-tree .sr-ft-host.sr-map-fs-panel'))
+    const stillShown = () => page.evaluate(() => !!document.querySelector('#panel-family-tree .sr-ft-boxwrap.is-still'))
+    /** The live tree where this case reads it: the still pressed open, full
+     *  screen entered where the case is full screen, or the page's box brought
+     *  to the window's middle. */
+    const toLive = async () => {
+      await page.waitForSelector('#panel-family-tree .sr-ft-box .sr-ft-plane .sr-ft-node', { timeout: 60_000 })
+      if (await stillShown()) {
+        await page.locator('#panel-family-tree .sr-ft-boxwrap.is-still').scrollIntoViewIfNeeded()
+        await page.locator('#panel-family-tree .sr-ft-boxwrap.is-still').tap()
+        await page.waitForSelector('#panel-family-tree .sr-ft-host.sr-map-fs-panel .sr-ft-box:not([inert]) .sr-ft-plane .sr-ft-node')
+      } else if (!(await panelOpen())) {
+        if (cfg.fullScreen) {
+          await page.getByRole('button', { name: 'Enter fullscreen' }).click()
+          await page.waitForSelector('#panel-family-tree .sr-ft-host.sr-map-fs-panel')
+        } else await page.evaluate(() => document.querySelector('#panel-family-tree .sr-ft-box').scrollIntoView({ block: 'center' }))
+      }
+      await live()
+    }
+    /** A control outside the full-screen panel (Names, the option, Year, the
+     *  view switch): the panel is left, and the tree brought back after. */
+    const outside = async fn => {
+      if (await panelOpen()) {
+        await page.getByRole('button', { name: 'Exit fullscreen' }).first().click()
+        await page.waitForSelector('#panel-family-tree .sr-ft-host.sr-map-fs-panel', { state: 'detached' })
+      }
+      await fn()
+      await toLive()
+    }
+    const reset = async () => {
+      await use(tool('Reset the tree'))
+      await until(() => document.querySelector('#panel-family-tree .sr-ft-zoomval')?.textContent === '100%' && [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert)?.scrollTop === 0)
+    }
+    /** Full zoom's pitch for the metrics in force: the rows' distance after Reset. */
+    const measureFull = async () => { await reset(); return (await read())?.pitch ?? 0 }
+    /** Zoom out pressed until it reads its limit; the figures shown, the first being where it began. */
+    const zoomOutToLimit = async () => {
+      const seen = [await zoomNow()]
+      for (let i = 0; i < 6 && (await tool('Zoom out').getAttribute('aria-disabled')) !== 'true'; i++) {
+        await use(tool('Zoom out'))
+        await until(was => document.querySelector('#panel-family-tree .sr-ft-zoomval')?.textContent !== was, seen[seen.length - 1], 3000)
+        seen.push(await zoomNow())
+      }
+      return seen
+    }
+    const toFloor = async () => { await reset(); await zoomOutToLimit() }
+    const expandAll = async () => {
+      await use(tool('Expand all'))
+      await until(() => { const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert); return b && [...b.querySelectorAll('[role="treeitem"][aria-expanded]')].every(e => e.getAttribute('aria-expanded') === 'true') && document.querySelector('#panel-family-tree .sr-ft-zoomval')?.textContent === '100%' })
+    }
+    const boxPoint = () => page.evaluate(() => { const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + Math.min(b.height, innerHeight - b.top) / 2 } })
+    const focusBox = () => page.evaluate(() => [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert).focus({ preventScroll: true }))
+    const pressAt = async p => {
+      await page.evaluate(() => { window.__ftPress.down = window.__ftPress.click = null })
+      if (cfg.touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y)
+      await until(() => window.__ftPress.click !== null, null, 3000)
+      await settle(page)
+    }
+    /** One way's check: its own condition, the reading judged, and what the box paints where the way ended. */
+    const inks = []
+    const way = async (what, ok, r, full, extra = '') => {
+      const ink = r === null ? null : await inkOf(page, full)
+      if (ink !== null) inks.push(ink)
+      const wrong = [...judge(r, full), ...judgeInk(ink)]
+      check(18, `${L} ${what}`, ok && wrong.length === 0, `${wrong.length ? `${wrong.join('; ')}; ` : ''}${told(r, full)}${ink ? `, names paint ${ink.mean}px a px of height (${(100 * ink.share).toFixed(1)}% of the ${ink.width}px box), least band ${ink.leastBand}` : ''}${extra ? `; ${extra}` : ''}`)
+    }
+    const inkLine = () => (inks.length ? `names paint ${Math.min(...inks.map(i => i.mean))} to ${Math.max(...inks.map(i => i.mean))}px a px of height over the rows (${(100 * Math.min(...inks.map(i => i.share))).toFixed(1)}% to ${(100 * Math.max(...inks.map(i => i.share))).toFixed(1)}% of the ${inks[0].width}px box) across ${inks.length} states, least band ${Math.min(...inks.filter(i => i.leastBand !== null).map(i => i.leastBand))}` : 'no state photographed')
+
+    if (cfg.names !== 'Both') await names(cfg.names).click()
+    await page.addStyleTag({ content: INK_CSS })
+    await toLive()
+    const full = await measureFull()
+    const share = r => `${Math.round((r.line / full) * 100)}%`
+
+    // 1. Zoom out, pressed to its limit and once past it; then Zoom in back (f).
+    {
+      await reset()
+      const out = await zoomOutToLimit()
+      const r = await read()
+      await use(tool('Zoom out'))
+      await settle(page)
+      const past = await zoomNow()
+      const back = [past]
+      for (let i = 0; i < 6 && (await tool('Zoom in').getAttribute('aria-disabled')) !== 'true'; i++) {
+        await use(tool('Zoom in'))
+        await until(was => document.querySelector('#panel-family-tree .sr-ft-zoomval')?.textContent !== was, back[back.length - 1], 3000)
+        back.push(await zoomNow())
+      }
+      const end = await read()
+      const repeats = [...out, ...back.slice(1)].some((z, i, a) => i > 0 && z === a[i - 1] && i !== out.length)
+      await way('Zoom out stops at one line per row, at its limit exactly there, Zoom in at full zoom, and no two enabled presses show one figure',
+        out.length >= 2 && out.length <= 3 && !repeats && atFloor(r, full) && r.outOff && !r.inOff && past === r.zoom && end?.zoom === '100%' && end.inOff && !end.outOff && r.native === 0,
+        r, full, `out ${out.join(' > ')}, a press past the limit ${past}, back in ${back.join(' > ')}; natively disabled tools ${r?.native}`)
+      rows.push(`Zoom out ${out.join(' > ')}`)
+    }
+    // 2. The minus key, held.
+    {
+      await reset()
+      await focusBox()
+      for (let i = 0; i < 8; i++) { await page.keyboard.press('-'); await settle(page) }
+      const r = await read()
+      await way('the minus key held stops at one line per row', atFloor(r, full) && r.outOff, r, full)
+    }
+    // 3. Ctrl with the wheel in large steps, out; then Command with it in a slow pinch's small steps, out and back (i).
+    {
+      await reset()
+      const p = await boxPoint()
+      await page.mouse.move(p.x, p.y)
+      await page.keyboard.down('Control')
+      for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 300); await settle(page) }
+      await page.keyboard.up('Control')
+      const big = await read()
+      await reset()
+      await page.mouse.move(p.x, p.y)
+      await page.keyboard.down('Meta')
+      // Each step is under the 6% the ends snap within, so from the drawn pitch
+      // each would snap back; the range can be as narrow as 79% to 100%, so
+      // "moved" is the pitch off the end it began at, wherever it then is.
+      for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 3)
+      await settle(page)
+      const part = await read()
+      for (let i = 0; i < 60; i++) await page.mouse.wheel(0, 3)
+      await settle(page)
+      const slow = await read()
+      for (let i = 0; i < 10; i++) await page.mouse.wheel(0, -3)
+      await settle(page)
+      const partBack = await read()
+      for (let i = 0; i < 60; i++) await page.mouse.wheel(0, -3)
+      await page.keyboard.up('Meta')
+      await settle(page)
+      const back = await read()
+      const moved = part !== null && part.pitch < full - 0.5 && partBack !== null && partBack.pitch > partBack.line + 0.5
+      await way('Ctrl with the wheel turned out stops at one line per row; a slow pinch (Command with the wheel in steps of 3) moves off full zoom, reaches the floor, moves off it and comes back to full zoom',
+        atFloor(big, full) && moved && atFloor(slow, full) && back?.zoom === '100%' && judge(part, full).length === 0 && judge(partBack, full).length === 0 && judge(big, full).length === 0, slow, full,
+        `ten small steps out: ${part?.zoom}; seventy: ${slow?.zoom}; ten back in: ${partBack?.zoom}; seventy: ${back?.zoom}; large steps: ${big?.zoom}`)
+    }
+    // 4. A two-finger pinch and WebKit's trackpad pinch, out to nothing (events sent to the box).
+    {
+      await reset()
+      await page.evaluate(() => {
+        const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert)
+        const send = (type, pts) => { const e = new Event(type, { bubbles: true, cancelable: true }); Object.defineProperty(e, 'touches', { value: pts.map(([clientX, clientY]) => ({ clientX, clientY })) }); b.dispatchEvent(e) }
+        send('touchstart', [[60, 200], [300, 500]])
+        for (const d of [200, 120, 40, 8, 1]) send('touchmove', [[150, 300], [150 + d, 300 + d]])
+        send('touchend', [])
+      })
+      await settle(page)
+      const pinch = await read()
+      await reset()
+      await page.evaluate(() => {
+        const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert)
+        const send = (type, scale) => { const e = new Event(type, { bubbles: true, cancelable: true }); Object.assign(e, { scale, clientY: b.getBoundingClientRect().top + 80 }); b.dispatchEvent(e) }
+        send('gesturestart', 1)
+        for (const s of [0.7, 0.3, 0.05, 0.0005]) send('gesturechange', s)
+        send('gestureend', 0.0005)
+      })
+      await settle(page)
+      const gesture = await read()
+      await way('a pinch out to nothing stops at one line per row (touch events, then WebKit\'s gesture events, sent to the box)', atFloor(pinch, full) && atFloor(gesture, full), pinch, full, `the gesture events: ${told(gesture, full)}`)
+    }
+    // 5. Fit, with a selection and everything open (e).
+    let fitNames = ''
+    {
+      await reset()
+      const f0 = await page.evaluate(FIRST_ORDER)
+      if (f0 !== null) { await pressAt(f0); await until(() => document.querySelector('#panel-family-tree .sr-ft-box:not([inert]) [role="treeitem"][aria-level="1"][aria-posinset="1"].is-active') !== null) }
+      await expandAll()
+      const before = await read()
+      await use(tool(FIT_NAME))
+      await until(() => [...document.querySelectorAll('#panel-family-tree .sr-ft-tools .sr-ft-tool')].some(t => t.getAttribute('aria-disabled') === 'true' && t.querySelector('.t')?.textContent === 'Fit'))
+      const r = await read()
+      fitNames = await page.evaluate(DRAWN_NAMES)
+      await use(tool(FIT_NAME))
+      await focusBox()
+      await page.keyboard.press('0')
+      await settle(page)
+      const again = await read()
+      const sameNames = (await page.evaluate(DRAWN_NAMES)) === fitNames
+      await way('Fit closes levels: the tree inside the box or only orders open, from the top, the selection kept, Fit at its limit, a second press and zero changing nothing',
+        r !== null && (r.planeInBox || r.ordersOnly) && r.top <= 1 && r.fitOff && r.native === 0 && before?.readout !== null && r.readout === before?.readout && r.active === before?.active && sameNames && again?.zoom === r.zoom && again?.top === r.top,
+        r, full, `the plane inside the box ${r?.planeInBox}, only orders open ${r?.ordersOnly}, levels ${r?.levels}, box scrolled ${r?.top}px, Fit at its limit ${r?.fitOff}, selected ${JSON.stringify(before?.readout)} then ${JSON.stringify(r?.readout)}, a second press and zero left the names ${sameNames ? 'as they were' : 'changed'}`)
+      rows.push(`Fit to levels ${r?.levels} at ${r?.zoom}${r?.planeInBox ? ', inside the box' : ', orders taller than the box'}`)
+    }
+    // 6. The zero key from Collapse all at the floor does what Fit did.
+    {
+      await use(tool('Collapse all'))
+      await until(() => document.querySelector('#panel-family-tree .sr-ft-zoomval')?.textContent === '100%')
+      await zoomOutToLimit()
+      await focusBox()
+      await page.keyboard.press('0')
+      await until(() => [...document.querySelectorAll('#panel-family-tree .sr-ft-tools .sr-ft-tool')].some(t => t.getAttribute('aria-disabled') === 'true' && t.querySelector('.t')?.textContent === 'Fit'), null, 3000)
+      const r = await read()
+      const same = (await page.evaluate(DRAWN_NAMES)) === fitNames
+      await way('the zero key does what Fit does', r !== null && r.fitOff && same && r.top <= 1, r, full, `Fit at its limit ${r?.fitOff}, the names Fit drew ${same ? 'drawn again' : 'not drawn'}`)
+    }
+    // 7. Fit is offered again after a branch opened, a zoom step and a scroll.
+    {
+      const seen = []
+      const fitIs = want => until(w => [...document.querySelectorAll('#panel-family-tree .sr-ft-tools .sr-ft-tool')].some(t => t.getAttribute('aria-disabled') === 'true' && t.querySelector('.t')?.textContent === 'Fit') === w, want, 3000)
+      const arrow = await page.evaluate(() => { const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert); const t = b.querySelector('[role="treeitem"][aria-level="1"] [data-tw]')?.getBoundingClientRect(); return t ? { x: t.left + t.width / 2, y: t.top + t.height / 2 } : null })
+      if (arrow !== null) await pressAt(arrow)
+      seen.push(['a branch opened', await fitIs(false)])
+      await use(tool(FIT_NAME)); await fitIs(true)
+      if ((await tool('Zoom in').getAttribute('aria-disabled')) !== 'true') { await use(tool('Zoom in')); seen.push(['a zoom step', await fitIs(false)]); await use(tool(FIT_NAME)); await fitIs(true) }
+      const room = (await page.evaluate(R18))?.room ?? 0
+      if (room > 40) {
+        const p = await boxPoint()
+        await page.mouse.move(p.x, p.y)
+        await page.mouse.wheel(0, 40)
+        seen.push(['a scroll from the top', await fitIs(false)])
+        await use(tool(FIT_NAME)); await fitIs(true)
+      }
+      const r = await read()
+      await way('Fit is offered again after each change its press would show, and is at its limit after each press', seen.length > 0 && seen.every(s => s[1]) && r?.fitOff === true, r, full, seen.map(s => `${s[0]}: offered ${s[1]}`).join(', '))
+    }
+    // 8. A tap on a branch's arrow at the floor changes the rows drawn in the box (d).
+    {
+      await toFloor()
+      const seen = []
+      let acted = true
+      for (let k = 0; k < 2; k++) {
+        const before = await page.evaluate(DRAWN_NAMES)
+        const t = await page.evaluate(() => {
+          const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert)
+          const e = b.querySelector('[role="treeitem"][aria-level="1"][aria-posinset="1"]')
+          const a = e?.querySelector('[data-tw]')?.getBoundingClientRect()
+          return a ? { n: e.getAttribute('data-n'), open: e.getAttribute('aria-expanded'), x: a.left + a.width / 2, y: a.top + a.height / 2 } : null
+        })
+        if (t === null) { acted = false; break }
+        await pressAt(t)
+        await until(o => [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert)?.querySelector('[role="treeitem"][aria-level="1"][aria-posinset="1"]')?.getAttribute('aria-expanded') !== o, t.open, 3000)
+        const after = await steadyRead(page, DRAWN_NAMES)
+        const press = await page.evaluate(() => ({ ...window.__ftPress }))
+        seen.push(before !== after)
+        acted = acted && press.down === t.n && (!cfg.touch || press.click === t.n)
+      }
+      const r = await read()
+      await way(`a ${cfg.touch ? 'tap' : 'press'} on the first order's arrow at one line per row adds or removes names drawn in the box, twice`, seen.length === 2 && seen.every(Boolean) && acted, r, full, `names drawn ${seen.map(s => (s ? 'changed' : 'unchanged')).join(', ')}; on the mark pressed ${acted}`)
+    }
+    // 9. A tap on a name at the floor gives that row the active look and fills the readout (d).
+    {
+      await toFloor()
+      const t = await page.evaluate(() => {
+        const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert)
+        const b = box.getBoundingClientRect(), head = box.querySelector('.sr-ft-colhead')?.getBoundingClientRect().height ?? 0
+        const paint = e => { const chip = e.matches('.sr-ft-node--s') ? e : e.querySelector('.sr-ft-chip'); const cs = getComputedStyle(chip); return `${cs.backgroundColor} ${cs.boxShadow}` }
+        const c = [...box.querySelectorAll('.sr-ft-node:not(.is-active)')].map(el => ({ el, q: (el.querySelector('.sr-ft-nm') ?? el).getBoundingClientRect() }))
+          .filter(({ q }) => q.top >= b.top + head + 2 && q.bottom <= Math.min(b.top + box.clientHeight, innerHeight) - 2 && q.left >= b.left && q.right <= b.right && q.height > 0)
+          .filter(({ el, q }) => document.elementFromPoint(q.left + Math.min(q.width / 2, 24), q.top + q.height / 2)?.closest('[data-n]') === el)[2]
+        return c ? { n: c.el.getAttribute('data-n'), label: c.el.getAttribute('aria-label'), text: c.el.querySelector('.sr-ft-nm')?.textContent ?? '', x: c.q.left + Math.min(c.q.width / 2, 24), y: c.q.top + c.q.height / 2, paint: paint(c.el) } : null
+      })
+      if (t !== null) await pressAt(t)
+      if (t !== null) await until(n => [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert)?.querySelector(`[data-n="${n}"]`)?.classList.contains('is-active') === true, t.n, 3000)
+      await steadyRead(page, R18)
+      const after = t === null ? null : await page.evaluate(n => {
+        const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert)
+        const e = box.querySelector(`[data-n="${n}"]`)
+        if (!e) return null
+        const chip = e.matches('.sr-ft-node--s') ? e : e.querySelector('.sr-ft-chip')
+        const cs = getComputedStyle(chip)
+        return { paint: `${cs.backgroundColor} ${cs.boxShadow}`, ring: cs.boxShadow !== 'none', readout: document.querySelector('#panel-family-tree .sr-ft-readout')?.textContent ?? '' }
+      }, t.n)
+      const r = await read()
+      await way(`a ${cfg.touch ? 'tap' : 'press'} on a name at one line per row draws the active look on that row and fills the readout`,
+        t !== null && after !== null && after.paint !== t.paint && after.ring && after.readout.includes(t.text) && r?.active === t.label,
+        r, full, `pressed ${JSON.stringify(t?.text)}; its fill and ring ${after && t && after.paint !== t.paint ? 'changed' : 'unchanged'}; the readout ${after?.readout.includes(t?.text ?? '\u0000') ? 'names it' : 'does not name it'}`)
+    }
+    // 10. Focus on the largest order: one line per row from its first row, or centered where it fits.
+    {
+      await reset()
+      await expandAll()
+      const [order, count] = largestOrder(namesOfCsv(csv), cfg.on)
+      const find = page.getByRole('combobox', { name: 'Find a species, genus, family, or order' })
+      await find.fill(order)
+      const opt = page.getByRole('listbox').getByRole('option').filter({ has: page.locator('.sr-ft-find-kind', { hasText: 'Order' }) }).first()
+      const chosen = await opt.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)
+      if (chosen) await opt.click()
+      await steadyActive(page)
+      const focus = page.locator('#panel-family-tree .sr-ft-readout').getByRole('button', { name: 'Focus', exact: true })
+      const has = await focus.count() > 0
+      if (has) await use(focus)
+      const r = await read()
+      const tall = r !== null && count * r.line > r.usable
+      await way('Focus on the largest order lands at one line per row with its first row at the top of the box, or centers an order that fits',
+        chosen && has && r !== null && r.activeInBox && (tall ? Math.abs(r.pitch - r.line) <= 0.5 && r.firstRowTop !== null && Math.abs(r.firstRowTop) <= 2 : r.pitch >= r.line - 0.5),
+        r, full, `${order}, ${count} species, ${tall ? 'taller than the box' : 'fits the box'}; the first row ${r?.firstRowTop}px from the box's top; the order drawn in the box ${r?.activeInBox}; the Focus control ${has ? 'pressed' : 'not offered'}`)
+    }
+    // 11. A filter change at the floor: the selection removed (the option off) or kept (on), the zoom kept, nothing fitted.
+    {
+      await toFloor()
+      const gone = goneUnderYear(csv)
+      const find = page.getByRole('combobox', { name: 'Find a species, genus, family, or order' })
+      await find.fill(gone.name)
+      await page.getByRole('listbox').getByRole('option').first().click()
+      await steadyActive(page)
+      const before = await read()
+      const year = page.getByRole('combobox', { name: 'Year', exact: true })
+      await outside(async () => { await year.selectOption(gone.year); await settle(page) })
+      if (!cfg.on) await until(() => !document.querySelector('#panel-family-tree .sr-ft-box:not([inert])')?.getAttribute('aria-activedescendant'), null, 5000)
+      const r = await read()
+      await outside(async () => { await year.selectOption(''); await settle(page) })
+      await read()
+      await way(cfg.on ? 'a filter change with the option on moves nothing: the selection, the zoom and the open levels as they were' : 'a filter change that removes the selected species keeps the zoom, clears the selection and does not fit',
+        r !== null && before !== null && r.zoom === before.zoom && atFloor(r, full) && (cfg.on ? sameNode(r.active, before.active) && r.levels === before.levels && r.open > 0 : r.active === null && r.open > 0 && r.hint === HINT_TEXT),
+        r, full, `${gone.name} selected, then Year ${gone.year}: the readout ${before?.zoom} then ${r?.zoom}, selected ${JSON.stringify(before?.active)} then ${JSON.stringify(r?.active)}, levels ${before?.levels} then ${r?.levels}, ${r?.open} open branches drawn`)
+    }
+    // 12. Rotation at the floor, and back.
+    {
+      await toFloor()
+      const seen = []
+      for (const vp of [{ width: cfg.viewport.height, height: cfg.viewport.width }, cfg.viewport]) {
+        await page.setViewportSize(vp)
+        await settle(page)
+        await toLive()
+        const r = await read()
+        const f = await measureFull()
+        seen.push([r, f, `${vp.width} by ${vp.height}`])
+        await zoomOutToLimit()
+      }
+      await way('rotated at one line per row, and back: the floor holds in both', seen.every(([r, f]) => judge(r, f).length === 0), seen[1][0], seen[1][1], seen.map(([r, f, at]) => `${at}: ${told(r, f)}${judge(r, f).length ? `, ${judge(r, f).join('; ')}` : ''}`).join(' | '))
+    }
+    // 13. Full screen in and out at the floor.
+    {
+      await toFloor()
+      const start = await read()
+      const seen = []
+      if (phone) {
+        await page.getByRole('button', { name: 'Exit fullscreen' }).first().click()
+        await page.waitForSelector('#panel-family-tree .sr-ft-host.sr-map-fs-panel', { state: 'detached' })
+        await toLive()
+        seen.push(await read())
+      } else {
+        const was = await panelOpen()
+        for (let i = 0; i < 2; i++) {
+          if (await panelOpen()) { await page.keyboard.press('Escape'); await page.waitForSelector('#panel-family-tree .sr-ft-host.sr-map-fs-panel', { state: 'detached' }) } else { await page.getByRole('button', { name: 'Enter fullscreen' }).click(); await page.waitForSelector('#panel-family-tree .sr-ft-host.sr-map-fs-panel') }
+          await live()
+          if (!(await panelOpen())) await page.evaluate(() => document.querySelector('#panel-family-tree .sr-ft-box').scrollIntoView({ block: 'center' }))
+          seen.push(await read())
+        }
+        if (was !== (await panelOpen())) throw new Error('full screen did not return to where it was')
+      }
+      await way('full screen left and entered at one line per row keeps the zoom there', seen.length > 0 && seen.every(r => r !== null && r.zoom === start?.zoom && judge(r, full).length === 0), seen[seen.length - 1], full, `the readout ${start?.zoom}, then ${seen.map(r => r?.zoom).join(', ')}`)
+    }
+    // 14. The table and back at the floor.
+    {
+      await toFloor()
+      const start = await read()
+      await outside(async () => { await showView(page, 'Table'); await showView(page, 'Tree') })
+      const r = await read()
+      await way('the table and back at one line per row keeps the zoom there', r !== null && r.zoom === start?.zoom && atFloor(r, full), r, full, `the readout ${start?.zoom}, then ${r?.zoom}`)
+    }
+    if (!cfg.all) { console.log(`MEASURE ${name} always readable, ${cfg.label}: full zoom ${full}px a row; ${rows.join('; ')}; ${inkLine()}`); return }
+
+    // 15. Names from Both at its floor to one name: a kept fraction under the new floor's share, every frame read.
+    {
+      await outside(async () => { if ((await names('Both').getAttribute('aria-pressed')) !== 'true') await names('Both').click() })
+      await toFloor()
+      const kept = await zoomNow()
+      // Every frame from the change on: the least distance between two drawn rows, as a share of a line.
+      await page.evaluate(() => {
+        const s = window.__ft18 = { frames: 0, least: Infinity, on: true }
+        const f = window.__srRealFrame || requestAnimationFrame
+        const loop = () => {
+          if (!s.on) return
+          const box = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+          if (box) {
+            const outline = box.getAttribute('data-form') === 'outline'
+            const line = (outline ? 1.375 : 1.125) * parseFloat(getComputedStyle(document.documentElement).fontSize)
+            const mids = [...box.querySelectorAll(outline ? '[role="treeitem"]' : '.sr-ft-node--s, [role="treeitem"][aria-expanded="false"]')].map(e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2 }).sort((x, y) => x - y)
+            for (let i = 1; i < mids.length; i++) s.least = Math.min(s.least, (mids[i] - mids[i - 1]) / line)
+            if (mids.length > 1) s.frames++
+          }
+          f(loop)
+        }
+        f(loop)
+      })
+      const to = cfg.names === 'Both' ? 'Common' : cfg.names
+      await outside(async () => { await names(to).click() })
+      const r = await read()
+      const frames = await page.evaluate(() => { window.__ft18.on = false; return { n: window.__ft18.frames, least: Math.round(window.__ft18.least * 1000) / 1000 } })
+      const f = await measureFull()
+      await way('Names from Both at its floor to one name, a kept view under the new floor: the first frame and every frame after is at one line per row or more',
+        frames.n > 3 && frames.least >= 0.97 && r !== null && Math.abs(r.pitch - r.line) <= 0.5, r, f, `kept at ${kept} of Both's full zoom; ${frames.n} frames read, the closest two rows ${frames.least} of a line apart`)
+      await outside(async () => { if ((await names(cfg.names).getAttribute('aria-pressed')) !== 'true') await names(cfg.names).click() })
+    }
+    // 16. The text size changed at the floor, and back.
+    {
+      await toFloor()
+      const seen = []
+      for (const s of [cfg.scale === 2 ? 1 : 2, cfg.scale]) {
+        await setScale(page, s)
+        await toLive()
+        const r = await read()
+        const f = await measureFull()
+        seen.push([r, f, `${s * 100}%`])
+        await zoomOutToLimit()
+      }
+      await way('the text size changed at one line per row, and back: the floor holds at both', seen.every(([r, f]) => judge(r, f).length === 0), seen[1][0], seen[1][1], seen.map(([r, f, at]) => `${at}: ${told(r, f)}${judge(r, f).length ? `, ${judge(r, f).join('; ')}` : ''}`).join(' | '))
+    }
+    // 17. The option turned on or off at the floor, and back.
+    {
+      await toFloor()
+      const start = await read()
+      const sw = page.getByRole('switch', { name: REST_LABEL })
+      const seen = []
+      for (let i = 0; i < 2; i++) {
+        await outside(async () => {
+          const was = await sw.getAttribute('aria-checked')
+          await sw.click()
+          await until(w => document.querySelector('#panel-family-tree [role="switch"]')?.getAttribute('aria-checked') !== w, was)
+        })
+        seen.push(await read())
+      }
+      await way('the option turned on or off at one line per row, and back: the zoom kept, the floor held', seen.every(r => r !== null && r.zoom === start?.zoom && judge(r, full).length === 0), seen[1], full, `the readout ${start?.zoom}, then ${seen.map(r => r?.zoom).join(', ')}`)
+    }
+    // 18. Expand all, Collapse all and Reset from the floor land at full zoom from the top.
+    {
+      const seen = []
+      for (const t of ['Expand all', 'Collapse all', 'Reset the tree']) {
+        await zoomOutToLimit()
+        await use(tool(t))
+        await until(() => document.querySelector('#panel-family-tree .sr-ft-zoomval')?.textContent === '100%', null, 3000)
+        seen.push([t, await read()])
+      }
+      await way('Expand all, Collapse all and Reset from one line per row each land at full zoom from the top', seen.every(([, r]) => r !== null && r.zoom === '100%' && r.top <= 1 && judge(r, full).length === 0), seen[0][1], full, seen.map(([t, r]) => `${t}: ${r?.zoom}, box at ${r?.top}px`).join(', '))
+    }
+    // 19. Everything open at the floor: the clamp, the box never short of rows from top to bottom, and a drag (g).
+    {
+      await reset()
+      await expandAll()
+      await zoomOutToLimit()
+      const reads = []
+      for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
+        await setTreeScroll(page, frac, { drawn: false })
+        reads.push(await read())
+      }
+      const short = reads.filter(r => judge(r, full).length > 0)
+      const most = Math.max(...reads.map(r => r?.mounted ?? 0))
+      // A drag: the wheel; a mouse drag one to one; a finger.
+      await setTreeScroll(page, 0.3, { drawn: false })
+      const p = await boxPoint()
+      const topNow = () => page.evaluate(() => Math.round([...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert).scrollTop))
+      const t0 = await topNow()
+      const names0 = await page.evaluate(DRAWN_NAMES)
+      await page.mouse.move(p.x, p.y)
+      await page.mouse.wheel(0, 260)
+      const wheeled = await until(t => Math.round([...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert).scrollTop) >= t + 200, t0, 3000)
+      const redrawn = (await steadyRead(page, DRAWN_NAMES)) !== names0
+      let finger = ''
+      let fingerOk = true
+      if (!cfg.touch) {
+        const t1 = await topNow()
+        await page.mouse.move(p.x, p.y)
+        await page.mouse.down()
+        await page.mouse.move(p.x, p.y - 60, { steps: 3 })
+        await page.mouse.move(p.x, p.y - 120, { steps: 3 })
+        // Released in the frame of its last move: the render the release makes
+        // must not write the tree's older place back (D-108's reversal).
+        await page.mouse.up()
+        await settle(page)
+        await settle(page)
+        const moved = (await topNow()) - t1
+        fingerOk = Math.abs(moved - 120) <= 2
+        finger = `a mouse drag of 120px moved it ${moved}px`
+      } else if (name === 'chromium') {
+        const t1 = await topNow()
+        const cdp = await ctx.newCDPSession(page)
+        await cdp.send('Input.synthesizeScrollGesture', { x: Math.round(p.x), y: Math.round(p.y), yDistance: -180, gestureSourceType: 'touch', speed: 1200 })
+        await settle(page)
+        const moved = (await topNow()) - t1
+        fingerOk = moved >= 120
+        finger = `a touch scroll gesture of 180px moved it ${moved}px`
+      } else {
+        const n = await page.evaluate(() => {
+          const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert)
+          const cs = getComputedStyle(b)
+          const e = new Event('touchmove', { bubbles: true, cancelable: true })
+          Object.defineProperty(e, 'touches', { value: [{ clientX: 100, clientY: 300 }] })
+          const node = b.querySelector('[role="treeitem"]') ?? b
+          node.dispatchEvent(e)
+          return { overflow: cs.overflowY, action: cs.touchAction, room: b.scrollHeight - b.clientHeight, cancelled: e.defaultPrevented }
+        })
+        fingerOk = /auto|scroll/.test(n.overflow) && /pan-y|auto|manipulation/.test(n.action) && n.room > 0 && !n.cancelled
+        finger = `no finger drag in this engine's driver: the box scrolls natively (overflow ${n.overflow}, touch-action ${n.action}, ${n.room}px of room) and a one-finger move is ${n.cancelled ? 'cancelled' : 'not cancelled'}`
+      }
+      // (j) A scroll made straight after a zoom, set once: kept through the
+      // session hand-off's render a quarter second later, and taken by the tree.
+      await use(tool('Zoom in'))
+      await until(() => document.querySelector('#panel-family-tree .sr-ft-tools [aria-label="Zoom in"]') !== null, null, 1000)
+      const setAt = await page.evaluate(() => { const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert); b.scrollTop = Math.round(b.scrollHeight * 0.6); return Math.round(b.scrollTop) })
+      const heldAt = await steadyRead(page, () => Math.round([...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert).scrollTop), undefined, 3)
+      const afterScroll = await read()
+      const kept = Math.abs(heldAt - setAt) <= 1 && setAt > 0 && judge(afterScroll, full).length === 0
+      await zoomOutToLimit()
+      const r = await read()
+      await way('with every branch open at one line per row: the mounted marks under the clamp, the box full of named rows from top to bottom, a drag moves the tree, and a scroll made straight after a zoom is kept',
+        short.length === 0 && most <= MOUNTED_MAX && most > 0 && wheeled && redrawn && fingerOk && kept && (r?.room ?? 0) > 0, r, full,
+        `most ${most} of ${MOUNTED_MAX} mounted across ${reads.length} places, named rows in the box ${reads.map(x => x?.named).join(', ')}; the wheel moved it ${wheeled} and drew other names ${redrawn}; ${finger}; a scroll set once to ${setAt}px after a zoom read ${heldAt}px`)
+      rows.push(`everything open at the floor: most ${most} mounted, ${reads.map(x => x?.named).join('/')} named rows in the box`)
+    }
+    // The strings (9.9, 9.11 item 11): the one hint, Fit's name, and none of the removed strings drawn or titled.
+    {
+      await reset()
+      const s = await page.evaluate(gone => {
+        const tab = document.querySelector('#panel-family-tree')
+        const text = tab.textContent ?? ''
+        const titles = [...tab.querySelectorAll('[title], [aria-label]')].map(e => `${e.getAttribute('title') ?? ''} ${e.getAttribute('aria-label') ?? ''}`).join(' | ')
+        return { hint: tab.querySelector('.sr-ft-readout .sr-ft-ro-rest.ro-detail')?.textContent ?? null, found: gone.filter(g => text.includes(g) || titles.includes(g)), fit: [...tab.querySelectorAll('.sr-ft-tools .sr-ft-tool')].find(t => t.querySelector('.t')?.textContent === 'Fit')?.getAttribute('aria-label') ?? null }
+      }, REMOVED_STRINGS)
+      check(18, `${L} the hint is the one sentence, Fit is named as the spec names it, and no removed string is drawn or titled`, s.hint === HINT_TEXT && s.fit === FIT_NAME && s.found.length === 0, `hint ${JSON.stringify(s.hint)}, Fit named ${JSON.stringify(s.fit)}, removed strings found: ${s.found.length ? s.found.join(', ') : 'none'}`)
+    }
+    // How long the two presses take at this size (printed; the frame line is leg 11's).
+    {
+      const times = []
+      for (let i = 0; i < 3; i++) {
+        await reset()
+        const e = await stepOf(page, () => use(tool('Expand all')))
+        const f = await stepOf(page, () => use(tool(FIT_NAME)))
+        times.push(`Expand all ${e.gap} ms (done ${e.done} ms), Fit ${f.gap} ms (done ${f.done} ms)`)
+      }
+      console.log(`MEASURE ${name} always readable, ${cfg.label}: longest frame gap of ${times.join('; ')}`)
+    }
+    console.log(`MEASURE ${name} always readable, ${cfg.label}: full zoom ${full}px a row; ${rows.join('; ')}; ${inkLine()}`)
+  } finally { await ctx.close() }
+}
+
+/** The still's picture: what it draws and where, with ids taken out. */
+const STILL18 = () => {
+  const wrap = document.querySelector('#panel-family-tree .sr-ft-boxwrap.is-still')
+  if (!wrap) return null
+  const box = wrap.querySelector('.sr-ft-box')
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const b = box.getBoundingClientRect()
+  const items = [...box.querySelectorAll('[role="treeitem"]')]
+  const tops = items.map(e => Math.round((e.getBoundingClientRect().top - b.top) * 100) / 100)
+  const gaps = tops.slice(1).map((t, i) => Math.round((t - tops[i]) * 100) / 100)
+  return {
+    items: items.length, ordersOnly: items.every(e => e.getAttribute('aria-level') === '1' && e.getAttribute('aria-expanded') === 'false'),
+    line: 1.375 * rem, gaps: [...new Set(gaps)], firstTop: tops[0] ?? null, padTop: 0.5 * rem,
+    active: box.querySelectorAll('.is-active, .is-path').length + (box.getAttribute('aria-activedescendant') ? 1 : 0),
+    folded: wrap.querySelectorAll('.sr-ft-bundle, [data-last], .e-dot, .e-dot-off, [data-n]:not([role="treeitem"])').length,
+    inert: box.hasAttribute('inert'), cut: wrap.classList.contains('is-cut'), taller: box.scrollHeight > box.clientHeight + 1,
+    picture: items.map((e, i) => `${tops[i]}:${e.querySelector('.sr-ft-nm')?.textContent}:${e.querySelector('.sr-ft-ct')?.textContent}:${e.classList.contains('is-off')}`).join('|'),
+  }
+}
+async function stillCase(name, browser, base, [label, csvOf18, on]) {
+  const broke = MODE === 'broken' ? BREAK18[BREAK18_ASK] : { css: '', script: '' }
+  const { ctx, page } = await openRest(browser, base, { width: 390, height: 844 }, { script: broke.script, css: broke.css.replaceAll(':not([inert])', ''), on, view: 'Tree', csv: csvOf18(), touch: true })
+  try {
+    await page.addStyleTag({ content: INK_CSS })
+    const tool = n => page.locator('#panel-family-tree .sr-ft-tools').getByRole('button', { name: n, exact: true })
+    const still = async () => { await page.waitForSelector('#panel-family-tree .sr-ft-boxwrap.is-still .sr-ft-node', { timeout: 60_000 }); return steadyRead(page, STILL18) }
+    const inPanel = async fn => {
+      await page.locator('#panel-family-tree .sr-ft-boxwrap.is-still').scrollIntoViewIfNeeded()
+      await page.locator('#panel-family-tree .sr-ft-boxwrap.is-still').tap()
+      await page.waitForSelector('#panel-family-tree .sr-ft-host.sr-map-fs-panel .sr-ft-box:not([inert]) .sr-ft-plane .sr-ft-node')
+      await fn()
+      await steadyRead(page, R18)
+      await page.getByRole('button', { name: 'Exit fullscreen' }).click()
+      await page.waitForSelector('#panel-family-tree .sr-ft-host.sr-map-fs-panel', { state: 'detached' })
+    }
+    const steps = [
+      async () => {},
+      () => inPanel(() => tool('Expand all').tap({ force: true })),
+      () => inPanel(() => tool('Collapse all').tap({ force: true })),
+      () => inPanel(async () => { await tool('Zoom out').tap({ force: true }); await tool(FIT_NAME).tap({ force: true }) }),
+      () => inPanel(async () => {
+        await tool('Expand all').tap({ force: true })
+        const f = await page.evaluate(FIRST_ORDER)
+        if (f !== null) await page.touchscreen.tap(f.x, f.y)
+        await page.waitForFunction(() => !!document.querySelector('#panel-family-tree .sr-ft-box:not([inert])')?.getAttribute('aria-activedescendant'), null, { timeout: 3000 }).catch(() => {})
+      }),
+    ]
+    let first = null
+    for (let i = 0; i < STILL_STATES.length; i++) {
+      await steps[i]()
+      const s = await still()
+      if (i === 0) first = s
+      await page.locator('#panel-family-tree .sr-ft-boxwrap.is-still').scrollIntoViewIfNeeded()
+      const ink = s === null ? null : await inkOf(page, s.line, true)
+      const unpainted = judgeInk(ink)
+      const ok = s !== null && s.items > 3 && s.ordersOnly && s.gaps.length === 1 && Math.abs(s.gaps[0] - s.line) <= 0.5 && Math.abs(s.firstTop - s.padTop) <= 1 && s.active === 0 && s.folded === 0 && s.inert && s.cut === s.taller && s.picture === first.picture && unpainted.length === 0
+      check(18, `${name} the still, ${label}, after ${STILL_STATES[i]}: orders only, one line each from the top, no active look, the picture it was at arrival`, ok,
+        `${s?.items} items, orders only ${s?.ordersOnly}, rows ${s?.gaps.join('/')}px apart (a line ${s?.line}px), the first ${s?.firstTop}px down, ${s?.active} active or lineage marks, ${s?.folded} counts or dots, cut by its box ${s?.cut}, the same picture ${s?.picture === first?.picture}; ${unpainted.length ? unpainted.join('; ') : `names paint ${ink?.mean}px a px of height, least band ${ink?.leastBand}`}`)
+    }
+  } finally { await ctx.close() }
+}
+async function readableLeg(name, browser, base) {
+  for (const cfg of READABLE_CASES) await readableCase(name, browser, base, cfg)
+  for (const roster18 of STILL_ROSTERS) await stillCase(name, browser, base, roster18)
+}
+
 // -- The run --------------------------------------------------------------------
 
 const threshold = await captionThreshold()
@@ -2611,11 +3603,14 @@ let passCount = 0
 // tree-against-table set, the tree's reveal, the place both ways, two phone
 // reveals and the still's name. Leg 17: four checks at each of its four
 // Expand all configurations (the landing, two presses, Fit) and one per
-// press at a cut edge.
+// press at a cut edge. Leg 18: READABLE_EVERY ways at each of its cases,
+// READABLE_MORE more at the cases marked `all`, and one per state of the
+// still on each of its rosters.
 const PER_ENGINE = [8, 8, 26, 8, 8, 2 * HEADLINE_WIDTHS.length * 4, 12, 8,
   NAMES_STATES.length * (NARROW_WIDTHS.length * 4 + 1), NAMES_STATES.length * TABLET_WIDTHS.length + HOVER_CHECKS,
   (WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS) + (LINE_GATES ? WORLD_CONTROLS.length + NAMES_READINGS + CYCLE.length * CYCLE_READINGS - 1 + WORLD_CONTROLS.length + 1 + CYCLE.length + CEILING_GATED.length : 0), 7, 2 * LIMIT_CONFIGS.length * 2 + 3, (3 + 1 + 4) * 2, ESTIMATE_FORMS.length + 2, 9,
-  PRESS_CONFIGS.length * 4 + EDGE_PRESSES.length]
+  PRESS_CONFIGS.length * 4 + EDGE_PRESSES.length,
+  READABLE_CASES.length * READABLE_EVERY + READABLE_CASES.filter(c => c.all).length * READABLE_MORE + STILL_ROSTERS.length * STILL_STATES.length]
 const EXPECTED = PER_ENGINE.map(() => 0)
 try {
   for (const [name, engine] of ENGINES) {
@@ -2663,6 +3658,7 @@ try {
       if (LEGS_RUN.includes(15)) await own(engine, b => estimateLeg(name, b, base))
       if (LEGS_RUN.includes(16)) await own(engine, b => treeLeg(name, b, base))
       if (LEGS_RUN.includes(17)) await own(engine, b => pressLeg(name, b, base))
+      if (LEGS_RUN.includes(18)) await own(engine, b => readableLeg(name, b, base))
       // The option legs serve their own rosters; the next engine's legs 1 to 10 read the default.
       servedCsv = CSV
       servedMl = null
@@ -2678,7 +3674,7 @@ try {
 const seconds = Math.round((Date.now() - started) / 1000)
 const LEGS = ['focus at a limit', 'tools row captions', 'still and round trip', 'table at phone widths', 'a failed family asset',
   'headline tile against tile', 'Find beside Exit', 'the still\'s figures whole', 'the table\'s narrow form', 'family names whole at 100%, and the hovered row',
-  'the table at world size', 'the network in the browser', 'the withheld Expand all and the switch', 'the set-back look as drawn', 'the estimated height and the reveal', 'the tree with the option', 'presses on the tree']
+  'the table at world size', 'the network in the browser', 'the withheld Expand all and the switch', 'the set-back look as drawn', 'the estimated height and the reveal', 'the tree with the option', 'presses on the tree', 'the tree is always readable']
 for (let i = 0; i < LEGS.length; i++) {
   if (!LEGS_RUN.includes(i + 1)) continue
   const full = legMeasured[i] === EXPECTED[i]

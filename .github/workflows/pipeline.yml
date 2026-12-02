@@ -117,9 +117,10 @@ jobs:
   # `npm run verify -- --plan` prints. A job's bound is the sum of its shard's
   # budgets plus 600 s for the setup above and a slow browser download, in
   # minutes, rounded up to a multiple of five:
-  #   family-tree-chromium            3,600 s + 600 s = 70 min
+  #   family-tree-chromium-legs-1-17  3,600 s + 600 s = 70 min
   #   family-tree-webkit-legs-1-11    3,000 s + 600 s = 60 min
   #   family-tree-webkit-legs-12-17   2,400 s + 600 s = 50 min
+  #   family-tree-leg-18              2,400 s + 600 s = 50 min
   #   hotspot-reports-pigeon          1,800 s + 480 s + 600 s = 48 min, 50
   #   rest                            six at 180 s and two at 600 s, 2,280 s,
   #                                   + 600 s = 48 min, 50
@@ -127,16 +128,20 @@ jobs:
   # above refuses a row that was not.
   #
   # WHAT A HEALTHY RUN SHOULD TAKE, from that run's harness times on this
-  # runner (one face) plus the 81 s of setup: family-tree-chromium 733 s,
-  # about 14 min; family-tree-webkit-legs-1-11 about 680 s, 13 min;
+  # runner (one face) plus the 81 s of setup: family-tree-chromium-legs-1-17
+  # 733 s, about 14 min; family-tree-webkit-legs-1-11 about 680 s, 13 min;
   # family-tree-webkit-legs-12-17 about 520 s, 10 min; hotspot-reports-pigeon
   # 512 s + 106 s, 12 min; rest 580 s, 11 min. The two WebKit figures are read
-  # from that log's timestamps, not timed apart. The Frontend job took
-  # 12.5 min on that run without the gate, so the run as a whole should take
-  # about 14 min where it took 65, and splitting the unit suite would buy
-  # nothing until the Chromium shard is shorter than it. The first runs give
-  # the real figures; each shard's last lines print every unit's seconds
-  # against its budget.
+  # from that log's timestamps, not timed apart. family-tree-leg-18 (the
+  # always-readable leg, D-112, in both engines) has not run here yet: by that
+  # run's ratios to the dev Mac it should take about 569 s, 11 min, so it
+  # does not set the run's length. Legs 16 and 17 were rewritten with it, and
+  # the figures above for the shards that hold them are from before. The
+  # Frontend job took 12.5 min on that run without the gate, so the run as a
+  # whole should take about 14 min where it took 65, and splitting the unit
+  # suite would buy nothing until the Chromium shard is shorter than it. The
+  # first runs give the real figures; each shard's last lines print every
+  # unit's seconds against its budget.
   real-engines:
     name: Real engines (${{ matrix.shard }})
     runs-on: ubuntu-latest
@@ -144,11 +149,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: family-tree-chromium
+          - shard: family-tree-chromium-legs-1-17
             timeout: 70
           - shard: family-tree-webkit-legs-1-11
             timeout: 60
           - shard: family-tree-webkit-legs-12-17
+            timeout: 50
+          - shard: family-tree-leg-18
             timeout: 50
           - shard: hotspot-reports-pigeon
             timeout: 50

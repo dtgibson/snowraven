@@ -144,24 +144,27 @@ const BUDGET_MS = {
   // harnesses carry for a shared runner. CI's job bound counts it (D-12).
   'verify-hotspot-reports.mjs': 1_800_000,
   // Family Tree (family-rollups-and-tree schema 17; family-tree-unseen-branches
-  // schema 15.2): seventeen legs in both engines, focus at each tool's limit,
-  // the phone full screen's caption threshold, the still and its round trip,
-  // every family opened at phone widths, a failed family asset across a
-  // Reload, the headline tile against tile on two rosters, Find beside Exit,
+  // schema 15.2 and design-spec 9.11): eighteen legs in both engines, focus at
+  // each tool's limit, the phone full screen's caption threshold, the still
+  // and its round trip, every family opened at phone widths, a failed family
+  // asset across a Reload, the headline tile against tile on two rosters,
+  // Find beside Exit,
   // the still's figures whole, the table's narrow form, family names whole at
   // 100% across the tablet stretches, and, with Show the rest of the tree on,
   // the world-size table against the frame line (asserted locally only), the
   // network in the browser, the withheld Expand all, the set-back look, the
-  // estimated height and the reveal, the tree, and presses on the tree
-  // (family-tree-unseen-branches QA-47, QA-48). The text legs run once per
+  // estimated height and the reveal, the tree, presses on the tree
+  // (family-tree-unseen-branches QA-47, QA-48), and the always-readable tree
+  // after every way into a zoom (leg 18, D-112). The text legs run once per
   // face the machine has (Inter only on the Linux runner; Inter and SF on a
-  // Mac with SR_VERIFY_FACE_DIR). MEASURED 1,969 s on the dev Mac with both
-  // faces at the 1.0.80 prep, the seventeenth leg about 137 s of it (1,836 s
-  // at sixteen legs at the 1.0.79 prep; 989 s at ten legs,
+  // Mac with SR_VERIFY_FACE_DIR). MEASURED 2,459 s on the dev Mac with both
+  // faces at the always-readable build, the sum of its four parts run as CI
+  // runs them, the eighteenth leg 519 s of it (1,969 s at seventeen legs
+  // at the 1.0.80 prep; 1,836 s at sixteen; 989 s at ten,
   // family-rollups-and-tree D-80, which GitHub's runner ran in one face in
-  // 627 to 674 s), so 7,500 s is 3.8x, just under the 4x the other budgeted
-  // harnesses carry for a shared runner; at 4,200 s it would have been 2.1x.
-  'verify-family-tree.mjs': 7_500_000,
+  // 627 to 674 s), so 9,900 s is four times it, rounded up to 300 s, the
+  // margin the other budgeted harnesses carry for a shared runner.
+  'verify-family-tree.mjs': 9_900_000,
   // All-white pigeon (all-white-pigeon-stat schema 14.8): the open list on two
   // tabs at two phone sizes once per face the machine has, the play's
   // conditions with their real waits (a 2.6 s play is watched to its end), and
@@ -212,6 +215,17 @@ const budgetFor = unit => OVERRIDE_MS ?? unit.budgetMs ?? BUDGET_MS[unit.harness
 // So 3,600 s (4 x 880 is 3,520), 3,000 s (4 x 689 is 2,756) and 2,400 s
 // (4 x 520 is 2,080).
 //
+// RE-READ AT THE ALWAYS-READABLE BUILD (D-112), which rewrote legs 16 and 17
+// for the new Fit and added leg 18. The dev Mac, as above: Chromium legs 1 to
+// 17 879 s, WebKit legs 1 to 11 674 s, WebKit legs 12 to 17 387 s, and
+// leg 18 in both engines 519 s (Chromium 254 s, WebKit 265 s). GitHub's
+// runner has not run leg 18, so its second reading is an estimate from that
+// run's ratios to this Mac (Chromium 733 for 880, WebKit's later legs 520 for
+// 386): about 569 s. The three budgets above still hold at four times the
+// larger reading of each part or more, and are left as they are; leg 18's is
+// four times its larger reading, up to 300 s: 2,400 s. The first run on GitHub
+// gives leg 18's real figure; rebudget it then if four times that is more.
+//
 // WHAT HOLDS THIS TOGETHER. This file refuses to run (in every mode) when a
 // shard names a harness that is not on disk, when a harness is named whole
 // twice or both whole and in parts, when two parts are the same, when a shard
@@ -222,11 +236,18 @@ const budgetFor = unit => OVERRIDE_MS ?? unit.budgetMs ?? BUDGET_MS[unit.harness
 // `frontend/src/lib/verifyGateShards.test.ts`, which reads the engines and the
 // legs from the harness's own source: a leg added to the harness and not to a
 // part here turns that file red, because no machine would otherwise run it.
+//
+// LEG 18 HAS A SHARD OF ITS OWN, IN BOTH ENGINES (family-tree-unseen-branches
+// D-112). The always-readable leg added about four minutes an engine. Put
+// with Chromium's other legs it would have made that shard, already the
+// longest, the run's length; so Chromium's shard names legs 1 to 17 where it
+// named none, and one more job runs leg 18 in Chromium and then WebKit.
 const FT = 'verify-family-tree.mjs'
 const SHARDS = [
-  { name: 'family-tree-chromium', units: [{ harness: FT, args: ['--engine=chromium'], budgetMs: 3_600_000 }] },
+  { name: 'family-tree-chromium-legs-1-17', units: [{ harness: FT, args: ['--engine=chromium', '--legs=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17'], budgetMs: 3_600_000 }] },
   { name: 'family-tree-webkit-legs-1-11', units: [{ harness: FT, args: ['--engine=webkit', '--legs=1,2,3,4,5,6,7,8,9,10,11'], budgetMs: 3_000_000 }] },
   { name: 'family-tree-webkit-legs-12-17', units: [{ harness: FT, args: ['--engine=webkit', '--legs=12,13,14,15,16,17'], budgetMs: 2_400_000 }] },
+  { name: 'family-tree-leg-18', units: [{ harness: FT, args: ['--legs=18'], budgetMs: 2_400_000 }] },
   { name: 'hotspot-reports-pigeon', units: [{ harness: 'verify-hotspot-reports.mjs' }, { harness: 'verify-all-white-pigeon.mjs' }] },
   { name: 'rest', rest: true },
 ]
