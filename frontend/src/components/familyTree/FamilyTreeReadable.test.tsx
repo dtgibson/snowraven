@@ -1,0 +1,680 @@
+// @vitest-environment jsdom
+//
+// THE TREE IS ALWAYS READABLE (family-tree-unseen-branches design-spec 9; D-112).
+// The component half of the rule that the tree is never drawn smaller than one
+// readable line per row, at EVERY way a person can reach a zoom, not at one
+// button. The 1.0.80 fix moved Expand all's landing and left every other way
+// into the same state (Zoom out held, the minus key, a pinch, the wheel, Fit,
+// Focus, a kept view), which is how the third device report arrived.
+//
+// ONE ROSTER, `WAYS`, lists the ways the zoom or the open set changes on the
+// real component (the real handlers and listeners, the real layout). Every way
+// is run on each tree, and after it one function, `holds`, asserts:
+//   - the pitch read back from the drawing (the distance between rows) is at
+//     least one line per row and at most full zoom, and the readout's figure
+//     is never under the floor's share, at EVERY commit the way made, read by
+//     a MutationObserver, never only at the last one;
+//   - nothing folded: no count, no dot, no element standing for a run; every
+//     mark is a tree item with a name;
+//   - the box holds named rows: at least the smaller of the tree's rows and
+//     the rows the box holds at full zoom.
+// A way added to the tree later with no entry in `WAYS` is a gap in this file.
+//
+// jsdom has no layout, so the box's size is a shim and every reading is of the
+// positions the component writes (each mark's `top` and the plane's height),
+// which is the layout itself; what an engine then paints is the real-engine
+// harness's (`website/tools/verify/verify-family-tree.mjs`, leg 18).
+
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { useState, type Ref } from 'react'
+import { render, cleanup, fireEvent, act, within } from '@testing-library/react'
+import FamilyTreeDiagram, { type DiagramApi, type TreeSession } from './FamilyTreeDiagram'
+import { fullRosterModel, obsRow, readFamilyIndex, speciesNames } from '../../test/familyTreeCorpus'
+import { deriveFirstSightings } from '../../lib/lifeLists'
+import { deriveRegionIndex } from '../../lib/lifeListsRegion'
+import { deriveScope, deriveYearColumns } from '../../lib/familyTreeScope'
+import { NO_MEDIA_CONSTRAINTS, buildFamilyModel, worldCounts, type FamilyModel } from '../../lib/familyTreeModel'
+import { fullExpansion, buildDrawnTree, metricsFor, usableHeight, type Metrics, type TreeView } from '../../lib/familyTreeLayout'
+import type { NamesState } from '../../lib/familyTreeNames'
+import { FIT_LABEL, HINT_REST } from '../../lib/familyTreeCopy'
+
+const INDEX = readFamilyIndex()
+const ALL = speciesNames(INDEX)
+
+function rosterModel(names: readonly string[], offList: boolean): FamilyModel {
+  const obs = names.map((n, i) => obsRow(n, '2024-05-01', `S${9000000000 + i}`))
+  const firsts = deriveFirstSightings(obs)
+  const base = { observations: obs, mlRows: null, firsts, index: deriveRegionIndex(obs), columns: deriveYearColumns(obs, null) }
+  return buildFamilyModel({
+    index: INDEX, world: worldCounts(INDEX, firsts), scope: deriveScope(base, null, null, null), firsts,
+    escapees: new Set(), includeEscapees: true, media: NO_MEDIA_CONSTRAINTS, mediaReadable: false, scopeFiltered: false, offList,
+  })
+}
+/** Every 40th species: a tree far taller than any box here, in many orders. */
+const MANY = rosterModel(ALL.filter((_n, i) => i % 40 === 0), false)
+/** Six species, the option off and on (on: the whole classification, grayed). */
+const SIX_NAMES = [ALL[30], ALL[2000], ALL[2001], ALL[6500], ALL[9000], ALL[11000]]
+const SIX = rosterModel(SIX_NAMES, false)
+const SIX_ON = rosterModel(SIX_NAMES, true)
+const EVERY = fullRosterModel(INDEX)
+
+// -- The box's size, and the observer that reports it -------------------------------
+const dims = { w: 1100, h: 424 }
+let observers: (() => void)[] = []
+function layoutShims(w = 1100, h = 424) {
+  dims.w = w; dims.h = h
+  observers = []
+  const size = (el: Element, wide: boolean) => (el.classList.contains('sr-ft-box') ? (wide ? dims.w : dims.h) : 0)
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return size(this, true) })
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return size(this, false) })
+  vi.stubGlobal('ResizeObserver', class {
+    private cb: () => void
+    constructor(cb: () => void) { this.cb = cb; observers.push(cb) }
+    observe() { queueMicrotask(() => this.cb()) }
+    disconnect() { observers = observers.filter(o => o !== this.cb) }
+  })
+}
+/** The box resized (a rotation, full screen, a window drag): its observer fires. */
+async function resize(w: number, h: number) {
+  dims.w = w; dims.h = h
+  await act(async () => { for (const o of [...observers]) o() })
+  await flush()
+}
+const flush = () => act(async () => { await new Promise(r => setTimeout(r, 0)) })
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+interface HostProps {
+  model: FamilyModel
+  names?: NamesState
+  stillTier?: boolean
+  still?: boolean
+  initial?: TreeSession
+  onSession?: (s: TreeSession) => void
+  apiRef?: Ref<DiagramApi>
+}
+const ARRIVAL: TreeSession = { exp: null, active: null, view: { zoom: 1, anchor: null } }
+function Host({ model, names = 'common', stillTier = false, still = false, initial = ARRIVAL, onSession, apiRef }: HostProps) {
+  const [tools, setTools] = useState<HTMLElement | null>(null)
+  return (
+    <>
+      <div ref={setTools} role="toolbar" aria-label="View tools" />
+      <FamilyTreeDiagram
+        model={model} index={INDEX} names={names} stillTier={stillTier} initial={initial} onSession={onSession ?? (() => {})}
+        showing still={still} onOpen={() => {}} stillLabel="The still" toolsEl={tools} apiRef={apiRef ?? (() => {})}
+        codeFor={() => undefined}
+      />
+    </>
+  )
+}
+
+// -- Reading the drawing -----------------------------------------------------------
+const box = () => document.querySelector<HTMLElement>('.sr-ft-box')!
+const plane = () => document.querySelector<HTMLElement>('.sr-ft-plane')
+const tool = (name: string) => within(document.querySelector<HTMLElement>('[role="toolbar"]')!).getByRole('button', { name }) as HTMLButtonElement
+const zoomText = () => document.querySelector('.sr-ft-zoomval')?.textContent ?? null
+/** The metrics the component is laid out with, from the shimmed box (jsdom's root font size reads as 16). */
+const metrics = (names: NamesState = 'common', stillTier = false, still = false): Metrics =>
+  metricsFor({ rem: 16, boxW: dims.w, boxH: dims.h, both: names === 'both', stillTier, still })
+/** Each row-owning mark's middle on the plane: every item in the outline; a
+ *  species or a closed branch in the columns form. Sorted. */
+function rowMiddles(): number[] {
+  const outline = box().getAttribute('data-form') === 'outline'
+  const sel = outline ? '[role="treeitem"]' : '.sr-ft-node--s, [role="treeitem"][aria-expanded="false"]'
+  return [...box().querySelectorAll<HTMLElement>(sel)].map(e => parseFloat(e.style.top) + parseFloat(e.style.height) / 2).sort((a, b) => a - b)
+}
+/** The least distance between two rows' names as drawn, or null with fewer
+ *  than two rows mounted. In the columns form a row cut by the box's edge
+ *  draws its name in the part still showing, so this can be under the pitch;
+ *  it is never under a line. */
+function leastGap(): number | null {
+  const c = rowMiddles()
+  let least: number | null = null
+  for (let i = 1; i < c.length; i++) { const d = c[i] - c[i - 1]; if (least === null || d < least) least = d }
+  return least
+}
+/** The pitch as drawn: the middle of the distances between rows (rows away
+ *  from the box's edges are exactly a pitch apart). */
+function drawnPitch(): number | null {
+  const c = rowMiddles()
+  const gaps: number[] = []
+  for (let i = 1; i < c.length; i++) gaps.push(c[i] - c[i - 1])
+  gaps.sort((a, b) => a - b)
+  return gaps.length === 0 ? null : gaps[Math.floor(gaps.length / 2)]
+}
+/** Elements that would stand for a run of rows, or for anything but a named node. */
+const FOLDED = '.sr-ft-bundle, [data-last], .e-dot, .e-dot-off, [title="Zoom in to this part of the tree"]'
+
+interface Frame { readonly pitch: number | null; readonly least: number | null; readonly zoom: string | null; readonly folded: number; readonly unnamed: number }
+function frame(): Frame {
+  const p = plane()
+  if (p === null) return { pitch: null, least: null, zoom: null, folded: 0, unnamed: 0 }
+  const marks = [...p.querySelectorAll('[data-n]')]
+  return {
+    pitch: drawnPitch(), least: leastGap(), zoom: zoomText(), folded: document.querySelectorAll(FOLDED).length,
+    unnamed: marks.filter(e => e.getAttribute('role') !== 'treeitem' || (e.querySelector('.sr-ft-nm')?.textContent ?? '') === '').length,
+  }
+}
+/** Every commit's frame, from mount on: a frame drawn under the floor and then corrected is seen here. */
+function watch(): { frames: Frame[]; stop: () => void } {
+  const frames: Frame[] = []
+  const mo = new MutationObserver(() => frames.push(frame()))
+  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] })
+  return { frames, stop: () => mo.disconnect() }
+}
+/** The one assertion every way ends on. Returns how many frames it read. */
+function holds(frames: readonly Frame[], m: Metrics, label: string): number {
+  const all = [...frames, frame()]
+  const floorShare = Math.round((m.line / m.kMax) * 100)
+  let pitched = 0
+  for (const f of all) {
+    expect(f.folded, `${label}: a count or a dot is drawn`).toBe(0)
+    expect(f.unnamed, `${label}: a mark that is not a named tree item`).toBe(0)
+    if (f.pitch !== null && f.least !== null) {
+      pitched++
+      expect(f.least, `${label}: names ${f.least}px apart, under one line (${m.line}px)`).toBeGreaterThanOrEqual(m.line - 0.01)
+      expect(f.pitch, `${label}: a pitch of ${f.pitch}px, under one line (${m.line}px)`).toBeGreaterThanOrEqual(m.line - 0.01)
+      expect(f.pitch, `${label}: over full zoom`).toBeLessThanOrEqual(m.kMax + 0.01)
+    }
+    if (f.zoom !== null) {
+      expect(parseInt(f.zoom, 10), `${label}: the readout ${f.zoom} is under the floor's share ${floorShare}%`).toBeGreaterThanOrEqual(floorShare)
+      expect(parseInt(f.zoom, 10)).toBeLessThanOrEqual(100)
+    }
+  }
+  // The box holds named rows now: the smaller of the tree's rows and what the box holds at full zoom.
+  const p = plane()!
+  const k = drawnPitch() ?? m.kMax
+  const rows = Math.max(1, Math.round((parseFloat(p.style.height) - m.padTop - m.padBot) / k))
+  const top = box().scrollTop
+  const inBox = rowMiddles().filter(c => c >= top - 0.01 && c <= top + m.boxH - m.headH + 0.01).length
+  expect(inBox, `${label}: ${inBox} named rows in the box`).toBeGreaterThanOrEqual(Math.min(rows, Math.floor(usableHeight(m) / m.kMax)))
+  expect(document.querySelector('.sr-ft-ro-rest.ro-detail')?.textContent ?? HINT_REST).toBe(HINT_REST)
+  return pitched
+}
+
+async function mount(props: HostProps, w = 1100, h = 424) {
+  layoutShims(w, h)
+  const w0 = watch()
+  const r = render(<Host {...props} />)
+  await flush()
+  await flush()
+  expect(plane(), 'the tree drew').not.toBeNull()
+  return { ...r, w0 }
+}
+const key = async (k: string, times = 1) => { for (let i = 0; i < times; i++) fireEvent.keyDown(box(), { key: k }); await flush() }
+const press = async (name: string, times = 1) => { for (let i = 0; i < times; i++) fireEvent.click(tool(name)); await flush() }
+/** A mouse press on a mark: its pointerdown and pointerup on the box. */
+async function pressMark(el: Element) {
+  fireEvent.pointerDown(el, { pointerType: 'mouse', button: 0, pointerId: 1 })
+  fireEvent.pointerUp(el, { pointerType: 'mouse', button: 0, pointerId: 1 })
+  await flush()
+}
+const gesture = (type: string, scale: number) => {
+  const e = new Event(type, { bubbles: true, cancelable: true })
+  Object.assign(e, { scale, clientY: 100 })
+  box().dispatchEvent(e)
+}
+const touches = (type: string, pts: [number, number][]) => {
+  const e = new Event(type, { bubbles: true, cancelable: true })
+  Object.assign(e, { touches: pts.map(([clientX, clientY]) => ({ clientX, clientY })) })
+  box().dispatchEvent(e)
+}
+const firstOrder = () => box().querySelector<HTMLElement>('[role="treeitem"][aria-level="1"]')!
+const readout = () => document.querySelector<HTMLElement>('.sr-ft-readout')!
+
+interface Ctx { readonly rerender: (ui: React.ReactElement) => void; readonly props: HostProps }
+interface Way {
+  readonly name: string
+  readonly run: (c: Ctx) => Promise<void>
+  /** The metrics after the way, where it changes the box, the form or Names. */
+  readonly after?: () => Metrics
+  /** Other metrics the way passes through before it ends (a Names state or a tier it leaves). */
+  readonly through?: () => Metrics[]
+}
+const WAYS: Way[] = [
+  { name: 'the Zoom out tool, pressed to its limit and past it', run: async () => { await press('Zoom out', 6) } },
+  { name: 'the minus key, held', run: async () => { await key('-', 25) } },
+  { name: 'the underscore key, held', run: async () => { await key('_', 25) } },
+  { name: 'the Zoom in tool after the floor', run: async () => { await press('Zoom out', 4); await press('Zoom in', 1) } },
+  { name: 'Ctrl with the wheel, out', run: async () => { for (let i = 0; i < 30; i++) fireEvent.wheel(box(), { ctrlKey: true, deltaY: 240, clientY: 120 }); await flush() } },
+  { name: 'Command with the wheel, out, in small trackpad steps', run: async () => { for (let i = 0; i < 400; i++) fireEvent.wheel(box(), { metaKey: true, deltaY: 9, clientY: 60 }); await flush() } },
+  { name: 'a WebKit trackpad pinch out to nothing', run: async () => { gesture('gesturestart', 1); for (const s of [0.8, 0.4, 0.1, 0.01, 0.0001]) gesture('gesturechange', s); gesture('gestureend', 0.0001); await flush() } },
+  { name: 'a two-finger pinch out to nothing', run: async () => { touches('touchstart', [[100, 100], [400, 400]]); for (const d of [300, 200, 80, 10, 1]) touches('touchmove', [[200, 200], [200 + d, 200 + d]]); touches('touchend', []); await flush() } },
+  { name: 'the Fit tool', run: async () => { await press(FIT_LABEL) } },
+  { name: 'the zero key', run: async () => { await key('0') } },
+  { name: 'Fit after Expand all', run: async () => { await press('Expand all'); await press(FIT_LABEL) } },
+  { name: 'Fit after Collapse all', run: async () => { await press('Collapse all'); await press(FIT_LABEL) } },
+  { name: 'Zoom out held, then Fit, then Zoom out again', run: async () => { await press('Zoom out', 5); await press(FIT_LABEL); await press('Zoom out', 5) } },
+  {
+    name: 'Focus on the first order, from the floor',
+    run: async () => { await press('Zoom out', 4); await pressMark(firstOrder()); fireEvent.click(within(readout()).getByRole('button', { name: 'Focus' })); await flush() },
+  },
+  {
+    name: 'Focus on an order after Expand all',
+    run: async () => { await press('Expand all'); await pressMark(firstOrder()); fireEvent.click(within(readout()).getByRole('button', { name: 'Focus' })); await flush() },
+  },
+  { name: 'a press on a branch\'s arrow at the floor', run: async () => { await press('Zoom out', 4); await pressMark(firstOrder().querySelector('[data-tw]')!) } },
+  { name: 'two presses on a branch at the floor: select, then open or close', run: async () => { await press('Zoom out', 4); await pressMark(firstOrder()); await pressMark(firstOrder()) } },
+  { name: 'Enter on a branch at the floor', run: async () => { await press('Zoom out', 4); await key('ArrowDown'); await key('Enter') } },
+  { name: 'Expand all at the floor', run: async () => { await press('Zoom out', 4); await press('Expand all') } },
+  { name: 'Collapse all at the floor', run: async () => { await press('Zoom out', 4); await press('Collapse all') } },
+  { name: 'Reset at the floor', run: async () => { await press('Zoom out', 4); await press('Reset the tree') } },
+  { name: 'a double-click on empty space', run: async () => { fireEvent.doubleClick(box(), { clientY: 200 }); await flush() } },
+  { name: 'rotation at the floor: a short, wide box', run: async () => { await press('Zoom out', 4); await resize(1400, 260) }, after: () => metrics() },
+  { name: 'full screen at the floor: a tall box', run: async () => { await press('Zoom out', 4); await resize(1100, 1900) }, after: () => metrics() },
+  { name: 'the other form at the floor: the box narrowed under 54rem', run: async () => { await press('Zoom out', 4); await resize(400, 600) }, after: () => metrics() },
+  { name: 'the other form and back, at the floor', run: async () => { await press('Zoom out', 4); await resize(400, 600); await resize(1100, 424) } },
+  {
+    name: 'Names from Both to one name at Both\'s floor (a kept fraction under the new floor\'s share)',
+    run: async c => { c.rerender(<Host {...c.props} names="both" />); await flush(); await press('Zoom out', 4); c.rerender(<Host {...c.props} names="common" />); await flush() },
+    through: () => [metrics('both')],
+  },
+  { name: 'Names to Both at the floor', run: async c => { await press('Zoom out', 4); c.rerender(<Host {...c.props} names="both" />); await flush() }, after: () => metrics('both') },
+  { name: 'Names to scientific at the floor', run: async c => { await press('Zoom out', 4); c.rerender(<Host {...c.props} names="scientific" />); await flush() } },
+  { name: 'the still tier entered at the floor (full zoom grows, the kept fraction with it)', run: async c => { await press('Zoom out', 4); c.rerender(<Host {...c.props} stillTier />); await flush() }, after: () => metrics('common', true) },
+  { name: 'the still tier left at its floor', run: async c => { c.rerender(<Host {...c.props} stillTier />); await flush(); await press('Zoom out', 4); c.rerender(<Host {...c.props} />); await flush() }, through: () => [metrics('common', true)] },
+  { name: 'a new model at the floor: the option turned on', run: async c => { await press('Zoom out', 4); c.rerender(<Host {...c.props} model={SIX_ON} />); await flush() } },
+  { name: 'a new model at the floor: a filter that leaves six species', run: async c => { await press('Zoom out', 4); await key('End'); c.rerender(<Host {...c.props} model={SIX} />); await flush() } },
+]
+
+describe('every way into a zoom leaves the tree readable (design-spec 9.1 to 9.4, 9.11 items 1 to 3)', () => {
+  it('the roster names the ways the tree offers: its six tools, its zoom keys, both pinches, the wheel, Focus, a press, each relayout and a new model', async () => {
+    const names = WAYS.map(w => w.name).join(' | ')
+    for (const word of ['Zoom out tool', 'minus key', 'Zoom in tool', 'wheel', 'trackpad pinch', 'two-finger pinch', 'Fit tool', 'zero key', 'Focus', 'arrow', 'Expand all', 'Collapse all', 'Reset', 'rotation', 'full screen', 'other form', 'Names', 'still tier', 'new model']) {
+      expect(names, word).toContain(word)
+    }
+    // Every tool the toolbar draws is pressed by some way.
+    await mount({ model: MANY })
+    const drawn = [...document.querySelectorAll('[role="toolbar"] button')].map(b => b.getAttribute('aria-label'))
+    expect(drawn).toEqual(['Zoom out', 'Zoom in', FIT_LABEL, 'Expand all', 'Collapse all', 'Reset the tree'])
+  })
+  for (const way of WAYS) {
+    for (const [label, model, w, h] of [['a list far taller than its box, columns', MANY, 1100, 424], ['the same list, the outline', MANY, 390, 560]] as const) {
+      it(`${way.name} (${label})`, async () => {
+        const props: HostProps = { model }
+        const { rerender, w0 } = await mount(props, w, h)
+        const before = holds(w0.frames, metrics(), `arrival, ${label}`)
+        expect(before).toBeGreaterThan(0)
+        w0.frames.length = 0
+        await way.run({ rerender, props })
+        await flush()
+        w0.stop()
+        // Frames drawn on the way are held to the widest band of the metrics it
+        // passed through (the start's, any it names, the end's); the last frame
+        // to the metrics the way ends in.
+        const end = way.after?.() ?? metrics()
+        const passed = [metricsFor({ rem: 16, boxW: w, boxH: h, both: false, stillTier: false }), ...(way.through?.() ?? []), end]
+        const band = { ...end, line: Math.min(...passed.map(x => x.line)), kMax: Math.max(...passed.map(x => x.kMax)) }
+        holds(w0.frames.slice(0, -1), band, `${way.name}, on the way`)
+        holds([], end, `${way.name}, ${label}`)
+      })
+    }
+  }
+  it('the same at every species with the rest of the tree shown: Zoom out held, Fit, Expand all then Fit, Focus on the largest order', async () => {
+    const { w0 } = await mount({ model: EVERY }, 1440, 749)
+    await press('Expand all')
+    await press('Zoom out', 6)
+    await key('-', 10)
+    holds(w0.frames, metrics(), 'every species, zoomed out')
+    await press(FIT_LABEL)
+    holds(w0.frames, metrics(), 'every species, Fit')
+    await press('Expand all')
+    // The largest order, found by Find's own path: the last species' order is selected by the keyboard.
+    await key('ArrowDown'); await key('End')
+    fireEvent.click(within(readout()).getByRole('button', { name: 'Focus' }))
+    await flush()
+    w0.stop()
+    const n = holds(w0.frames, metrics(), 'every species, Focus')
+    expect(n).toBeGreaterThan(5)
+    expect(box().querySelectorAll('[role="treeitem"]').length).toBeLessThanOrEqual(600)
+  })
+  it('non-vacuity: the reading sees a tree drawn under the floor, a count, and a mark with no name', async () => {
+    await mount({ model: MANY })
+    const m = metrics()
+    // The rows as the old fit drew them: a third of a line apart.
+    const items = [...box().querySelectorAll<HTMLElement>('.sr-ft-node--s')]
+    expect(items.length).toBeGreaterThan(5)
+    items.forEach((e, i) => { e.style.top = `${i * (m.line / 3)}px` })
+    expect(() => holds([], m, 'forced')).toThrow(/under one line/)
+    cleanup()
+    await mount({ model: MANY })
+    const pill = document.createElement('div')
+    pill.className = 'sr-ft-bundle'
+    pill.setAttribute('data-n', '0')
+    plane()!.appendChild(pill)
+    expect(() => holds([], metrics(), 'forced')).toThrow(/a count or a dot is drawn/)
+    pill.className = ''
+    expect(() => holds([], metrics(), 'forced')).toThrow(/not a named tree item/)
+    pill.remove()
+    // A box emptied of rows is under what it must hold.
+    for (const e of box().querySelectorAll('[role="treeitem"]')) e.remove()
+    expect(() => holds([], metrics(), 'forced')).toThrow(/named rows in the box/)
+  })
+})
+
+describe('Zoom out, Zoom in and the readout (design-spec 9.3, 9.5; 9.11 item 7)', () => {
+  for (const [label, names, stillTier, w, h] of [
+    ['columns, one name', 'common', false, 1100, 424], ['columns, Both', 'both', false, 1100, 424], ['columns on the still tier, Both', 'both', true, 1100, 424],
+    ['the outline, one name', 'common', false, 390, 560], ['the outline, Both', 'both', false, 390, 560], ['the outline on the still tier', 'scientific', true, 390, 560],
+  ] as const) {
+    it(`${label}: Zoom out is disabled exactly at one line per row and Zoom in exactly at full zoom; no two enabled presses in a row show one figure`, async () => {
+      await mount({ model: MANY, names, stillTier }, w, h)
+      const m = metrics(names, stillTier)
+      const floorText = `${Math.round((m.line / m.kMax) * 100)}%`
+      const off = (name: string) => tool(name).getAttribute('aria-disabled') === 'true'
+      expect([zoomText(), off('Zoom in'), off('Zoom out')]).toEqual(['100%', true, false])
+      const seen = [zoomText()]
+      let presses = 0
+      while (!off('Zoom out') && presses < 10) {
+        await press('Zoom out')
+        presses++
+        expect(zoomText(), `press ${presses} out`).not.toBe(seen[seen.length - 1])
+        seen.push(zoomText())
+        expect(off('Zoom out')).toBe(zoomText() === floorText)
+      }
+      expect(presses).toBeGreaterThan(0)
+      expect(presses).toBeLessThanOrEqual(2)
+      expect(zoomText()).toBe(floorText)
+      expect(drawnPitch()).toBeCloseTo(m.line, 6)
+      expect([off('Zoom out'), off('Zoom in')]).toEqual([true, false])
+      // A press past the limit, and the minus key there, change nothing; the control keeps its tab stop.
+      await press('Zoom out', 3)
+      await key('-', 3)
+      expect(zoomText()).toBe(floorText)
+      expect(tool('Zoom out').disabled).toBe(false)
+      expect(tool('Zoom out').getAttribute('tabindex')).toBe('0')
+      while (!off('Zoom in') && presses < 20) {
+        const was = zoomText()
+        await press('Zoom in')
+        presses++
+        expect(zoomText()).not.toBe(was)
+        expect(off('Zoom in')).toBe(zoomText() === '100%')
+      }
+      expect(zoomText()).toBe('100%')
+      expect(drawnPitch()).toBeCloseTo(m.kMax, 6)
+    })
+  }
+})
+
+describe('Fit closes levels (design-spec 9.2; 9.11 items 5 and 6)', () => {
+  const fitOff = () => tool(FIT_LABEL).getAttribute('aria-disabled') === 'true'
+  const levels = () => new Set([...box().querySelectorAll('[role="treeitem"]')].map(e => Number(e.getAttribute('aria-level'))))
+  const openStates = () => [...box().querySelectorAll('[role="treeitem"][aria-expanded]')].map(e => `${e.getAttribute('aria-level')}:${e.getAttribute('aria-expanded')}`)
+  const fitsBox = (m: Metrics) => m.headH + parseFloat(plane()!.style.height) <= m.boxH + 0.01
+  it('a list too tall for its box: only orders are open, one line each, from the top; the selection kept and not shown; Fit then disabled; a second press and zero change nothing', async () => {
+    await mount({ model: MANY })
+    const m = metrics()
+    // A selection made deep in the tree, the box scrolled to it and sideways.
+    await key('ArrowDown'); await key('End'); await key('ArrowRight'); await key('ArrowRight')
+    const selected = readout().querySelector('.sr-ft-ro-name')?.textContent
+    expect(selected).toBeTruthy()
+    expect(box().scrollTop).toBeGreaterThan(0)
+    box().scrollLeft = 37
+    expect(fitOff()).toBe(false)
+    const fit = tool(FIT_LABEL)
+    fit.focus()
+    await press(FIT_LABEL)
+    // Orders only, each closed, at one line, from the top.
+    expect([...levels()]).toEqual([1])
+    expect(openStates().every(s => s === '1:false')).toBe(true)
+    expect(drawnPitch()).toBeCloseTo(m.line, 6)
+    expect(fitsBox(m)).toBe(false)
+    expect(box().scrollTop).toBe(0)
+    expect(box().scrollLeft).toBe(37)
+    // The selection is what it was, in the readout, though its row is closed away.
+    expect(readout().querySelector('.sr-ft-ro-name')?.textContent).toBe(selected)
+    expect(box().querySelector('.is-active')).toBeNull()
+    // Disabled, still a tab stop, focus kept; a second press and zero change nothing.
+    expect(fitOff()).toBe(true)
+    expect(fit.disabled).toBe(false)
+    expect(document.activeElement).toBe(fit)
+    const html = plane()!.innerHTML
+    await press(FIT_LABEL, 2)
+    await key('0', 2)
+    expect(plane()!.innerHTML).toBe(html)
+    expect(zoomText()).toBe(`${Math.round((m.line / m.kMax) * 100)}%`)
+  })
+  it('a list that fits a taller box opens to the deepest level that fits, every row inside the box, the pitch spread to fill it', async () => {
+    await mount({ model: SIX }, 1440, 900)
+    const m = metrics()
+    await press('Collapse all')
+    expect(fitOff()).toBe(false)
+    await press(FIT_LABEL)
+    // Six species fit a 900 px box with every branch open.
+    expect([...levels()].sort()).toEqual([1, 2, 3, 4])
+    expect(openStates().every(s => s.endsWith(':true'))).toBe(true)
+    expect(fitsBox(m)).toBe(true)
+    expect(drawnPitch()).toBeCloseTo(m.kMax, 6)
+    expect(fitOff()).toBe(true)
+  })
+  it('between the two: a box that holds the genera and not the species opens to genera', async () => {
+    // The first sixty species of the classification: a few orders, many genera. Rows per level, read from the model.
+    const model = rosterModel(ALL.slice(0, 60), false)
+    const gens = model.orders.reduce((t, o) => t + o.families.reduce((u, f) => u + f.genera.length, 0), 0)
+    const species = model.orders.reduce((t, o) => t + o.families.reduce((u, f) => u + f.genera.reduce((v, g) => v + g.species.length, 0), 0), 0)
+    expect(species).toBeGreaterThan(gens + 3)
+    const probe = metricsFor({ rem: 16, boxW: 1100, boxH: 424, both: false, stillTier: false })
+    const boxH = Math.ceil(probe.headH + probe.padTop + probe.padBot + gens * probe.line + 1)
+    await mount({ model }, 1100, boxH)
+    await press(FIT_LABEL)
+    expect([...levels()].sort()).toEqual([1, 2, 3])
+    expect(openStates().filter(s => s.startsWith('3:')).every(s => s === '3:false')).toBe(true)
+    expect(openStates().filter(s => !s.startsWith('3:')).every(s => s.endsWith(':true'))).toBe(true)
+    expect(fitsBox(metrics())).toBe(true)
+    // The pitch fills the box: its usable height over the genera's rows, a hair over one line.
+    expect(drawnPitch()).toBeCloseTo((boxH - probe.headH - probe.padTop - probe.padBot) / gens, 6)
+    expect(fitOff()).toBe(true)
+  })
+  it('Fit is enabled again after each change that would make its press visible: a branch opened, a zoom step, a scroll from the top', async () => {
+    await mount({ model: MANY })
+    await press(FIT_LABEL)
+    expect(fitOff()).toBe(true)
+    await pressMark(firstOrder().querySelector('[data-tw]')!)
+    expect(fitOff()).toBe(false)
+    await press(FIT_LABEL)
+    expect(fitOff()).toBe(true)
+    await press('Zoom in')
+    expect(fitOff()).toBe(false)
+    await press(FIT_LABEL)
+    expect(fitOff()).toBe(true)
+    // A scroll away from the top, taken by the tree in its frame callback.
+    box().scrollTop = 60
+    fireEvent.scroll(box())
+    await act(async () => { await new Promise(r => setTimeout(r, 40)) })
+    expect(fitOff()).toBe(false)
+    await key('0')
+    expect(box().scrollTop).toBe(0)
+    expect(fitOff()).toBe(true)
+  })
+  it('it is computed at the press: a later resize keeps the expansion and the zoom, and does not fit again', async () => {
+    await mount({ model: MANY })
+    await press(FIT_LABEL)
+    const zoom = zoomText()
+    await resize(1100, 3000)
+    expect([...levels()]).toEqual([1])
+    expect(zoomText()).toBe(zoom)
+    // The taller box could hold more levels, so Fit is offered again.
+    expect(fitOff()).toBe(false)
+  })
+})
+
+describe('Focus (design-spec 9.4; 9.11 item 8)', () => {
+  it('on a branch taller than the box: one line per row, its first row at the top of the box; on one that fits: centered', async () => {
+    await mount({ model: EVERY }, 1440, 749)
+    const m = metrics()
+    await press('Expand all')
+    // The largest order of the classification, by its figure.
+    await key('ArrowDown')
+    const tree = buildDrawnTree(EVERY)
+    const orders = [...tree.orderNodes]
+    const rowsOf = (o: number) => { let n = 0; for (let j = o; j < tree.end[o]; j++) if (tree.level[j] === 3) n++; return n }
+    const big = orders.reduce((a, b) => (rowsOf(b) > rowsOf(a) ? b : a))
+    for (let i = 0; i < orders.indexOf(big); i++) fireEvent.keyDown(box(), { key: 'ArrowDown' })
+    await flush()
+    fireEvent.click(within(readout()).getByRole('button', { name: 'Focus' }))
+    await flush()
+    expect(drawnPitch()).toBeCloseTo(m.line, 6)
+    let before = 0
+    for (const o of orders) { if (o === big) break; before += rowsOf(o) }
+    expect(box().scrollTop).toBeCloseTo(m.padTop + before * m.line, 0)
+    expect(fullExpansion(tree).orders.size).toBe(orders.length)
+    // The smallest order fits the box: full zoom, its middle at the middle of the visible box.
+    const small = orders.reduce((a, b) => (rowsOf(b) < rowsOf(a) ? b : a))
+    await key('Home')
+    for (let i = 0; i < orders.indexOf(small); i++) fireEvent.keyDown(box(), { key: 'ArrowDown' })
+    await flush()
+    fireEvent.click(within(readout()).getByRole('button', { name: 'Focus' }))
+    await flush()
+    let above = 0
+    for (const o of orders) { if (o === small) break; above += rowsOf(o) }
+    const k = Math.min(m.kMax, Math.max(m.line, usableHeight(m) / rowsOf(small)))
+    expect(drawnPitch()).toBeCloseTo(k, 4)
+    expect(box().scrollTop).toBeCloseTo(m.padTop + (above + rowsOf(small) / 2) * k - (m.boxH - m.headH) / 2, 0)
+  })
+})
+
+describe('a view kept from before (design-spec 9.7; 9.11 item 10)', () => {
+  const under: TreeView[] = [
+    { zoom: 0.004, anchor: null },
+    { zoom: 0, anchor: null },
+    { zoom: -1, anchor: null },
+    { zoom: Number.NaN, anchor: null },
+    // The shape a session held before this change: its at-fit flag, at the old fit's fraction.
+    { zoom: 0.012, atFit: true, anchor: null } as TreeView,
+  ]
+  for (const view of under) {
+    for (const [label, w, h] of [['columns', 1100, 424], ['the outline', 390, 560]] as const) {
+      it(`a kept fraction of ${String(view.zoom)}${'atFit' in view ? ' with the old at-fit flag' : ''} draws its first frame at one line per row, and no frame under it (${label})`, async () => {
+        const { w0 } = await mount({ model: MANY, initial: { exp: null, active: null, view } }, w, h)
+        w0.stop()
+        const m = metrics()
+        const pitched = holds(w0.frames, m, `kept ${String(view.zoom)}`)
+        expect(pitched).toBeGreaterThan(0)
+        const want = Number.isFinite(view.zoom) ? m.line : m.kMax
+        const first = w0.frames.find(f => f.pitch !== null)!
+        expect(first.pitch).toBeCloseTo(want, 6)
+        expect(drawnPitch()).toBeCloseTo(want, 6)
+      })
+    }
+  }
+  it('the session handed back to the tab holds a zoom and an anchor, and no at-fit flag', async () => {
+    const sessions: TreeSession[] = []
+    await mount({ model: MANY, onSession: s => sessions.push(s) })
+    await press('Zoom out', 4)
+    await act(async () => { await new Promise(r => setTimeout(r, 300)) })
+    const last = sessions[sessions.length - 1]
+    expect(Object.keys(last.view).sort()).toEqual(['anchor', 'zoom'])
+    const m = metrics()
+    expect(last.view.zoom).toBeCloseTo(m.line / m.kMax, 9)
+  })
+})
+
+describe('the still (design-spec 9.6; 9.11 item 9)', () => {
+  const stillHtml = () => document.querySelector('.sr-ft-boxwrap.is-still')!.innerHTML.replace(/id="[^"]*"/g, '').replace(/aria-describedby="[^"]*"/g, '')
+  it('is orders only, one line each from the top, with no active look, the same picture after arrival, Expand all, Collapse all, Fit, a zoom and a selection', async () => {
+    const tree = buildDrawnTree(MANY)
+    const sessions: [string, TreeSession][] = [
+      ['arrival', ARRIVAL],
+      ['Expand all', { exp: fullExpansion(tree), active: null, view: { zoom: 1, anchor: null } }],
+      ['Collapse all', { exp: { orders: new Set(), families: new Set(), genera: new Set() }, active: null, view: { zoom: 1, anchor: null } }],
+      ['Fit, zoomed out', { exp: { orders: new Set(), families: new Set(), genera: new Set() }, active: null, view: { zoom: 0.5, anchor: null } }],
+      ['a selection made in full screen, scrolled away', { exp: fullExpansion(tree), active: 4 * tree.ref[tree.size - 1] + 3, view: { zoom: 0.8, anchor: { level: 3, ref: tree.ref[tree.size - 1], offset: 0 } } }],
+      ['an order selected', { exp: null, active: 4 * tree.ref[tree.orderNodes[2]], view: { zoom: 1, anchor: null } }],
+    ]
+    const pictures: string[] = []
+    for (const [label, initial] of sessions) {
+      await mount({ model: MANY, stillTier: true, still: true, initial }, 358, 272)
+      const m = metrics('common', true, true)
+      const items = [...box().querySelectorAll<HTMLElement>('[role="treeitem"]')]
+      expect(items.length, label).toBeGreaterThan(3)
+      expect(items.every(e => e.getAttribute('aria-level') === '1'), `${label}: orders only`).toBe(true)
+      expect(items.every(e => e.getAttribute('aria-expanded') === 'false'), label).toBe(true)
+      expect(box().querySelector('.is-active, .is-path'), `${label}: no active look and no lineage`).toBeNull()
+      expect(box().getAttribute('aria-activedescendant')).toBeNull()
+      expect(drawnPitch(), label).toBeCloseTo(m.line, 6)
+      expect(parseFloat(items[0].style.top), label).toBeCloseTo(m.padTop, 6)
+      expect(parseFloat(plane()!.style.height), label).toBeCloseTo(m.padTop + MANY.orders.length * m.line + m.padBot, 6)
+      expect(document.querySelectorAll(FOLDED).length).toBe(0)
+      expect(box().hasAttribute('inert')).toBe(true)
+      // Cut by its box: the orders are taller than it.
+      expect(document.querySelector('.sr-ft-boxwrap.is-still.is-cut'), label).not.toBeNull()
+      pictures.push(stillHtml())
+      cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks()
+    }
+    for (let i = 1; i < pictures.length; i++) expect(pictures[i], sessions[i][0]).toBe(pictures[0])
+  })
+  it('with the option on its first lines are the classification\'s first orders, set back, and a short list is not cut', async () => {
+    await mount({ model: SIX_ON, stillTier: true, still: true }, 358, 272)
+    const items = [...box().querySelectorAll<HTMLElement>('[role="treeitem"]')]
+    expect(items.every(e => e.getAttribute('aria-level') === '1')).toBe(true)
+    expect(items[0].classList.contains('is-off')).toBe(true)
+    cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks()
+    await mount({ model: SIX, stillTier: true, still: true }, 358, 272)
+    expect(box().querySelectorAll('[role="treeitem"]').length).toBe(SIX.orders.length)
+    expect(document.querySelector('.sr-ft-boxwrap.is-still.is-cut')).toBeNull()
+  })
+})
+
+describe('a filter that removes the selected node (design-spec 9.4)', () => {
+  // At full zoom, a step out and the floor (Both has all three): the old rule
+  // went to the fit here, and a rule that moved the zoom at all is seen at
+  // each. Checked at the floor alone, a change that dropped the zoom to the
+  // floor passed.
+  for (const steps of [0, 1, 2]) {
+    it(`keeps the zoom, clears the selection and never fits, ${steps} Zoom out ${steps === 1 ? 'press' : 'presses'} from full zoom`, async () => {
+      const { rerender } = await mount({ model: MANY, names: 'both' })
+      await press('Zoom out', steps)
+      const m = metrics('both')
+      await key('ArrowDown'); await key('End'); await key('ArrowRight'); await key('ArrowRight'); await key('ArrowRight')
+      expect(box().getAttribute('aria-activedescendant')).not.toBeNull()
+      const zoom = zoomText()
+      expect(zoom).toBe(['100%', '67%', '50%'][steps])
+      rerender(<Host model={SIX} names="both" />)
+      await flush()
+      expect(zoomText()).toBe(zoom)
+      expect(box().getAttribute('aria-activedescendant')).toBeNull()
+      expect(readout().textContent).toContain(HINT_REST)
+      // Every branch the arrival opened is still open: nothing was closed to fit.
+      expect([...new Set([...box().querySelectorAll('[role="treeitem"]')].map(e => e.getAttribute('aria-level')))].sort()).toEqual(['1', '2', '3', '4'])
+      holds([], m, 'after the filter')
+    })
+  }
+})
+
+describe('a press that opens or closes a branch (design-spec 9.1, 9.4)', () => {
+  // In the outline an order's row is its own, so where it sits is the place the press holds.
+  for (const steps of [0, 1, 2]) {
+    it(`keeps the pitch and the pressed row where it is, the rows it adds or removes drawn from it, ${steps} Zoom out ${steps === 1 ? 'press' : 'presses'} from full zoom`, async () => {
+      await mount({ model: MANY, names: 'both' }, 390, 560)
+      await press('Zoom out', steps)
+      await press('Collapse all')
+      await press('Zoom out', steps)
+      // Scrolled into the tree, so the pressed row has rows above it.
+      box().scrollTop = 150
+      fireEvent.scroll(box())
+      await act(async () => { await new Promise(r => setTimeout(r, 40)) })
+      const zoom = zoomText()
+      const pitch = drawnPitch()
+      const order = [...box().querySelectorAll<HTMLElement>('[role="treeitem"][aria-level="1"]')].find(e => parseFloat(e.style.top) > box().scrollTop + 40)!
+      const label = order.getAttribute('aria-label')
+      const offset = () => parseFloat(box().querySelector<HTMLElement>(`[aria-label="${label}"]`)!.style.top) - box().scrollTop
+      const at = offset()
+      // The rows a press adds: families, which Collapse all left none of (the mounted count is a window's, so it is no measure).
+      const families = () => box().querySelectorAll('[role="treeitem"][aria-level="2"]').length
+      expect(families()).toBe(0)
+      await pressMark(order.querySelector('[data-tw]')!)
+      // Opened: its families are drawn under it, the row has not moved, the zoom is what it was.
+      expect(box().querySelector(`[aria-label="${label}"]`)!.getAttribute('aria-expanded')).toBe('true')
+      expect(families()).toBeGreaterThan(0)
+      expect(offset()).toBeCloseTo(at, 3)
+      expect(zoomText()).toBe(zoom)
+      expect(drawnPitch()).toBeCloseTo(pitch!, 6)
+      const firstChild = [...box().querySelectorAll<HTMLElement>('[role="treeitem"][aria-level="2"]')].map(e => parseFloat(e.style.top)).sort((x, y) => x - y)[0]
+      expect(firstChild - parseFloat(box().querySelector<HTMLElement>(`[aria-label="${label}"]`)!.style.top)).toBeCloseTo(pitch!, 3)
+      await pressMark(box().querySelector(`[aria-label="${label}"] [data-tw]`)!)
+      expect(families()).toBe(0)
+      expect(offset()).toBeCloseTo(at, 3)
+      expect(zoomText()).toBe(zoom)
+    })
+  }
+})
