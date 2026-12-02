@@ -211,13 +211,20 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
   // a close of full screen, a change of model or an unmount drops it. `at` is
   // the box size it was last shown at, null before it has been.
   const held = useRef<{ level: TreeLevel; ref: number; model: FamilyModel; at: Size | null } | null>(null)
-  // A branch opened by a press in the outline, and the box size it was opened
-  // at (the Tester's D-2). The press also selects the branch, and in full
-  // screen the panel that then shows it takes height from the box, which would
-  // put the first child back under the edge; so the opening's least scroll is
-  // asked once more if the box settles at another size. Any other placement,
-  // a scroll by hand or a new model drops it.
-  const opened = useRef<{ node: number; tree: DrawnTree; at: Size } | null>(null)
+  // THE ROW A HANDLER LAST SHOWED, and the box size it was shown at. A handler
+  // puts a row in view; the selection it made then changes the panel under the
+  // tree, and in full screen the panel takes its height from the box, which
+  // can push that row back under the edge (the Tester's D-2 for an opened
+  // branch; the same for a name pressed on the last row, a key, a parent link
+  // and Focus). So every such handler leaves its row here, and if the box
+  // settles at another size the row is asked into view once, by the least
+  // scroll a press on a name takes (the row, and for an open branch its first
+  // child). One path for all of them. Any later placement, a scroll by hand, a
+  // new model or the still drops it, so a resize or a scroll with no such
+  // action before it moves nothing. A Find reveal keeps its own request
+  // (`held`), which also waits for a layout that can show it and centers.
+  const asked = useRef<{ node: number; tree: DrawnTree; at: Size } | null>(null)
+  const ask = (L: Live, i: number) => { asked.current = size !== null ? { node: i, tree: L.tree, at: size } : null }
 
   const tree = useMemo(() => buildDrawnTree(model), [model])
   const famOf = useMemo(() => {
@@ -353,7 +360,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
    *  here too, so the next handler reads what the next frame will draw. */
   const place = (slotsNext: Slots, p: Placement) => {
     const L = live.current!
-    opened.current = null
+    asked.current = null
     const k2 = clampK(p.k, L.m)
     const v = viewOf(L.tree, slotsNext, { k: k2, scrollTop: p.scrollTop }, L.m)
     L.view = v; L.k = k2; L.top = p.scrollTop; L.slots = slotsNext; L.dirty = true
@@ -424,7 +431,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     setFresh(opening ? new Set(childrenOf(L.tree, i)) : new Set())
     const kept = Math.max(0, L.m.padTop + s2.first[i] * L.k - before)
     place(s2, { k: L.k, scrollTop: opening && L.m.outline ? selectionScroll(s2, i, L.k, kept, L.m, true) : kept })
-    if (opening && L.m.outline && size !== null) opened.current = { node: i, tree: L.tree, at: size }
+    ask(L, i)
   }
   const nudgeX = (i: number) => {
     const L = live.current
@@ -441,6 +448,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     const t = selectionScroll(L.slots, i, L.k, curTop(), L.m, least)
     if (Math.abs(t - curTop()) > 0.5) place(L.slots, { k: L.k, scrollTop: t })
     if (!least) nudgeX(i)
+    ask(L, i)
   }
   /** Focus (design-spec 9.4): the branch's rows at the pitch that fills the box,
    *  never under a line; centered when they fit, from its first row when not. */
@@ -448,6 +456,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     const L = live.current
     if (L === null || L.slots.first[i] < 0) return
     place(L.slots, focusPlacement(L.slots.first[i], L.slots.count[i], L.m, L.slots.total))
+    ask(L, i)
   }
   /** The box is laid out at the size the metrics were measured at. */
   const measured = (el: HTMLElement) => size !== null && el.clientWidth === size.w && el.clientHeight === size.h
@@ -493,15 +502,15 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     held.current = { ...h, at: size }
     show(L, h.level, h.ref)
   })
-  // An opening's least scroll, once more at the size the box settles at.
+  // The row a handler showed, asked into view once at the size the box settles at.
   useLayoutEffect(() => {
-    const o = opened.current
+    const o = asked.current
     const L = live.current
     const el = boxRef.current
     if (o === null) return
-    if (L === null || L.still || el === null || size === null || o.tree !== L.tree || L.slots.first[o.node] < 0) { opened.current = null; return }
+    if (L === null || L.still || el === null || size === null || o.tree !== L.tree || L.slots.first[o.node] < 0) { asked.current = null; return }
     if (!measured(el) || (o.at.w === size.w && o.at.h === size.h)) return
-    opened.current = null
+    asked.current = null
     const t = selectionScroll(L.slots, o.node, L.k, curTop(), L.m, true)
     if (Math.abs(t - curTop()) > 0.5) place(L.slots, { k: L.k, scrollTop: t })
   })
@@ -541,7 +550,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
         if (L === null || L.dirty) return
         const t = el.scrollTop
         if (Math.abs(t - L.top) <= 0.5) return
-        opened.current = null
+        asked.current = null
         L.top = t
         const a = viewOf(L.tree, L.slots, { k: L.k, scrollTop: t }, L.m)
         setView(v => ({ ...v, anchor: a.anchor }))

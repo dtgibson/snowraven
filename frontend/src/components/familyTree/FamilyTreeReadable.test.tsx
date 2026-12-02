@@ -942,6 +942,124 @@ describe('in the outline, a branch opened on the last row and a Find result that
   }
 })
 
+// -- The row a handler showed, when the panel then takes height from the box ----------
+//
+// A press, a key, a parent link or Focus puts a row in view and selects it; the
+// panel under the tree then shows the selection, and in full screen its height
+// comes out of the box, from the bottom. One roster of the ways a selection is
+// made: each ends with its row on or near the last row of the box, the box then
+// settles shorter, and the active row is whole inside it. One path does it for
+// all of them (the diagram's `asked`), once, and nothing moves without such an
+// action before the resize.
+describe('whatever way a row was shown, it is asked into view once when the box settles shorter (the panel taking height in full screen)', () => {
+  const settle = () => act(async () => { await new Promise(r => setTimeout(r, 40)) })
+  const orders = () => [...box().querySelectorAll<HTMLElement>('[role="treeitem"][aria-level="1"]')].sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top))
+  const byN = (n: string) => box().querySelector<HTMLElement>(`[data-n="${n}"]`)!
+  const activeRow = () => box().querySelector<HTMLElement>('.is-active')!
+  const bounds = (e: HTMLElement) => ({ top: parseFloat(e.style.top), bottom: parseFloat(e.style.top) + parseFloat(e.style.height) })
+  /** Orders only, and the box scrolled so one order's row is the last in it, its bottom on the box's; that order's mark number. */
+  async function lastRow(): Promise<string> {
+    await press('Collapse all')
+    const m = metrics()
+    const visH = m.boxH - m.headH
+    const order = orders().find(e => bounds(e).bottom - visH > 20)!
+    box().scrollTop = Math.round(bounds(order).bottom - visH)
+    fireEvent.scroll(box())
+    await settle()
+    return order.dataset.n!
+  }
+  interface Shown { readonly name: string; readonly run: (n: string) => Promise<void>; readonly shrink?: number; readonly outlineOnly?: boolean }
+  const SHOWN: Shown[] = [
+    { name: 'a press on a name on the last row', run: async n => { await pressMark(byN(n).querySelector('.sr-ft-nm')!) } },
+    { name: 'a press on the arrow of the last row, opening it', run: async n => { await pressMark(byN(n).querySelector('[data-tw]')!) } },
+    { name: 'a second press on that arrow, closing it', run: async n => { await pressMark(byN(n).querySelector('[data-tw]')!); await pressMark(byN(n).querySelector('[data-tw]')!) } },
+    { name: 'the Down key onto the last row', run: async n => { const all = orders(); const above = all[all.findIndex(e => e.dataset.n === n) - 1]; await pressMark(above.querySelector('.sr-ft-nm')!); await key('ArrowDown') } },
+    { name: 'the End key', run: async () => { await key('ArrowDown'); await key('End') } },
+    // The panel's link to a parent: the last row opened, its first child selected, then its parent chosen in the panel.
+    { name: 'a parent link in the panel', outlineOnly: true, run: async n => {
+      await pressMark(byN(n).querySelector('[data-tw]')!)
+      const child = [...box().querySelectorAll<HTMLElement>('[role="treeitem"][aria-level="2"]')].sort((a, b) => bounds(a).top - bounds(b).top).find(e => bounds(e).top > bounds(byN(n)).top)!
+      await pressMark(child.querySelector('.sr-ft-nm')!)
+      const name = byN(n).querySelector('.sr-ft-nm')!.textContent!
+      fireEvent.click(within(readout()).getAllByRole('button').find(b => b.textContent === name)!)
+      await flush()
+    } },
+    // Focus centers a row, so only a box that loses more than half its height cuts it.
+    { name: 'Focus in the panel', shrink: 0.62, run: async n => { await pressMark(byN(n).querySelector('.sr-ft-nm')!); fireEvent.click(within(readout()).getByRole('button', { name: 'Focus' })); await flush() } },
+  ]
+  for (const way of SHOWN) {
+    for (const [label, w, h, outline] of [['the outline', 390, 560, true], ['columns', 1100, 424, false]] as const) {
+      if (way.outlineOnly && !outline) continue
+      it(`${way.name} (${label})`, async () => {
+        await mount({ model: MANY }, w, h)
+        const n = await lastRow()
+        await way.run(n)
+        const before = bounds(activeRow())
+        const at = box().scrollTop
+        const h2 = way.shrink ? Math.round(h * (1 - way.shrink)) : h - 96
+        // Non-vacuity: at the shorter size, with the box where it is, the active row would be cut.
+        const m0 = metrics()
+        expect(before.bottom, 'the active row would be under the shorter box\'s edge').toBeGreaterThan(at + (h2 - m0.headH) + 0.5)
+        await resize(w, h2)
+        const m2 = metrics()
+        const vis2 = m2.boxH - m2.headH
+        const row = bounds(activeRow())
+        expect(row.bottom).toBeLessThanOrEqual(box().scrollTop + vis2 + 0.5)
+        expect(row.top).toBeGreaterThanOrEqual(box().scrollTop - 0.5)
+        // Once: a second, shorter box is a plain resize with no action before
+        // it, so the row is not asked for again and the box stays where it is,
+        // though that leaves the row under the new edge.
+        if (way.shrink === undefined) {
+          const once = box().scrollTop
+          await resize(w, h2 - 120)
+          const m3 = metrics()
+          expect(Math.abs(box().scrollTop - once)).toBeLessThanOrEqual(1)
+          expect(bounds(activeRow()).bottom).toBeGreaterThan(box().scrollTop + (m3.boxH - m3.headH) + 0.5)
+        }
+      })
+    }
+  }
+  for (const [label, w, h] of [['the outline', 390, 560], ['columns', 1100, 424]] as const) {
+    it(`a scroll by hand after the action, or a resize with no action before it, moves nothing (${label})`, async () => {
+      await mount({ model: MANY }, w, h)
+      // No action at all: a place scrolled to by hand, then a shorter box.
+      await press('Collapse all')
+      box().scrollTop = 300
+      fireEvent.scroll(box())
+      await settle()
+      const free = box().scrollTop
+      await resize(w, h - 96)
+      expect(Math.abs(box().scrollTop - free)).toBeLessThanOrEqual(1)
+      await resize(w, h)
+      // An action, then a scroll by hand away from its row, then a shorter box: the hand's place is kept.
+      const n = await lastRow()
+      await pressMark(byN(n).querySelector('.sr-ft-nm')!)
+      box().scrollTop = Math.max(0, box().scrollTop - 150)
+      fireEvent.scroll(box())
+      await settle()
+      const hand = box().scrollTop
+      await resize(w, h - 96)
+      expect(Math.abs(box().scrollTop - hand)).toBeLessThanOrEqual(1)
+      // A row the first settle had no need to move is done with too: a name
+      // pressed in the middle of the box, the box a little shorter (the row
+      // still in view), then far shorter with no action between. The second
+      // resize is a plain one, and the row is left under the edge.
+      await resize(w, h)
+      await press('Collapse all')
+      await pressMark(orders()[4].querySelector('.sr-ft-nm')!)
+      const mid = bounds(activeRow())
+      await resize(w, h - 10)
+      const kept = box().scrollTop
+      const m1 = metrics()
+      const h3 = Math.max(80, Math.floor(m1.headH + (mid.top - kept) - 10))
+      await resize(w, h3)
+      const m3 = metrics()
+      expect(Math.abs(box().scrollTop - kept)).toBeLessThanOrEqual(1)
+      expect(bounds(activeRow()).bottom).toBeGreaterThan(box().scrollTop + (m3.boxH - m3.headH) + 0.5)
+    })
+  }
+})
+
 describe('a scroll the view has not taken yet is never undone by an unrelated render (D-108, D-110)', () => {
   let frames: FrameRequestCallback[] = []
   const holdFrames = () => {

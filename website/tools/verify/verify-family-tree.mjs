@@ -2670,8 +2670,10 @@ async function pressLeg(name, browser, base) {
 //       Collapse all and the zero key each leave an active item that is drawn
 //       and the panel's Focus changing what the box paints;
 //   (l) in the phone outline, a tap on the arrow of the last row in the box
-//       draws a new name whole inside the box, and Find on an open order
-//       taller than the box shows the order's own row inside the box;
+//       draws a new row whole inside the box, a name pressed there is still
+//       whole inside the box once the panel has taken its height from it, and
+//       Find on an open order taller than the box shows the order's own row
+//       inside the box;
 //   (j) a scroll made straight after a zoom is kept through the renders that
 //       follow it (the tab's session hand-off 250 ms later), set once with no
 //       second try. Under the slow-frame rehearsal that is the order of
@@ -2957,8 +2959,8 @@ const READABLE_CASES = [
 /** Checks a case makes: the ways into a zoom that every case runs, and the relayouts and the sweep the `all` cases add. */
 const READABLE_EVERY = 15
 const READABLE_MORE = 6
-/** The phone outline's two placements, at the one case marked `outline`. */
-const READABLE_OUTLINE = 2
+/** The phone outline's two placements and a name pressed on its last row, at the one case marked `outline`. */
+const READABLE_OUTLINE = 3
 const STILL_STATES = ['arrival', 'Expand all', 'Collapse all', 'Fit', 'a selection made in full screen']
 const STILL_ROSTERS = [['every species, the option on', () => FIVE_CSV, true], ['the demo list, the option off', () => DEMO_CSV, false]]
 
@@ -3327,6 +3329,23 @@ async function readableCase(name, browser, base, cfg) {
         last, full, seen.map(x => `${x.what}: ${JSON.stringify(x.species)} then ${JSON.stringify(x.active)}, panel ${JSON.stringify(x.panel)}, Focus ${x.has ? (x.painted ? 'changed the box' : 'changed nothing') : 'not offered'}, the active item in the box after it ${x.inBox}`).join('; '))
     }
     if (cfg.outline) {
+      /** The rows whole inside the live box, by their marks, and the last of them with the points of its arrow and its name. */
+      const WHOLE = () => {
+        const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+        const r = b.getBoundingClientRect()
+        const top = r.top + (b.querySelector('.sr-ft-colhead')?.getBoundingClientRect().height ?? 0), bottom = Math.min(innerHeight, r.top + b.clientHeight)
+        const rows = [...b.querySelectorAll('[role="treeitem"]')].map(e => ({ e, q: e.getBoundingClientRect() })).filter(x => x.q.height > 0 && x.q.top >= top - 0.5 && x.q.bottom <= bottom + 0.5)
+        rows.sort((x, y) => x.q.top - y.q.top)
+        const lastRow = rows[rows.length - 1]
+        const a = lastRow?.e.querySelector('[data-tw]')?.getBoundingClientRect()
+        return {
+          // By the mark, never by its name: an order and its first family can share one (Cuckoos).
+          ids: rows.map(x => x.e.getAttribute('data-n')),
+          labels: Object.fromEntries(rows.map(x => [x.e.getAttribute('data-n'), x.e.getAttribute('aria-label')])),
+          last: lastRow && a ? { n: lastRow.e.getAttribute('data-n'), label: lastRow.e.getAttribute('aria-label'), open: lastRow.e.getAttribute('aria-expanded'), under: Math.round(bottom - lastRow.q.bottom), row: Math.round(lastRow.q.height), x: a.left + a.width / 2, y: a.top + a.height / 2, nameAt: (() => { const q = (lastRow.e.querySelector('.sr-ft-nm') ?? lastRow.e).getBoundingClientRect(); return { x: q.left + Math.min(q.width / 2, 24), y: q.top + q.height / 2 } })() } : null,
+          top: b.scrollTop, boxH: b.clientHeight,
+        }
+      }
       // 21. THE OUTLINE: A BRANCH OPENED ON THE LAST ROW OF THE BOX (the Tester's
       // D-2). Orders only, at full zoom; the lowest order whose row is whole in
       // the box has less than a row under it. A tap on its arrow must draw a
@@ -3336,22 +3355,6 @@ async function readableCase(name, browser, base, cfg) {
         await use(tool('Collapse all'))
         await until(() => { const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert); return !!b && b.querySelector('[role="treeitem"][aria-expanded="true"]') === null && b.scrollTop === 0 }, null, 5000)
         await settle(page)
-        const WHOLE = () => {
-          const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
-          const r = b.getBoundingClientRect()
-          const top = r.top + (b.querySelector('.sr-ft-colhead')?.getBoundingClientRect().height ?? 0), bottom = Math.min(innerHeight, r.top + b.clientHeight)
-          const rows = [...b.querySelectorAll('[role="treeitem"]')].map(e => ({ e, q: e.getBoundingClientRect() })).filter(x => x.q.height > 0 && x.q.top >= top - 0.5 && x.q.bottom <= bottom + 0.5)
-          rows.sort((x, y) => x.q.top - y.q.top)
-          const lastRow = rows[rows.length - 1]
-          const a = lastRow?.e.querySelector('[data-tw]')?.getBoundingClientRect()
-          return {
-            // By the mark, never by its name: an order and its first family can share one (Cuckoos).
-            ids: rows.map(x => x.e.getAttribute('data-n')),
-            labels: Object.fromEntries(rows.map(x => [x.e.getAttribute('data-n'), x.e.getAttribute('aria-label')])),
-            last: lastRow && a ? { n: lastRow.e.getAttribute('data-n'), label: lastRow.e.getAttribute('aria-label'), open: lastRow.e.getAttribute('aria-expanded'), under: Math.round(bottom - lastRow.q.bottom), row: Math.round(lastRow.q.height), x: a.left + a.width / 2, y: a.top + a.height / 2 } : null,
-            top: b.scrollTop,
-          }
-        }
         const before = await page.evaluate(WHOLE)
         let after = null
         if (before.last !== null) {
@@ -3365,6 +3368,35 @@ async function readableCase(name, browser, base, cfg) {
         await way('the outline: a tap on the arrow of the last row in the box opens it and draws a row that was not there, whole, inside the box, with the pressed row still whole in it',
           before.last !== null && before.last.open === 'false' && before.last.under < before.last.row && fresh.length > 0 && fresh.every(l => !(l ?? '').startsWith('Order, ')) && after.ids.includes(before.last.n),
           r, full, `${before.last?.label}, the last whole row with ${before.last?.under}px under it; the box scrolled ${before.top}px then ${after?.top}px; new rows whole in the box: ${fresh.length ? fresh.slice(0, 3).join('; ') : 'none'}`)
+      }
+      // 23. THE OUTLINE: A NAME PRESSED ON THE LAST ROW OF THE BOX. The press
+      // selects the row, the panel under the tree then shows it, and in full
+      // screen the panel's height comes out of the box, from the bottom, which
+      // put the row just pressed under the edge. Read after the box settles:
+      // the selected row is whole inside the box, and the box did get shorter.
+      {
+        await reset()
+        await use(tool('Collapse all'))
+        await until(() => { const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert); return !!b && b.querySelector('[role="treeitem"][aria-expanded="true"]') === null && b.scrollTop === 0 }, null, 5000)
+        await settle(page)
+        const before = await page.evaluate(WHOLE)
+        let selected = false
+        if (before.last !== null) {
+          await pressAt(before.last.nameAt)
+          selected = await until(n => document.querySelector(`#panel-family-tree .sr-ft-box:not([inert]) [data-n="${n}"]`)?.classList.contains('is-active') === true, before.last.n, 4000)
+          await settle(page)
+        }
+        const r = await read()
+        const after = await page.evaluate(n => {
+          const b = [...document.querySelectorAll('#panel-family-tree .sr-ft-box')].find(x => !x.inert && x.getClientRects().length > 0)
+          const q = b.getBoundingClientRect()
+          const top = q.top + (b.querySelector('.sr-ft-colhead')?.getBoundingClientRect().height ?? 0), bottom = Math.min(innerHeight, q.top + b.clientHeight)
+          const a = b.querySelector(`[data-n="${n}"]`)?.getBoundingClientRect()
+          return { boxH: b.clientHeight, top: b.scrollTop, whole: !!a && a.top >= top - 0.5 && a.bottom <= bottom + 0.5, under: a ? Math.round(bottom - a.bottom) : null }
+        }, before.last?.n ?? '')
+        await way('the outline: a name pressed on the last row in the box is still whole inside the box once the panel has taken its height from it',
+          before.last !== null && selected && before.last.under < before.last.row && after.boxH < before.boxH && after.whole,
+          r, full, `${before.last?.label}, the last whole row with ${before.last?.under}px under it; the box ${before.boxH}px tall then ${after.boxH}px, scrolled ${before.top}px then ${after.top}px; the selected row whole inside it ${after.whole}${after.under === null ? '' : `, ${after.under}px above its edge`}`)
       }
       // 22. THE OUTLINE: FIND ON AN OPEN BRANCH TALLER THAN THE BOX (the Tester's
       // D-3). Everything open, the largest order found: its own highlighted row
