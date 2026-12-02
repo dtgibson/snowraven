@@ -72,7 +72,10 @@
 // named Mallard has 30 photos. The sightings carry coordinates and a region,
 // so the card draws its map block ("Where {name} has been seen") and both
 // HotspotLink branches: a long hotspot name, a short one and a personal
-// location. Nothing here is real data.
+// location. Nothing here is the user's data: the region, the two species and
+// the short hotspot are the synthetic demo dataset's (gen-demo-data.mjs), the
+// long hotspot name and the two other places are made up, and the dates sit
+// in the demo's range.
 //
 // HERMETIC: the bot-check probe answers "gated", so no player is mounted, the
 // region's hotspot list is answered by the stub, and every request to a host
@@ -138,7 +141,7 @@ const LONG_NAME = 'Pondsidegreenheadwhocircleseveryautumnwiththesamescarredleftw
 if (LONG_NAME.length !== 120 || /\s/.test(LONG_NAME)) throw new Error('fixture: the long name must be 120 characters with no spaces')
 
 const BIRDS = [
-  { name: 'Winky', species: "Anna's Hummingbird", sci: 'Calypte anna', photos: 140, audio: 3, video: 2, sightings: 3 },
+  { name: 'Winky', species: 'Ruby-throated Hummingbird', sci: 'Archilochus colubris', photos: 140, audio: 3, video: 2, sightings: 3 },
   { name: LONG_NAME, species: 'Mallard', sci: 'Anas platyrhynchos', photos: 30, audio: 0, video: 0, sightings: 2 },
 ]
 
@@ -147,11 +150,11 @@ const HOTSPOTS = ['L100002', 'L100003', 'L100004']
 
 const EBIRD_CSV = [
   'Submission ID,Common Name,Scientific Name,State/Province,Date,Location,Count,Breeding Code,Species Comments,ML Catalog Numbers,Location ID,Latitude,Longitude',
-  "S910000001,Anna's Hummingbird,Calypte anna,US-CA,2025-03-02,Back Garden,1,,[name:Winky] at the feeder,,L100001,37.8044,-122.2712",
-  "S910000002,Anna's Hummingbird,Calypte anna,US-CA,2026-02-10,Lake Merritt--Rotary Nature Center,1,,[name:Winky] still here,,L100004,37.8085,-122.2565",
-  "S910000005,Anna's Hummingbird,Calypte anna,US-CA,2025-11-03,Arrowhead Marsh--Martin Luther King Jr. Regional Shoreline,1,,[name:Winky] by the marsh,,L100003,37.7489,-122.2108",
-  `S910000003,Mallard,Anas platyrhynchos,US-CA,2025-10-18,Mill Pond,2,,[name:${LONG_NAME}] scarred wing,,L100002,37.9001,-122.3011`,
-  `S910000004,Mallard,Anas platyrhynchos,US-CA,2026-01-05,Mill Pond,1,,[name:${LONG_NAME}] again,,L100002,37.9001,-122.3011`,
+  "S910000001,Ruby-throated Hummingbird,Archilochus colubris,US-NY,2025-06-02,Back Garden,1,,[name:Winky] at the feeder,,L100001,40.7701,-73.9702",
+  "S910000002,Ruby-throated Hummingbird,Archilochus colubris,US-NY,2025-08-10,Prospect Park,1,,[name:Winky] still here,,L100004,40.6602,-73.9690",
+  "S910000005,Ruby-throated Hummingbird,Archilochus colubris,US-NY,2025-07-03,Invented Marsh--Made-Up Memorial Regional Shoreline Trails,1,,[name:Winky] by the marsh,,L100003,40.6188,-73.8233",
+  `S910000003,Mallard,Anas platyrhynchos,US-NY,2025-10-18,Mill Pond,2,,[name:${LONG_NAME}] scarred wing,,L100002,40.9001,-73.9011`,
+  `S910000004,Mallard,Anas platyrhynchos,US-NY,2026-01-05,Mill Pond,1,,[name:${LONG_NAME}] again,,L100002,40.9001,-73.9011`,
 ].join('\n')
 
 function mlRows() {
@@ -541,7 +544,16 @@ async function run(browserType, label, base, leg) {
         let rules
         try { rules = sheet.cssRules } catch { continue }
         for (let i = rules.length - 1; i >= 0; i--) {
-          if (rules[i].selectorText === '.sr-mli-link:focus-visible') { sheet.deleteRule(i); n += 1 }
+          // The built stylesheet may hold the rule alone or merged into a
+          // selector list with another rule of the same declarations (the
+          // minifier does that), so the selector is taken out of the list and
+          // the rule goes only when nothing else is left in it.
+          const list = (rules[i].selectorText ?? '').split(',').map(x => x.trim())
+          if (!list.includes('.sr-mli-link:focus-visible')) continue
+          const rest = list.filter(x => x !== '.sr-mli-link:focus-visible')
+          if (rest.length === 0) sheet.deleteRule(i)
+          else rules[i].selectorText = rest.join(', ')
+          n += 1
         }
       }
       return n
