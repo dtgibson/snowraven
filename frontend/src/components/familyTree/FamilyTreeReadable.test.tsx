@@ -89,19 +89,20 @@ interface HostProps {
   names?: NamesState
   stillTier?: boolean
   still?: boolean
+  showing?: boolean
   initial?: TreeSession
   onSession?: (s: TreeSession) => void
   apiRef?: Ref<DiagramApi>
 }
 const ARRIVAL: TreeSession = { exp: null, active: null, view: { zoom: 1, anchor: null } }
-function Host({ model, names = 'common', stillTier = false, still = false, initial = ARRIVAL, onSession, apiRef }: HostProps) {
+function Host({ model, names = 'common', stillTier = false, still = false, showing = true, initial = ARRIVAL, onSession, apiRef }: HostProps) {
   const [tools, setTools] = useState<HTMLElement | null>(null)
   return (
     <>
       <div ref={setTools} role="toolbar" aria-label="View tools" />
       <FamilyTreeDiagram
         model={model} index={INDEX} names={names} stillTier={stillTier} initial={initial} onSession={onSession ?? (() => {})}
-        showing still={still} onOpen={() => {}} stillLabel="The still" toolsEl={tools} apiRef={apiRef ?? (() => {})}
+        showing={showing} still={still} onOpen={() => {}} stillLabel="The still" toolsEl={tools} apiRef={apiRef ?? (() => {})}
         codeFor={() => undefined}
       />
     </>
@@ -677,4 +678,248 @@ describe('a press that opens or closes a branch (design-spec 9.1, 9.4)', () => {
       expect(zoomText()).toBe(zoom)
     })
   }
+})
+
+// -- The box's scroll is written only when the view moves it (D-108's reversal) ----
+// The box scrolls natively and the view takes each scroll in a frame callback,
+// so between the two the box is ahead of the view. Every render used to write
+// the view's place back to the box, which undid a scroll the view had not taken
+// yet whenever any render landed in that gap. These rows HOLD the frame
+// callback (a queue in place of requestAnimationFrame), make a render that
+// changes nothing the place derives from, and read the box.
+describe('a scroll the view has not taken yet is never undone by an unrelated render (D-108, D-110)', () => {
+  let frames: FrameRequestCallback[] = []
+  const holdFrames = () => {
+    frames = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frames.push(cb); return frames.length })
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+  }
+  const runFrames = async (during?: () => void) => { await act(async () => { for (const f of frames.splice(0)) f(0); during?.() }) }
+  /** The box scrolled by itself, as a wheel or a finger scrolls it: its offset set and its event sent. */
+  const scrollBox = (to: number) => { box().scrollTop = to; fireEvent.scroll(box()) }
+  const taken = () => act(async () => { await new Promise(r => setTimeout(r, 40)) })
+  /** The topmost drawn row's middle, as a place the view has taken shows it. */
+  const firstRow = () => rowMiddles()[0]
+
+  it('a parent re-render with the frame callback held leaves the box where it scrolled; the view then takes that place', async () => {
+    const { rerender } = await mount({ model: MANY })
+    holdFrames()
+    scrollBox(600)
+    expect(frames.length).toBe(1)
+    // Renders that change nothing the place derives from: the tab's session hand-off is one.
+    rerender(<Host model={MANY} />)
+    rerender(<Host model={MANY} onSession={() => {}} />)
+    await flush()
+    expect(box().scrollTop).toBe(600)
+    // The view had not taken it: the rows drawn are still those of the top.
+    expect(firstRow()).toBeLessThan(200)
+    await runFrames()
+    expect(box().scrollTop).toBe(600)
+    expect(firstRow()).toBeGreaterThan(300)
+  })
+  it('a mouse drag released in the frame of its last move keeps all of its travel', async () => {
+    await mount({ model: MANY })
+    scrollBox(400)
+    await taken()
+    holdFrames()
+    const b = box()
+    fireEvent.pointerDown(b, { pointerType: 'mouse', button: 0, pointerId: 7, clientX: 50, clientY: 300 })
+    fireEvent.pointerMove(b, { pointerType: 'mouse', pointerId: 7, clientX: 50, clientY: 240 })
+    fireEvent.scroll(b)
+    fireEvent.pointerMove(b, { pointerType: 'mouse', pointerId: 7, clientX: 50, clientY: 180 })
+    fireEvent.scroll(b)
+    expect(b.scrollTop).toBe(520)
+    // The release makes a render (the drag state ends) before any frame runs.
+    fireEvent.pointerUp(b, { pointerType: 'mouse', button: 0, pointerId: 7, clientX: 50, clientY: 180 })
+    await flush()
+    expect(b.scrollTop).toBe(520)
+    await runFrames()
+    expect(b.scrollTop).toBe(520)
+  })
+  it('the view catching up with the box does not pull back a box that has scrolled on since', async () => {
+    await mount({ model: MANY })
+    holdFrames()
+    scrollBox(500)
+    // The frame callback takes 500; before its render commits the box has moved on to 560.
+    await runFrames(() => { box().scrollTop = 560 })
+    expect(box().scrollTop).toBe(560)
+  })
+  // Each move the view makes still lands, from the state that used to hide the
+  // difference: the view at the top, the box scrolled away and not yet taken,
+  // so the place the move computes is the place the view already held.
+  for (const [what, go] of [
+    ['Reset', () => press('Reset the tree')],
+    ['Expand all', () => press('Expand all')],
+    ['Collapse all', () => press('Collapse all')],
+    ['Fit', () => press(FIT_LABEL)],
+    ['the zero key', () => key('0')],
+  ] as const) {
+    it(`${what} lands at the top though the box holds a scroll the view never took`, async () => {
+      await mount({ model: MANY })
+      holdFrames()
+      scrollBox(700)
+      await go()
+      expect(box().scrollTop).toBe(0)
+      // The held callback, run late, finds the box where the move put it and takes nothing.
+      await runFrames()
+      expect(box().scrollTop).toBe(0)
+    })
+  }
+  it('a zoom, Focus, a Find reveal and a keyboard move each put the box where the view goes', async () => {
+    const api: { current: DiagramApi | null } = { current: null }
+    await mount({ model: MANY, apiRef: r => { api.current = r } })
+    const m = metrics()
+    // A zoom about the box's middle from a place the view has taken.
+    scrollBox(900)
+    await taken()
+    await press('Zoom out')
+    const mid = m.headH + (m.boxH - m.headH) / 2
+    expect(box().scrollTop).toBeCloseTo(m.padTop + ((900 + mid - m.headH - m.padTop) / m.kMax) * m.line + m.headH - mid, 3)
+    // Focus on the first order: its first row at the top of the box, or the order centered where it fits.
+    await key('Home')
+    fireEvent.click(within(readout()).getByRole('button', { name: 'Focus' }))
+    await flush()
+    expect(box().scrollTop).toBeLessThan(200)
+    // A Find reveal of the last species: centered, far from the top.
+    const tree = buildDrawnTree(MANY)
+    await act(async () => { api.current!.reveal(3, tree.ref[tree.size - 1], MANY) })
+    await flush()
+    const revealed = box().scrollTop
+    expect(revealed).toBeGreaterThan(1000)
+    expect(box().querySelector('.is-active')).not.toBeNull()
+    // A keyboard move back to the first order: the box follows it up.
+    for (let i = 0; i < 3; i++) await key('ArrowLeft')
+    await key('Home')
+    expect(box().scrollTop).toBeLessThan(revealed / 2)
+  })
+  it('Focus pressed again from a scroll the view never took brings the branch back, though it computes the place the view already held', async () => {
+    await mount({ model: MANY })
+    await press('Zoom out', 3)
+    await key('Home'); await key('ArrowDown'); await key('ArrowDown')
+    const focus = () => { fireEvent.click(within(readout()).getByRole('button', { name: 'Focus' })) }
+    focus()
+    await flush()
+    const at = box().scrollTop
+    const zoom = zoomText()
+    // The same press again changes nothing the place derives from: the same rows, pitch and place.
+    holdFrames()
+    scrollBox(at + 900)
+    focus()
+    await flush()
+    expect(zoomText()).toBe(zoom)
+    expect(box().scrollTop).toBe(at)
+  })
+  it('a branch press keeps the pressed row where it is though the box holds a scroll the view never took', async () => {
+    await mount({ model: MANY }, 390, 560)
+    await press('Collapse all')
+    holdFrames()
+    scrollBox(150)
+    const order = [...box().querySelectorAll<HTMLElement>('[role="treeitem"][aria-level="1"]')].find(e => parseFloat(e.style.top) > 200)!
+    const label = order.getAttribute('aria-label')
+    const at = parseFloat(order.style.top) - 150
+    await pressMark(order.querySelector('[data-tw]')!)
+    expect(parseFloat(box().querySelector<HTMLElement>(`[aria-label="${label}"]`)!.style.top) - box().scrollTop).toBeCloseTo(at, 3)
+    expect(box().scrollTop).toBeCloseTo(150, 0)
+  })
+  it('a relayout puts the box at the view\'s place: a resize, and the tab shown again after its box lost its scroll', async () => {
+    const { rerender } = await mount({ model: MANY })
+    scrollBox(800)
+    await taken()
+    expect(box().scrollTop).toBe(800)
+    // A resize: the box is brought to the view's place, whatever it holds.
+    box().scrollTop = 30
+    await resize(1100, 500)
+    expect(box().scrollTop).toBeCloseTo(800, 0)
+    // The tab hidden, the engine dropping the hidden box's scroll, and the tab shown again.
+    rerender(<Host model={MANY} showing={false} />)
+    await flush()
+    box().scrollTop = 0
+    rerender(<Host model={MANY} showing />)
+    await flush()
+    expect(box().scrollTop).toBeCloseTo(800, 0)
+  })
+  it('a scroll to within the plane\'s top padding still settles at the very top, as it did', async () => {
+    await mount({ model: MANY })
+    scrollBox(300)
+    await taken()
+    scrollBox(6)
+    await taken()
+    expect(box().scrollTop).toBe(0)
+  })
+})
+
+// -- A slow pinch moves (the wheel's small steps; D-112's second addition) ----------
+// A trackpad pinch in Chromium is a train of Ctrl-wheel steps of a few percent.
+// A zoom within 6% of either end snaps to it, so each step taken from the
+// drawn pitch snapped straight back and the pinch never left the end: measured
+// on the build before this one at 120 steps of 3, the readout stayed at 100%
+// from full zoom and at the floor from the floor, in both engines.
+describe('a slow pinch moves the tree: small wheel steps accumulate across the gesture', () => {
+  const wheel = async (deltaY: number, times: number, mod: 'ctrlKey' | 'metaKey' = 'ctrlKey') => {
+    for (let i = 0; i < times; i++) fireEvent.wheel(box(), { [mod]: true, deltaY, clientY: 150 })
+    await flush()
+  }
+  for (const [label, names, w, h] of [['columns, one name', 'common', 1100, 424], ['the outline, Both', 'both', 390, 560]] as const) {
+    it(`${label}: steps of 2% from full zoom reach one line per row, and from there reach full zoom, the readout moving on the way`, async () => {
+      await mount({ model: MANY, names }, w, h)
+      const m = metrics(names)
+      const floorText = `${Math.round((m.line / m.kMax) * 100)}%`
+      // Each step is under the snap's 6%: taken from the drawn pitch it would snap back to 100%.
+      await wheel(2, 2)
+      expect(zoomText()).toBe('100%')
+      await wheel(2, 8)
+      // Ten steps: 0.98 to the tenth of full zoom, drawn at that pitch.
+      expect(zoomText()).toBe(`${Math.round(Math.exp(-0.2) * 100)}%`)
+      expect(drawnPitch()).toBeCloseTo(m.kMax * Math.exp(-0.2), 4)
+      await wheel(2, 60)
+      expect(zoomText()).toBe(floorText)
+      expect(drawnPitch()).toBeCloseTo(m.line, 6)
+      // Far past the floor, the gesture has not wound up below it: the way back starts at once.
+      await wheel(2, 200)
+      await wheel(-2, 5)
+      expect(zoomText()).toBe(`${Math.round(((m.line * Math.exp(0.1)) / m.kMax) * 100)}%`)
+      await wheel(-2, 80, 'metaKey')
+      expect(zoomText()).toBe('100%')
+      expect(drawnPitch()).toBeCloseTo(m.kMax, 6)
+    })
+  }
+  it('a few steps out and the same steps back end where they began', async () => {
+    await mount({ model: MANY })
+    await wheel(2, 7)
+    expect(zoomText()).toBe('87%')
+    await wheel(-2, 7)
+    expect(zoomText()).toBe('100%')
+  })
+  it('a zoom made another way between two wheel steps starts the wheel again from the pitch drawn', async () => {
+    await mount({ model: MANY })
+    const m = metrics()
+    // Two steps asked for 96% and drew 100%; Zoom out then draws the floor.
+    await wheel(2, 2)
+    await press('Zoom out')
+    expect(drawnPitch()).toBeCloseTo(m.line, 6)
+    // One step in from the floor is inside the snap: still the floor, not the 98% the old gesture would carry.
+    await wheel(-2, 1)
+    expect(zoomText()).toBe(`${Math.round((m.line / m.kMax) * 100)}%`)
+    expect(drawnPitch()).toBeCloseTo(m.line, 6)
+  })
+  it('WebKit\'s gesture and a two-finger pinch in steps of 1% move the same way, each from the pitch the gesture began at', async () => {
+    await mount({ model: MANY })
+    const m = metrics()
+    gesture('gesturestart', 1)
+    for (let i = 1; i <= 20; i++) gesture('gesturechange', Math.pow(0.99, i))
+    await flush()
+    expect(zoomText()).toBe(`${Math.round(Math.pow(0.99, 20) * 100)}%`)
+    for (let i = 21; i <= 60; i++) gesture('gesturechange', Math.pow(0.99, i))
+    gesture('gestureend', Math.pow(0.99, 60))
+    await flush()
+    expect(drawnPitch()).toBeCloseTo(m.line, 6)
+    touches('touchstart', [[100, 300], [300, 300]])
+    for (let i = 1; i <= 20; i++) touches('touchmove', [[100, 300], [100 + 200 * Math.pow(1.01, i), 300]])
+    await flush()
+    expect(zoomText()).toBe(`${Math.round(((m.line * Math.pow(1.01, 20)) / m.kMax) * 100)}%`)
+    for (let i = 21; i <= 60; i++) touches('touchmove', [[100, 300], [100 + 200 * Math.pow(1.01, i), 300]])
+    touches('touchend', [])
+    await flush()
+    expect(zoomText()).toBe('100%')
+  })
 })

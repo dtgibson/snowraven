@@ -19,6 +19,19 @@
 // handlers below: a keyboard move, find, the readout's lineage, a press on a
 // node, Fit, Reset, Expand all, Collapse all, Focus.
 //
+// THE BOX IS WRITTEN ONLY WHEN THE VIEW MOVES IT (family-tree-unseen-branches
+// D-108's reversal, taken with the always-readable build). The box scrolls
+// natively and the view takes each scroll a frame later, so between the two
+// the box is ahead of the view. The effect used to write the view's place to
+// the box on EVERY render, and any render that landed in that gap (the tab's
+// session hand-off, the drag state on a mouse release, a selection) threw the
+// scroll back: a mouse drag released in the frame of its last move lost half
+// its travel, and with frames running late a scroll made after a zoom or a
+// view switch was undone. The effect now writes only when a handler placed
+// the view, when the layout it derives from changed (the box, its size, the
+// form, the pitch, the rows, the tab shown again), or when the view's place
+// moved for a reason other than catching up with the box's own scroll.
+//
 // ALWAYS READABLE (family-tree-unseen-branches design-spec 9, D-112). Every
 // frame's pitch is derived in ONE place, `kOf(view, m)` (or the still's own
 // view), and both hold it between one line per row and full zoom, so nothing a
@@ -182,6 +195,12 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
   const [fresh, setFresh] = useState<ReadonlySet<number>>(() => new Set())
   const [dragging, setDragging] = useState(false)
   const live = useRef<Live | null>(null)
+  // What the box was last brought in step with, and the scroll of its own the
+  // view last took (null once the effect has seen it): the two things the
+  // layout effect needs to tell a view that moved the box from a view that
+  // only caught up with it.
+  const synced = useRef<{ slots: Slots; top: number; showing: boolean } | null>(null)
+  const adopted = useRef<number | null>(null)
   // A Find reveal asked for before the tree has a layout that can show it
   // (D-81): before its first measurement, while it is the still, or before the
   // box is re-measured at its full-screen size. It is shown at the first layout
@@ -269,11 +288,30 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     return () => clearTimeout(t)
   }, [arrivalSet, m, tree])
 
-  // -- The box takes the derived scroll offset; handlers read the latest values.
+  // -- The box takes the derived scroll offset WHEN THE VIEW MOVED IT; handlers
+  // read the latest values. Never on a render that changed nothing the place
+  // derives from: the box may hold a scroll the view has not taken yet, and
+  // writing the view's older place then undoes it (the header's note).
   useLayoutEffect(() => {
     const el = boxRef.current
     if (el === null || m === null || slots === null) return
-    if (Math.abs(el.scrollTop - top) > 0.5) el.scrollTop = top
+    const was = synced.current
+    const took = adopted.current
+    adopted.current = null
+    // A handler wrote a placement (Fit, Reset, a zoom, Focus, Find, a toggle,
+    // Expand all, Collapse all, a selection that scrolls): the box takes it,
+    // whatever it holds, even where the place computes to the one it had.
+    const placed = live.current !== null && live.current.dirty
+    // The rows were laid out again (a new box size or form, Names, the text
+    // size, a new model or expansion: each makes new slots), or the tab is
+    // shown again: an engine may have dropped a hidden box's scroll. A new
+    // pitch alone always comes from a handler, which is the case above.
+    const relaid = was === null || was.slots !== slots || (showing && !was.showing)
+    // The view's place moved; unless it only caught up with a scroll the box
+    // made itself, in which case the box is where the view now is or further.
+    const moved = was !== null && was.top !== top && !(took !== null && Math.abs(top - took) <= 0.5)
+    if ((placed || relaid || moved) && Math.abs(el.scrollTop - top) > 0.5) el.scrollTop = top
+    synced.current = { slots, top, showing }
     live.current = { tree, slots, exp: effExp, m, k, top, view, active: activeNode, dirty: false, both, stillTier, still }
   })
 
@@ -303,10 +341,16 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     L.view = v; L.k = k2; L.top = p.scrollTop; L.slots = slotsNext; L.dirty = true
     setView(v)
   }
-  const zoomBy = (factor: number, anchorY: number | null) => {
+  /** A zoom to a pitch about a point of the box (its middle by default). */
+  const zoomToK = (kWanted: number, anchorY: number | null) => {
     const L = live.current
     if (L === null) return
-    place(L.slots, zoomTo(L.k * factor, anchorY, L.k, curTop(), L.m, L.slots.total))
+    place(L.slots, zoomTo(kWanted, anchorY, L.k, curTop(), L.m, L.slots.total))
+  }
+  /** One zoom step from the pitch drawn: the tools, the keys, a double-click. */
+  const zoomBy = (factor: number, anchorY: number | null) => {
+    const L = live.current
+    if (L !== null) zoomToK(L.k * factor, anchorY)
   }
   /** Fit (design-spec 9.2): the tree opened to the deepest level whose rows fit
    *  the box at a line each, from the top. The selection is kept and not
@@ -439,8 +483,8 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     else select(i, true)
   }
 
-  const zoomRef = useRef(zoomBy)
-  useLayoutEffect(() => { zoomRef.current = zoomBy })
+  const zoomRef = useRef(zoomToK)
+  useLayoutEffect(() => { zoomRef.current = zoomToK })
 
   // -- Native listeners: scroll, Ctrl wheel, WebKit pinch, touch pinch, and the
   // whole box brought into view on a press or focus (11.5).
@@ -458,35 +502,50 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
         const t = el.scrollTop
         if (Math.abs(t - L.top) <= 0.5) return
         L.top = t
+        // The view catches up with the box: the layout effect must not write this back.
+        adopted.current = t
         const a = viewOf(L.tree, L.slots, { k: L.k, scrollTop: t }, L.m)
         setView(v => ({ ...v, anchor: a.anchor }))
         setFresh(f => (f.size === 0 ? f : new Set()))
       })
     }
     const rel = (clientY: number) => clientY - el.getBoundingClientRect().top
+    // A GESTURE ZOOMS FROM THE PITCH IT HAS ASKED FOR, NEVER FROM THE SNAPPED
+    // PITCH DRAWN. A zoom within 6% of either end snaps to it, and a trackpad
+    // pinch arrives as a train of wheel steps of a few percent each (Chromium
+    // on a Mac or a Windows precision touchpad): taken from the drawn pitch,
+    // every step from an end snapped back to it, and a slow pinch never left
+    // full zoom or the floor. So the wheel carries the pitch asked for so far
+    // (held to the floor and to full zoom, so nothing winds up past an end)
+    // while the drawn pitch is still the one its last step drew. WebKit's
+    // gesture and a two-finger pinch already ask from the pitch they began at.
+    let wheel: { want: number; shown: number } | null = null
     const onWheel = (e: WheelEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return
       e.preventDefault()
-      zoomRef.current(Math.exp(-e.deltaY * 0.01), rel(e.clientY))
+      const L = live.current
+      if (L === null) return
+      const from = wheel !== null && wheel.shown === L.k ? wheel.want : L.k
+      const want = clampK(from * Math.exp(-e.deltaY * 0.01), L.m)
+      zoomRef.current(want, rel(e.clientY))
+      wheel = { want, shown: L.k }
     }
     let gestureK = 0
     const onGestureStart = (e: Event) => { e.preventDefault(); gestureK = live.current?.k ?? 0 }
     const onGestureChange = (e: Event) => {
       e.preventDefault()
-      const L = live.current
       const g = e as Event & { scale: number; clientY: number }
-      if (L === null || gestureK <= 0) return
-      zoomRef.current((gestureK * g.scale) / L.k, rel(g.clientY))
+      if (live.current === null || gestureK <= 0) return
+      zoomRef.current(gestureK * g.scale, rel(g.clientY))
     }
     const onGestureEnd = (e: Event) => e.preventDefault()
     let pinch: { d: number; k: number } | null = null
     const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
     const onTouchStart = (e: TouchEvent) => { if (e.touches.length === 2) pinch = { d: dist(e.touches), k: live.current?.k ?? 0 } }
     const onTouchMove = (e: TouchEvent) => {
-      const L = live.current
-      if (pinch === null || e.touches.length !== 2 || L === null || pinch.d <= 0) return
+      if (pinch === null || e.touches.length !== 2 || live.current === null || pinch.d <= 0) return
       e.preventDefault()
-      zoomRef.current((pinch.k * dist(e.touches)) / pinch.d / L.k, rel((e.touches[0].clientY + e.touches[1].clientY) / 2))
+      zoomRef.current((pinch.k * dist(e.touches)) / pinch.d, rel((e.touches[0].clientY + e.touches[1].clientY) / 2))
     }
     const onTouchEnd = (e: TouchEvent) => { if (e.touches.length < 2) pinch = null }
     const wholeIntoView = () => {

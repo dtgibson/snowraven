@@ -664,6 +664,23 @@ describe('the mounted bound, with nothing folded (NFR-04; design-spec 9.10 item 
     }
     return n
   }
+  /** The tallest box, in 500 px steps, at which a tree with every branch open
+   *  at one line per row and 100% text keeps the marks inside the box under
+   *  the cap wherever it is scrolled. */
+  const tallestUncut = (tree: DrawnTree, boxW: number) => {
+    const exp = fullExpansion(tree)
+    let ok = 0
+    for (let boxH = 1000; boxH <= 16_000; boxH += 500) {
+      const m = metricsFor({ rem: 16, boxW, boxH, both: false, stillTier: false })
+      const slots = assignSlots(tree, exp, m.form)
+      const plane = planeHeight(m, slots.total, m.line)
+      let most = 0
+      for (let top = 0; top <= plane; top += m.boxH / 4) most = Math.max(most, marksInBox(slots, m.line, Math.min(top, maxTop(m, slots.total, m.line)), m))
+      if (most > DIAGRAM_MOUNTED_MAX) break
+      ok = boxH
+    }
+    return ok
+  }
   const sweep = (tree: DrawnTree, m: Metrics, exp: Expansion) => {
     const slots = assignSlots(tree, exp, m.form)
     let most = 0, trimmed = 0, truncated = 0, reads = 0
@@ -754,26 +771,46 @@ describe('the mounted bound, with nothing folded (NFR-04; design-spec 9.10 item 
     // taxonomy (the real data), not a bound on a file: a row of the columns
     // form can hold four marks, so a file made for it reaches the cap at 150
     // rows, and there the list is cut (the row below).
-    const tallest = (boxW: number) => {
-      let ok = 0
-      for (let boxH = 1000; boxH <= 16_000; boxH += 500) {
-        const m = metricsFor({ rem: 16, boxW, boxH, both: false, stillTier: false })
-        const slots = assignSlots(TREE, FULL, m.form)
-        const plane = planeHeight(m, slots.total, m.line)
-        let most = 0
-        for (let top = 0; top <= plane; top += m.boxH / 4) most = Math.max(most, marksInBox(slots, m.line, Math.min(top, maxTop(m, slots.total, m.line)), m))
-        if (most > DIAGRAM_MOUNTED_MAX) break
-        ok = boxH
-      }
-      return ok
-    }
-    const columns = tallest(1900)
-    const outline = tallest(600)
+    const columns = tallestUncut(TREE, 1900)
+    const outline = tallestUncut(TREE, 600)
     // 4320 px is an 8K display's height at one device pixel per CSS pixel.
     expect(columns).toBeGreaterThanOrEqual(4320)
     expect(outline).toBeGreaterThanOrEqual(4320)
     // The figures themselves, so a change to the pitches or the asset that moves them is seen.
     expect([columns, outline]).toEqual(TALLEST_UNCUT_BOX)
+  }, 120_000)
+  it('the list built to reach the cap soonest, one species from each family: where the cut starts, and that past it the list is cut with the cap held', () => {
+    // A file cannot name an order, a family or a genus the asset lacks, so the
+    // densest tree it can make gives nearly every row a genus and a family
+    // label of its own. This is that list, read from the asset.
+    const first = new Map<number, string>()
+    INDEX.names.forEach((n, seq) => { const f = INDEX.speciesFamily[seq]; if (!first.has(f)) first.set(f, n) })
+    const dense = buildDrawnTree(rosterModel([...first.values()], false))
+    const full = fullExpansion(dense)
+    const columns = tallestUncut(dense, 1900)
+    const outline = tallestUncut(dense, 600)
+    expect([columns, outline]).toEqual(TALLEST_UNCUT_DENSE)
+    // More than two marks a row in the columns form: a row with its genus and family beside it.
+    const m0 = metricsFor({ rem: 16, boxW: 1900, boxH: columns, both: false, stillTier: false })
+    const s0 = assignSlots(dense, full, m0.form)
+    expect(dense.size / s0.total).toBeGreaterThan(2.5)
+    // Under the figure nothing is cut; a box a step past it is cut, at the cap, and says so.
+    const read = (boxH: number) => {
+      const m = metricsFor({ rem: 16, boxW: 1900, boxH, both: false, stillTier: false })
+      const slots = assignSlots(dense, full, m.form)
+      let cut = 0, most = 0
+      for (let top = 0; top <= planeHeight(m, slots.total, m.line); top += boxH / 4) {
+        const c = cullTree({ tree: dense, slots, exp: full, k: m.line, scrollTop: Math.min(top, maxTop(m, slots.total, m.line)), m, active: -1, hasAlt: () => true })
+        most = Math.max(most, c.marks.length)
+        if (c.truncated) cut++
+      }
+      return { cut, most }
+    }
+    expect(read(columns)).toEqual({ cut: 0, most: expect.any(Number) })
+    expect(read(columns).most).toBeLessThanOrEqual(DIAGRAM_MOUNTED_MAX)
+    const past = read(columns + 500)
+    expect(past.cut).toBeGreaterThan(0)
+    expect(past.most).toBe(DIAGRAM_MOUNTED_MAX)
   }, 120_000)
   it('the bound holds whatever the data: a small cap cuts the list and still keeps the active node and its lineage', () => {
     const m = metricsFor({ rem: 16, boxW: 1440, boxH: 749, both: false, stillTier: false })
@@ -798,6 +835,8 @@ describe('the mounted bound, with nothing folded (NFR-04; design-spec 9.10 item 
 /** The tallest box, in 500 px steps, whose own rows stay under the cap at one
  *  line per row and 100% text with every species open: columns, then outline. */
 const TALLEST_UNCUT_BOX = [7500, 13000]
+/** The same for one species from each family, the densest tree a file can make. */
+const TALLEST_UNCUT_DENSE = [3000, 13000]
 /** A box tall enough that the ordinary margin goes over the cap and its own rows do not. */
 const TRIMMED_BOX = 5000
 

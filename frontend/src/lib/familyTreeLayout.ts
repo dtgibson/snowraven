@@ -29,12 +29,25 @@
 // (NFR-04). The window is the box plus a margin above and below it; a pass
 // that would mount more than DIAGRAM_MOUNTED_MAX marks is run again with the
 // margin narrowed (WINDOW_MARGINS, down to none), which removes only rows
-// outside the box. Only if the rows inside the box alone outnumber the cap is
-// the list cut at it, with the active node and its lineage kept; a row in the
-// columns form holds at most four marks, so that needs a box of more than 150
-// rows at one line each. The walk tests each child of an open node it visits
-// against the window, so its work per pass is bounded by the asset's largest
-// sibling group, never by the roster.
+// outside the box. Only if the marks inside the box alone outnumber the cap is
+// the list cut at it, with the active node and its lineage kept. A STATED
+// LIMIT, accepted (D-112): that cut is the one place a row inside the box can
+// go unmounted, and it starts past the windows the app is given. Where it
+// starts, at one line per row and 100% text, read over the whole plane in
+// 500 px steps (`familyTreeLayout.test.ts` pins each figure):
+//   - every species open (a figure of the bundled taxonomy, not a bound on a
+//     file): a box over 7,500 px tall in the columns form, and over 13,000 px
+//     in the outline, where a row is one mark;
+//   - the list built to reach it soonest, one species from each family, so
+//     nearly every row brings a genus and a family label with it: a box over
+//     3,000 px in the columns form (13,000 px in the outline). A file cannot
+//     do worse, because orders, families and genera come from the bundled
+//     asset and a name it does not hold is not placed on the tree; names that
+//     differ only by case add rows to one genus, a mark each.
+// Each figure scales with the text size, since a row is a rem figure. The walk
+// tests each child of an open node it visits against the window, so its work
+// per pass is bounded by the asset's largest sibling group, never by the
+// roster.
 //
 // Expansion is three Sets of ASSET indices (orders, families, genera), keyed on
 // nothing from a user file, so it survives a taxon leaving the model and coming
