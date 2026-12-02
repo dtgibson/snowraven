@@ -378,8 +378,9 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     if (L !== null) zoomToK(L.k * factor, anchorY)
   }
   /** Fit (design-spec 9.2): the tree opened to the deepest level whose rows fit
-   *  the box at a line each, from the top. The selection is kept and not
-   *  shown, as Collapse all keeps it; the sideways scroll is left where it is.
+   *  the box at a line each, from the top. A selection the closed levels hide
+   *  moves to the branch still drawn where the rows are laid out (D-114), as
+   *  after Collapse all; the sideways scroll is left where it is.
    *  A no-op while the tree already is the plan: the control's disabled state
    *  and this guard read the one predicate, here over the latest placement. */
   const fit = () => {

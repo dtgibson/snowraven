@@ -491,8 +491,8 @@ italic at 0.71875rem `--sr-text-gray`.
   its corner toggle.
   **A surface that is not a map** (the Family Tree's tree) is one more host of
   the same hook and panel class and takes nothing of `<SnowMap>`. Its still is
-  its own content drawn at a derived view that is never written back (the tree
-  from its top, at the larger of the true fit and one line per order): the box
+  its own content drawn at a derived view that is never written back (the top
+  level only, one line each from the top, whatever the live view holds): the box
   carries `inert`, does not scroll and holds nothing focusable, its wrapper is
   `role="img"` named for what it shows (`Your family tree: N species in F
   families and O orders`) and opens on a press, and where the box cuts the
@@ -822,7 +822,10 @@ italic at 0.71875rem `--sr-text-gray`.
   a dot; and "fit" means opening the surface to the deepest level whose rows all
   fit the box, the top level from the top when even that does not fit. The bulk
   controls land at full zoom from the top, each keeps the selection without
-  scrolling to it, and Reset alone clears it. Why: three reports from the
+  scrolling to it while its row is still drawn, and Reset alone clears it; a
+  selection a closed level hides moves to its nearest drawn ancestor, so the
+  selection is always a drawn row and every control acts on what is
+  highlighted. Why: three reports from the
   user's own phone and tablet. A tree shrunk in proportion to its leaves gives
   the largest branch most of the box and folds the rest, so the fit of a large
   tree was a nearly blank box, presses on it drew nothing and read as dead, a

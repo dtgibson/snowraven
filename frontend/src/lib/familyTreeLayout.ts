@@ -306,7 +306,7 @@ export interface Metrics {
   readonly outline: boolean
   /** Names is Both: full zoom gives every leaf two lines. */
   readonly both: boolean
-  /** The least extent for a label of one line: the level-of-detail threshold. */
+  /** The least extent for a label of one line: the pitch's floor (design-spec 9.1). */
   readonly line: number
   /** The room a label needs to take its second line. */
   readonly twoLine: number
