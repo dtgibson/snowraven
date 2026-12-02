@@ -353,6 +353,130 @@ describe('every way into a zoom leaves the tree readable (design-spec 9.1 to 9.4
   })
 })
 
+// -- The keyboard after every way, with a species selected (the security review's I-3) --
+//
+// Fit, the zero key and Collapse all close levels and keep the selection, so
+// the selected species can have no row. Up, Down, Home and End then did
+// nothing in the columns form (they looked for drawn items at the species
+// level and found none), and the tree had no active item until a Left or a
+// press. One roster again: after EVERY way in `WAYS`, in both forms, each of
+// the four keys leaves an active item that is drawn; and where the way left
+// the selection without a row, each key is pressed from that state on a mount
+// of its own and lands beside the closed branch that holds the selection.
+describe('after every way into a zoom, with a species selected, Up, Down, Home and End each leave a drawn active item (security I-3)', () => {
+  const MOVES = ['ArrowDown', 'ArrowUp', 'Home', 'End'] as const
+  const FORMS = [['columns', 1100, 424], ['the outline', 390, 560]] as const
+  const activeItem = () => { const id = box().getAttribute('aria-activedescendant'); return id ? document.getElementById(id) : null }
+  const items = () => [...box().querySelectorAll<HTMLElement>('[role="treeitem"]')]
+  const topOf = (e: HTMLElement) => parseFloat(e.style.top)
+  const levelOf = (e: Element) => Number(e.getAttribute('aria-level'))
+  /** The closed branch that holds a selection with no row: the deepest item on its lineage. */
+  const holder = () => items().filter(e => e.classList.contains('is-path')).sort((a, b) => levelOf(b) - levelOf(a))[0] ?? null
+  // No item has the active look, and an item is on the active lineage: a
+  // lineage is drawn only for a selection, so the selection is there with no row.
+  const selectionHidden = () => box().querySelector('.is-active') === null && holder() !== null
+  async function lightMount(props: HostProps, w: number, h: number) {
+    layoutShims(w, h)
+    const r = render(<Host {...props} />)
+    await flush()
+    await flush()
+    expect(plane(), 'the tree drew').not.toBeNull()
+    return r
+  }
+  /** A species a few branches down, so the branch that holds it has rows above and below. */
+  async function selectSpecies() {
+    await key('ArrowDown', 4)
+    for (let i = 0; i < 8 && (activeItem() === null || levelOf(activeItem()!) !== 4); i++) await key('ArrowRight')
+    expect(activeItem() !== null && levelOf(activeItem()!), 'a species is selected').toBe(4)
+  }
+  /** The active item after a key: named by the tree, in the box, with the active look. */
+  function drawnActive(what: string): HTMLElement {
+    const el = activeItem()
+    expect(el, `${what}: the tree names an active item`).not.toBeNull()
+    expect(box().contains(el), `${what}: it is in the box`).toBe(true)
+    expect(el!.classList.contains('is-active'), `${what}: it has the active look`).toBe(true)
+    expect(el!.getAttribute('aria-selected'), what).toBe('true')
+    return el!
+  }
+  const hiddenWays = new Set<string>()
+  let pressedFromHidden = 0
+  for (const way of WAYS) {
+    for (const [label, w, h] of FORMS) {
+      it(`${way.name} (${label})`, async () => {
+        const outline = label !== 'columns'
+        for (const move of MOVES) {
+          const props: HostProps = { model: MANY }
+          const { rerender } = await lightMount(props, w, h)
+          await selectSpecies()
+          await way.run({ rerender, props })
+          await flush()
+          if (!selectionHidden()) {
+            // The selection kept its row, or the way moved or dropped it: the four keys in turn.
+            for (const k of MOVES) { await key(k); drawnActive(`${way.name}, ${label}, ${k}`) }
+            break
+          }
+          hiddenWays.add(`${way.name} (${label})`)
+          const hold = holder()!
+          const group = items().filter(e => outline || levelOf(e) === levelOf(hold))
+          const below = group.filter(e => topOf(e) > topOf(hold)).sort((a, b) => topOf(a) - topOf(b))[0] ?? null
+          const above = group.filter(e => topOf(e) < topOf(hold)).sort((a, b) => topOf(b) - topOf(a))[0] ?? null
+          const want = move === 'ArrowDown' ? below?.dataset.n : move === 'ArrowUp' ? above?.dataset.n : undefined
+          const holdN = hold.dataset.n
+          await key(move)
+          pressedFromHidden++
+          const el = drawnActive(`${way.name}, ${label}, ${move} from a selection with no row`)
+          // Beside the branch that holds the selection: the next or the previous
+          // item drawn at its level (columns) or in reading order (the outline).
+          if (want !== undefined) expect(el.dataset.n, `${move} lands beside the holding branch`).toBe(want)
+          if (!outline) expect(levelOf(el), `${move} stays at the holding branch's level`).toBe(levelOf(hold))
+          const now = items().filter(e => outline || levelOf(e) === levelOf(el))
+          if (move === 'Home') expect(topOf(el)).toBe(Math.min(...now.map(topOf)))
+          if (move === 'End') expect(topOf(el)).toBe(Math.max(...now.map(topOf)))
+          if (move === 'Home') expect(box().scrollTop).toBe(0)
+          if ((move === 'ArrowDown' || move === 'ArrowUp') && want !== undefined) expect(el.dataset.n).not.toBe(holdN)
+          cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks()
+        }
+      })
+    }
+  }
+  it('non-vacuity: Fit, the zero key and Collapse all each left the selection with no row in both forms, and each key was pressed from that state', () => {
+    for (const name of ['the Fit tool', 'the zero key', 'Fit after Expand all', 'Fit after Collapse all', 'Collapse all at the floor']) {
+      for (const [label] of FORMS) expect([...hiddenWays], `${name} (${label})`).toContain(`${name} (${label})`)
+    }
+    // Zoom alone never closes a level, so it never hides a selection.
+    for (const name of ['the Zoom out tool, pressed to its limit and past it', 'a two-finger pinch out to nothing', 'a WebKit trackpad pinch out to nothing', 'the minus key, held']) {
+      for (const [label] of FORMS) expect([...hiddenWays]).not.toContain(`${name} (${label})`)
+    }
+    expect(pressedFromHidden).toBeGreaterThanOrEqual(hiddenWays.size * MOVES.length)
+    expect(hiddenWays.size).toBeGreaterThanOrEqual(10)
+  })
+  it('Left selects the branch that holds the selection, and Right opens it one level a press until the selection has its row again', async () => {
+    for (const [label, w, h] of FORMS) {
+      await lightMount({ model: MANY }, w, h)
+      await selectSpecies()
+      const species = readout().textContent
+      expect(species, label).toBeTruthy()
+      await press(FIT_LABEL)
+      expect(readout().textContent, label).toBe(species)
+      expect(selectionHidden(), label).toBe(true)
+      // Right opens the holding branch; the selection is still the species, and
+      // after at most three presses it is drawn again.
+      let presses = 0
+      while (selectionHidden() && presses < 4) { await key('ArrowRight'); presses++ }
+      expect(presses, label).toBeLessThanOrEqual(3)
+      expect(readout().textContent, label).toBe(species)
+      expect(levelOf(drawnActive(`${label}, Right`)), label).toBe(4)
+      // Left from a selection with no row selects the holding branch itself.
+      await press(FIT_LABEL)
+      expect(selectionHidden(), label).toBe(true)
+      const holdN = holder()!.dataset.n
+      await key('ArrowLeft')
+      expect(drawnActive(`${label}, Left`).dataset.n, label).toBe(holdN)
+      cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks()
+    }
+  })
+})
+
 describe('Zoom out, Zoom in and the readout (design-spec 9.3, 9.5; 9.11 item 7)', () => {
   for (const [label, names, stillTier, w, h] of [
     ['columns, one name', 'common', false, 1100, 424], ['columns, Both', 'both', false, 1100, 424], ['columns on the still tier, Both', 'both', true, 1100, 424],

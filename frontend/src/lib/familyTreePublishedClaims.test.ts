@@ -98,7 +98,24 @@ describe('the controls the passage names are the controls the tab draws', () => 
   it('the tree\'s Expand all and Collapse all land at full size from the top, the selection kept (FR-46, D-99)', () => {
     const s = sentenceWith('In the tree', `**${EXPAND_ALL}**`, `**${COLLAPSE_ALL}**`)
     expect(s).toContain('from its top at full size')
-    expect(s).toContain('all three keep what you have selected')
+  })
+  it('which controls keep the selection is said by name, Reset apart, with where the keys start when its branch has closed (security I-3)', () => {
+    // "All three" once followed a sentence that named four controls, Reset among them, which clears the selection.
+    const s = sentenceWith('**Fit**', `**${EXPAND_ALL}**`, `**${COLLAPSE_ALL}**`, 'each keep what you have selected')
+    expect(s).toContain('**Reset** clears it')
+    expect(s).toContain('the arrow keys start from that closed branch')
+    expect(HELP).not.toContain('all three keep')
+    // Held to the tree: Reset is the one control of the four that drops the
+    // selection, and a key starts from the nearest ancestor with a row.
+    const src = readFileSync(new URL('../components/familyTree/FamilyTreeDiagram.tsx', import.meta.url), 'utf8')
+    const body = (name: string) => { const a = src.indexOf(`  const ${name} = (`); return src.slice(a, src.indexOf('\n  }\n', a)) }
+    expect(body('reset')).toContain('setActive(null)')
+    for (const name of ['fit', 'setAll']) {
+      expect(body(name), name).not.toBe('')
+      expect(body(name), name).not.toContain('setActive(')
+    }
+    const layoutSrc = readFileSync(new URL('./familyTreeLayout.ts', import.meta.url), 'utf8')
+    expect(layoutSrc).toContain('while (from >= 0 && slots.first[from] < 0) from = tree.parent[from]')
   })
   // The always-readable tree (family-tree-unseen-branches design-spec 9, D-112).
   // Each sentence is read first, so deleting it is red, and then held to the
@@ -296,6 +313,9 @@ describe('the Family Tree\'s keyboard model, in ACCESSIBILITY.md', () => {
     for (const keys of ['Up and Down', 'Home and End', 'Right opens a closed branch', 'Left moves to the branch above', 'Enter or Space', 'plus and minus zoom in and out, and zero does what **Fit** does']) {
       expect(para, keys).toContain(keys)
     }
+    // A selection whose branch has closed (security I-3): the statement says where the keys start.
+    expect(para).toContain('the keys then start from that closed branch')
+    expect(para).toContain('Left selects it, and Right opens it')
     expect(para).toContain(`a region named "${READOUT_LABEL}"`)
     expect(para).toContain('it is not a live region')
     expect(para).toContain(`**${OPEN_TREE_LABEL}**`)
