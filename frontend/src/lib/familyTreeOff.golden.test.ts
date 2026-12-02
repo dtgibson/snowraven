@@ -14,12 +14,22 @@
 //     open block's genus lines and species rows, in the order the table draws
 //     them;
 //   - the tree's projection: the drawn tree's arrays, the arrival expansion in
-//     both forms, and the marks a cull mounts (with every count's text) at
-//     sampled zooms in both forms and both Names states;
+//     both forms, and the marks a cull mounts at sampled pitches from the
+//     floor (one line per row) to full zoom, in both forms and both Names
+//     states;
 //   - Find's results for a table of queries in every Names state.
 //
 // Regenerate only with `SR_GEN_FT_OFF_GOLDEN=1` and only at a commit whose
 // option-off behaviour is meant to move, never in the commit that moves it.
+//
+// RESAMPLED 2026-12-01, before the always-readable change (family-tree-unseen-
+// branches design-spec 9) and in a commit that touches no source: the tree's
+// sampled pitches were full zoom, a third of it and the whole-tree fit, and
+// that change removes every pitch under one line per row, so two of the three
+// would have had nothing left to pin. They are now full zoom, the floor and
+// the middle between them, captured from the layout as shipped at 1.0.82,
+// where it folds nothing at these pitches (asserted below while the folding
+// still exists). The change that follows must leave this file's JSON as it is.
 // The option-off tab must equal this file byte for byte for as long as the
 // option exists. Every figure is read from the generated corpus and the
 // committed asset when the test runs; nothing here is a typed-in total.
@@ -36,9 +46,9 @@ import {
 } from './familyTreeModel'
 import { placeSequence } from './familyTreeAsset'
 import { buildFindIndex, findMatches } from './familyTreeFind'
-import { genusSpecies, countText } from './familyTreeCopy'
+import { genusSpecies } from './familyTreeCopy'
 import {
-  arrivalExpansion, assignSlots, buildDrawnTree, cullTree, edgePaths, fullExpansion, kFit, metricsFor,
+  arrivalExpansion, assignSlots, buildDrawnTree, cullTree, edgePaths, fullExpansion, metricsFor,
   type DrawnTree, type Expansion,
 } from './familyTreeLayout'
 import { familyNames, genusNames, nameOf, orderNames, type NamesState } from './familyTreeNames'
@@ -115,6 +125,10 @@ function namesOfNode(tree: DrawnTree, i: number): { common: string | null; scien
   return { common: leaf.name, scientific: leaf.sci }
 }
 
+/** Per sampled cull: its counts, dots and coarsening steps as shipped at
+ *  1.0.82. Zero at every sampled pitch, so the marks below are every drawn row
+ *  by name and the change that removes folding has nothing here to move. */
+const FOLDED: number[] = []
 /** What the tree draws (FamilyTreeDiagram), at sampled boxes, zooms and Names states. */
 function treeOf(m: FamilyModel) {
   const tree = buildDrawnTree(m)
@@ -136,18 +150,16 @@ function treeOf(m: FamilyModel) {
       for (const expName of ['arrival', 'full'] as const) {
         const exp = expName === 'arrival' ? arrivalExpansion(tree, metrics.form) : fullExpansion(tree)
         const slots = assignSlots(tree, exp, metrics.form)
-        const lo = kFit(metrics, slots.total)
-        for (const k of [metrics.kMax, Math.max(lo, metrics.kMax / 3), lo]) {
+        // Full zoom, the floor (one line per row) and the middle between them.
+        for (const k of [metrics.kMax, (metrics.kMax + metrics.line) / 2, metrics.line]) {
           const culled = cullTree({ tree, slots, exp, k, scrollTop: 0, m: metrics, active: -1, hasAlt: both ? hasAlt : () => false })
           const paths = edgePaths(culled, metrics)
+          FOLDED.push(culled.marks.filter(mk => mk.kind !== 'node').length + culled.dots.length + culled.coarsened)
           culls.push({
             box, names, exp: expName, k: Number(k.toFixed(4)), form: metrics.form, slots: slots.total,
-            marks: culled.marks.map(mk => [
-              mk.kind, mk.node, mk.last, mk.runLength, mk.species, mk.depth, Number(mk.c.toFixed(2)), mk.two, mk.onPath,
-              mk.kind === 'count' ? countText(LEVELS[tree.level[mk.node]], mk.runLength, mk.species) : null,
-            ]),
-            dots: culled.dots.length, coarsened: culled.coarsened, truncated: culled.truncated,
-            edges: { line: digest(paths.line), path: digest(paths.path), dots: digest(paths.dots) },
+            marks: culled.marks.map(mk => [mk.node, mk.depth, Number(mk.c.toFixed(2)), mk.two, mk.onPath]),
+            truncated: culled.truncated,
+            edges: { line: digest(paths.line), path: digest(paths.path) },
           })
         }
       }
@@ -204,7 +216,7 @@ describe('the option-off golden, captured at the base commit (QA-03)', () => {
     for (let i = 0; i < STORED.states.length; i++) expect(NOW.states[i], STORED.states[i].label).toEqual(STORED.states[i])
     expect(JSON.stringify(NOW)).toBe(JSON.stringify(STORED))
   })
-  it('is not vacuous: every state lists orders, the fixture reaches Not placed, counts and dots, and Find both hits and misses', () => {
+  it('is not vacuous: every state lists orders, the fixture reaches Not placed, the tree is sampled at three pitches with nothing folded, and Find both hits and misses', () => {
     expect(STORED.states.length).toBe(STATES.length)
     for (const s of STORED.states) expect((s.model as FamilyModel).orders.length, s.label).toBeGreaterThan(0)
     const def = STORED.states[0]
@@ -212,10 +224,17 @@ describe('the option-off golden, captured at the base commit (QA-03)', () => {
     expect((def.model as FamilyModel).notSingleSpecies).toBeGreaterThan(0)
     // The states differ from one another, so each sampled control moved the model.
     expect(new Set(STORED.states.map(s => JSON.stringify(s.model))).size).toBe(STATES.length)
-    const culls = (def as { tree: { culls: { marks: unknown[][]; dots: number }[] } }).tree.culls
-    expect(culls.some(c => c.marks.some(mk => mk[0] === 'count'))).toBe(true)
-    expect(culls.some(c => c.marks.some(mk => mk[0] === 'count' && mk[3] !== 1 && (mk[9] as string).includes('·')))).toBe(true)
-    expect(culls.some(c => c.dots > 0)).toBe(true)
+    const culls = (def as { tree: { culls: { marks: unknown[][]; k: number; form: string; exp: string }[] } }).tree.culls
+    expect(culls.length).toBe(24)
+    expect(new Set(culls.map(c => `${c.form} ${c.exp}`)).size).toBe(4)
+    for (const c of culls) expect(c.marks.length).toBeGreaterThan(5)
+    // Both forms reach two-line labels and one-line labels, and marks at every depth.
+    expect(culls.some(c => c.marks.some(mk => mk[3] === true))).toBe(true)
+    expect(culls.some(c => c.marks.some(mk => mk[3] === false))).toBe(true)
+    expect(new Set(culls.flatMap(c => c.marks.map(mk => mk[1]))).size).toBe(4)
+    // As shipped at 1.0.82 the layout folds nothing at these pitches.
+    expect(FOLDED.length).toBe(24)
+    expect(FOLDED.every(n => n === 0)).toBe(true)
     const find = (def as { find: Record<string, unknown[]> }).find
     expect(Object.values(find).some(r => r.length > 0)).toBe(true)
     expect(find['both:zzzz']).toEqual([])
