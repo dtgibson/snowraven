@@ -21,7 +21,7 @@ On the App Store, 1.0.83 is the release that carries 1.0.79, 1.0.80, 1.0.81, and
 
 ### Internal
 - The Family Tree's browser check gains leg 18: the tree is read and pressed after every way into a zoom, in a job of its own on GitHub.
-- The real-engine browser checks run on GitHub as five jobs side by side, and every check can run with its frames deliberately delayed to rehearse a slower machine (`SR_VERIFY_SLOW_MS`, read as digits only).
+- The real-engine browser checks run on GitHub in shards side by side, and every check can run with its frames deliberately delayed to rehearse a slower machine (`SR_VERIFY_SLOW_MS`, read as digits only).
 - The named-bird media browser check draws its scenario from the synthetic demo dataset.
 - The F-Droid changelog for this release is three identical files (`10000831.txt`, `10000832.txt`, `10000834.txt`), pinned word for word by `familyTreeReadableWhatsNew1083PublishedClaims.test.ts`, and the in-repo F-Droid recipe names 1.0.83.
 
