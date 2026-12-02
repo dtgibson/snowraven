@@ -211,6 +211,13 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
   // a close of full screen, a change of model or an unmount drops it. `at` is
   // the box size it was last shown at, null before it has been.
   const held = useRef<{ level: TreeLevel; ref: number; model: FamilyModel; at: Size | null } | null>(null)
+  // A branch opened by a press in the outline, and the box size it was opened
+  // at (the Tester's D-2). The press also selects the branch, and in full
+  // screen the panel that then shows it takes height from the box, which would
+  // put the first child back under the edge; so the opening's least scroll is
+  // asked once more if the box settles at another size. Any other placement,
+  // a scroll by hand or a new model drops it.
+  const opened = useRef<{ node: number; tree: DrawnTree; at: Size } | null>(null)
 
   const tree = useMemo(() => buildDrawnTree(model), [model])
   const famOf = useMemo(() => {
@@ -346,6 +353,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
    *  here too, so the next handler reads what the next frame will draw. */
   const place = (slotsNext: Slots, p: Placement) => {
     const L = live.current!
+    opened.current = null
     const k2 = clampK(p.k, L.m)
     const v = viewOf(L.tree, slotsNext, { k: k2, scrollTop: p.scrollTop }, L.m)
     L.view = v; L.k = k2; L.top = p.scrollTop; L.slots = slotsNext; L.dirty = true
@@ -416,6 +424,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     setFresh(opening ? new Set(childrenOf(L.tree, i)) : new Set())
     const kept = Math.max(0, L.m.padTop + s2.first[i] * L.k - before)
     place(s2, { k: L.k, scrollTop: opening && L.m.outline ? selectionScroll(s2, i, L.k, kept, L.m, true) : kept })
+    if (opening && L.m.outline && size !== null) opened.current = { node: i, tree: L.tree, at: size }
   }
   const nudgeX = (i: number) => {
     const L = live.current
@@ -484,6 +493,18 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     held.current = { ...h, at: size }
     show(L, h.level, h.ref)
   })
+  // An opening's least scroll, once more at the size the box settles at.
+  useLayoutEffect(() => {
+    const o = opened.current
+    const L = live.current
+    const el = boxRef.current
+    if (o === null) return
+    if (L === null || L.still || el === null || size === null || o.tree !== L.tree || L.slots.first[o.node] < 0) { opened.current = null; return }
+    if (!measured(el) || (o.at.w === size.w && o.at.h === size.h)) return
+    opened.current = null
+    const t = selectionScroll(L.slots, o.node, L.k, curTop(), L.m, true)
+    if (Math.abs(t - curTop()) > 0.5) place(L.slots, { k: L.k, scrollTop: t })
+  })
   // A close of full screen drops a held request: the result was asked for
   // in full screen, and the still never shows a selection.
   useEffect(() => { if (still) held.current = null }, [still])
@@ -520,6 +541,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
         if (L === null || L.dirty) return
         const t = el.scrollTop
         if (Math.abs(t - L.top) <= 0.5) return
+        opened.current = null
         L.top = t
         const a = viewOf(L.tree, L.slots, { k: L.k, scrollTop: t }, L.m)
         setView(v => ({ ...v, anchor: a.anchor }))

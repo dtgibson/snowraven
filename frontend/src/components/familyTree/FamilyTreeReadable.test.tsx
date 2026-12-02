@@ -879,6 +879,22 @@ describe('in the outline, a branch opened on the last row and a Find result that
         expect(rowTop).toBeGreaterThanOrEqual(box().scrollTop - 0.5)
         // The least scroll: not a row more than the child needed.
         expect(box().scrollTop - at).toBeLessThanOrEqual(2 * m.kMax)
+        // The press selected the branch, and in full screen the panel that
+        // shows it takes height from the box: at the size the box settles at,
+        // the pressed row and its first child are whole inside it again.
+        const settled = box().scrollTop
+        await resize(w, h - 96)
+        const short = metrics()
+        const shortH = short.boxH - short.headH
+        const row2 = box().querySelector<HTMLElement>(`[data-n="${n}"]`)!
+        const child2 = tops(2).find(e => parseFloat(e.style.top) > parseFloat(row2.style.top))!
+        expect(box().scrollTop).toBeGreaterThan(settled)
+        expect(parseFloat(child2.style.top) + parseFloat(child2.style.height)).toBeLessThanOrEqual(box().scrollTop + shortH + 0.5)
+        expect(parseFloat(row2.style.top)).toBeGreaterThanOrEqual(box().scrollTop - 0.5)
+        // Once only: a later resize of the box moves nothing for it.
+        const once = box().scrollTop
+        await resize(w, h - 97)
+        expect(Math.abs(box().scrollTop - once)).toBeLessThanOrEqual(1)
         // Closing it again scrolls nothing further.
         const open = box().scrollTop
         await pressMark(box().querySelector(`[data-n="${n}"] [data-tw]`)!)
