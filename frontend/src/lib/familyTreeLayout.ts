@@ -44,10 +44,19 @@
 //     do worse, because orders, families and genera come from the bundled
 //     asset and a name it does not hold is not placed on the tree; names that
 //     differ only by case add rows to one genus, a mark each.
-// Each figure scales with the text size, since a row is a rem figure. The walk
-// tests each child of an open node it visits against the window, so its work
-// per pass is bounded by the asset's largest sibling group, never by the
-// roster.
+// Each figure scales with the text size, since a row is a rem figure.
+//
+// WHAT THE CLAMP BOUNDS IS WHAT IS MOUNTED, NEVER THE WALK (security review
+// L-1 of the always-readable build). The walk tests each child of an open
+// node it visits against the window, so a pass costs one test for every row
+// under the open branches it reaches, and that follows the FILE, not the
+// asset: names that differ only by case are rows of one genus, so a file of a
+// million such names is a million tests a pass, and up to four passes when
+// the margin is trimmed. It is linear in the rows the file yields, with no
+// scan nested in it (`cullWork` counts the tests, and `familyTreeLayout.test.ts`
+// holds the count at N and 2N rows): about 15 ms a cull at a million case
+// variants by the review's reading, 17 to 18 ms on the dev Mac. A cull runs
+// on each frame that moves the window.
 //
 // Expansion is three Sets of ASSET indices (orders, families, genera), keyed on
 // nothing from a user file, so it survives a taxon leaving the model and coming
@@ -481,8 +490,18 @@ export interface FitPlan {
  *  the floor and to full zoom. If not even the orders fit it is opened to
  *  orders, at one line each, and scrolls. Rows are the slot total `assignSlots`
  *  reports for that level in the box's form. The totals never fall as levels
- *  open, so the search stops at the first level that does not fit and its work
- *  is the rows of that level, not the tree's. */
+ *  open, so the search stops at the first level that does not fit.
+ *
+ *  ITS WORK FOLLOWS THE FILE (security review L-1). Each level tried builds
+ *  its expansion with one pass over every node of the drawn tree
+ *  (`levelExpansion`) and its slots with another, so a plan is linear in the
+ *  rows the file yields, at most four levels of them: about 35 ms at a
+ *  million case variants of one name by the review's reading (a first, cold
+ *  call read 100 ms on the dev Mac). The diagram memoizes the plan on the tree
+ *  and the box's metrics, so that is paid once per model or box size, never
+ *  per frame. `isFitted`, which every render runs, stops at the first
+ *  difference and is otherwise one comparison per drawn node: 1.1 to 1.4 ms
+ *  over a million drawn rows. */
 export function fitPlan(tree: DrawnTree, m: Metrics): FitPlan {
   const room = usableHeight(m)
   let depth: TreeLevel = 0

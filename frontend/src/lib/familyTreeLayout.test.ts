@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { fullRosterModel, obsRow, readFamilyIndex, rng, speciesNames } from '../test/familyTreeCorpus'
 import {
   ARRIVAL_VIEW, DIAGRAM_MOUNTED_MAX, NO_EXPANSION, WINDOW_MARGINS, ZOOM_STEP,
-  anchorScrollTop, arrivalExpansion, assignSlots, buildDrawnTree, captureAnchor, childrenOf, clampK, cullTree, fitPlan, focusPlacement, formFor,
+  anchorScrollTop, arrivalExpansion, assignSlots, buildDrawnTree, captureAnchor, childrenOf, clampK, cullTree, cullWork, fitPlan, focusPlacement, formFor,
   fullExpansion, isFitted, isOpen, kOf, keepPlace, keyAction, levelExpansion, metricsFor, nodeKey, planeHeight, stillView, toggled, usableHeight,
   viewOf, withAncestorsOpen, zoomTo,
   type CullInput, type DrawnTree, type Expansion, type Metrics, type Slots, type TreeLevel, type TreeView,
@@ -923,6 +923,77 @@ describe('the form and the view (schema 11.3; QA-98 pure half)', () => {
     const bigger = metricsFor({ rem: 16, boxW: 1440, boxH: 1200, both: false, stillTier: false })
     expect(kOf(v, bigger)).toBeCloseTo(m.line, 9)
     expect(Object.keys(v).sort()).toEqual(['anchor', 'zoom'])
+  })
+})
+
+// -- The walk's work follows the file, linearly (security review L-1) ----------------
+//
+// The clamp bounds what is mounted. The work of a pass does not stop there: a
+// pass tests every row under each open branch it reaches, and names that
+// differ only by case are rows of one genus, a mark each, so a file decides
+// how many there are. This row holds that the count grows no faster than the
+// rows do. It is a work count read from `cullWork`, never a clock. Its limit:
+// it counts the tests the walk makes, so work inside one test that the counter
+// does not count is outside it (seen red with a sibling scan nested in the
+// walk and counted).
+describe('a flood of names that differ only by case costs the cull one test a row (security L-1)', () => {
+  /** `n` spellings of one species' name, distinct by letter case. */
+  function caseVariants(base: string, n: number): string[] {
+    const at: number[] = []
+    for (let i = 0; i < base.length; i++) if (base[i].toLowerCase() !== base[i].toUpperCase()) at.push(i)
+    expect(2 ** at.length, 'the name has letters enough for n spellings').toBeGreaterThanOrEqual(n)
+    const out: string[] = []
+    for (let v = 0; v < n; v++) {
+      const ch = base.toLowerCase().split('')
+      for (let b = 0; b < at.length && b < 30; b++) if ((v >> b) & 1) ch[at[b]] = ch[at[b]].toUpperCase()
+      out.push(ch.join(''))
+    }
+    return out
+  }
+  function floodTree(n: number): DrawnTree {
+    const base = speciesNames(INDEX).find(x => x.replace(/[^A-Za-z]/g, '').length >= 16)!
+    const obs = caseVariants(base, n).map((name, i) => obsRow(name, '2024-05-01', `S${9000000000 + i}`))
+    const firsts = deriveFirstSightings(obs)
+    const scopeBase = { observations: obs, mlRows: null, firsts, index: deriveRegionIndex(obs), columns: deriveYearColumns(obs, null) }
+    return buildDrawnTree(buildFamilyModel({
+      index: INDEX, world: worldCounts(INDEX, firsts), scope: deriveScope(scopeBase, null, null, null), firsts,
+      escapees: new Set(), includeEscapees: true, media: NO_MEDIA_CONSTRAINTS, mediaReadable: false, scopeFiltered: false, offList: false,
+    }))
+  }
+  /** The tests one cull makes with every branch open, the box in the middle of the tree at one line a row. */
+  function testsAt(tree: DrawnTree, boxW: number, boxH: number): { items: number; marks: number; drawn: number } {
+    const m = metricsFor({ rem: 16, boxW, boxH, both: false, stillTier: false })
+    const exp = fullExpansion(tree)
+    const slots = assignSlots(tree, exp, m.form)
+    const culled = cullTree({ tree, slots, exp, k: m.line, scrollTop: Math.floor((slots.total * m.line) / 2), m, active: -1, hasAlt: () => false })
+    return { items: cullWork.items, marks: culled.marks.length, drawn: slots.drawn.length }
+  }
+  const N = 4000
+  // Linear growth doubles the count; 2.2 leaves a tenth for the fixed rows
+  // above the flood (its order, family and genus) and nothing for a scan
+  // nested in the walk, which would read 4.
+  const MARGIN = 2.2
+  it(`the tests a cull makes at ${2 * N} such names are at most ${MARGIN} times those at ${N}, in both forms, and the marks mounted do not grow`, () => {
+    const small = floodTree(N)
+    const large = floodTree(2 * N)
+    // Each spelling is a row of its own: the flood really is rows of the file's making.
+    expect(small.size).toBeGreaterThanOrEqual(N)
+    expect(large.size).toBeGreaterThanOrEqual(2 * N)
+    for (const [boxW, boxH] of [[1100, 424], [390, 560]] as const) {
+      const a = testsAt(small, boxW, boxH)
+      const b = testsAt(large, boxW, boxH)
+      // The comment's claim, stated as it is true: the work follows the rows.
+      expect(a.items, 'a pass tests every row under the open genus').toBeGreaterThanOrEqual(N)
+      expect(b.items).toBeGreaterThanOrEqual(2 * N)
+      // No faster than linearly.
+      expect(b.items / a.items, `${boxW} px wide`).toBeLessThanOrEqual(MARGIN)
+      // And never more than one test a drawn row a pass, the margin's four passes at most.
+      expect(b.items).toBeLessThanOrEqual(WINDOW_MARGINS.length * b.drawn)
+      // What is mounted is the window's, the same at both sizes and under the clamp.
+      expect(b.marks).toBe(a.marks)
+      expect(b.marks).toBeLessThanOrEqual(DIAGRAM_MOUNTED_MAX)
+      expect(b.marks).toBeGreaterThan(5)
+    }
   })
 })
 
