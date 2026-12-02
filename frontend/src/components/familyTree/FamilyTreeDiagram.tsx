@@ -27,10 +27,13 @@
 // session hand-off, the drag state on a mouse release, a selection) threw the
 // scroll back: a mouse drag released in the frame of its last move lost half
 // its travel, and with frames running late a scroll made after a zoom or a
-// view switch was undone. The effect now writes only when a handler placed
-// the view, when the layout it derives from changed (the box, its size, the
-// form, the pitch, the rows, the tab shown again), or when the view's place
-// moved for a reason other than catching up with the box's own scroll.
+// view switch was undone. The effect now writes on exactly two occasions:
+// a handler placed the view, or the rows were laid out again (the box, its
+// size, the form, Names, the text size, the model, the expansion) or the tab
+// is shown again. Those are every way the view's place changes except one,
+// the view taking the box's own scroll, which must not write. A native scroll
+// therefore never writes the box, from its first pixel to the bounce past
+// either end.
 //
 // ALWAYS READABLE (family-tree-unseen-branches design-spec 9, D-112). Every
 // frame's pitch is derived in ONE place, `kOf(view, m)` (or the still's own
@@ -195,12 +198,10 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
   const [fresh, setFresh] = useState<ReadonlySet<number>>(() => new Set())
   const [dragging, setDragging] = useState(false)
   const live = useRef<Live | null>(null)
-  // What the box was last brought in step with, and the scroll of its own the
-  // view last took (null once the effect has seen it): the two things the
-  // layout effect needs to tell a view that moved the box from a view that
-  // only caught up with it.
-  const synced = useRef<{ slots: Slots; top: number; showing: boolean } | null>(null)
-  const adopted = useRef<number | null>(null)
+  // The rows the box was last brought in step with, and whether the tab was
+  // showing then: what the layout effect needs to tell a relayout from a
+  // render that changed nothing the place derives from.
+  const synced = useRef<{ slots: Slots; showing: boolean } | null>(null)
   // A Find reveal asked for before the tree has a layout that can show it
   // (D-81): before its first measurement, while it is the still, or before the
   // box is re-measured at its full-screen size. It is shown at the first layout
@@ -296,22 +297,22 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     const el = boxRef.current
     if (el === null || m === null || slots === null) return
     const was = synced.current
-    const took = adopted.current
-    adopted.current = null
     // A handler wrote a placement (Fit, Reset, a zoom, Focus, Find, a toggle,
     // Expand all, Collapse all, a selection that scrolls): the box takes it,
     // whatever it holds, even where the place computes to the one it had.
     const placed = live.current !== null && live.current.dirty
     // The rows were laid out again (a new box size or form, Names, the text
     // size, a new model or expansion: each makes new slots), or the tab is
-    // shown again: an engine may have dropped a hidden box's scroll. A new
-    // pitch alone always comes from a handler, which is the case above.
+    // shown again: an engine may have dropped a hidden box's scroll.
     const relaid = was === null || was.slots !== slots || (showing && !was.showing)
-    // The view's place moved; unless it only caught up with a scroll the box
-    // made itself, in which case the box is where the view now is or further.
-    const moved = was !== null && was.top !== top && !(took !== null && Math.abs(top - took) <= 0.5)
-    if ((placed || relaid || moved) && Math.abs(el.scrollTop - top) > 0.5) el.scrollTop = top
-    synced.current = { slots, top, showing }
+    // Anything else that reaches here is the view taking the box's own scroll
+    // (the scroll listener below) or a render that moved nothing: the box is
+    // where the hand put it, or further, and is left there. That includes a
+    // scroll pulled past either end (the bounce on iOS, which a write would
+    // cut short) and one that stops within the plane's top padding, where the
+    // view reads the top of the tree and the box keeps its few pixels.
+    if ((placed || relaid) && Math.abs(el.scrollTop - top) > 0.5) el.scrollTop = top
+    synced.current = { slots, showing }
     live.current = { tree, slots, exp: effExp, m, k, top, view, active: activeNode, dirty: false, both, stillTier, still }
   })
 
@@ -502,8 +503,6 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
         const t = el.scrollTop
         if (Math.abs(t - L.top) <= 0.5) return
         L.top = t
-        // The view catches up with the box: the layout effect must not write this back.
-        adopted.current = t
         const a = viewOf(L.tree, L.slots, { k: L.k, scrollTop: t }, L.m)
         setView(v => ({ ...v, anchor: a.anchor }))
         setFresh(f => (f.size === 0 ? f : new Set()))

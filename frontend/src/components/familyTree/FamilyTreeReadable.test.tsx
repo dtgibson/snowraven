@@ -650,8 +650,11 @@ describe('a press that opens or closes a branch (design-spec 9.1, 9.4)', () => {
       await press('Zoom out', steps)
       await press('Collapse all')
       await press('Zoom out', steps)
-      // Scrolled into the tree, so the pressed row has rows above it.
-      box().scrollTop = 150
+      // Scrolled into the tree, so the pressed row has rows above it; never past
+      // the tree's end, where no engine lets a box rest (jsdom would).
+      const end = parseFloat(plane()!.style.height) - 560
+      expect(end).toBeGreaterThan(60)
+      box().scrollTop = Math.min(150, Math.floor(end) - 20)
       fireEvent.scroll(box())
       await act(async () => { await new Promise(r => setTimeout(r, 40)) })
       const zoom = zoomText()
@@ -838,12 +841,25 @@ describe('a scroll the view has not taken yet is never undone by an unrelated re
     await flush()
     expect(box().scrollTop).toBeCloseTo(800, 0)
   })
-  it('a scroll to within the plane\'s top padding still settles at the very top, as it did', async () => {
+  it('a scroll never writes the box, from within the plane\'s top padding to a pull past either end', async () => {
     await mount({ model: MANY })
     scrollBox(300)
     await taken()
+    // Within the top padding the view reads the top of the tree, and the box is left where it is.
     scrollBox(6)
     await taken()
+    expect(box().scrollTop).toBe(6)
+    expect(firstRow()).toBeLessThan(60)
+    // Pulled past the top and past the end, as a bounce does: the box is not pushed back while it is there.
+    scrollBox(-40)
+    await taken()
+    expect(box().scrollTop).toBe(-40)
+    const end = parseFloat(plane()!.style.height) + metrics().headH - metrics().boxH
+    scrollBox(end + 55)
+    await taken()
+    expect(box().scrollTop).toBe(end + 55)
+    // And a move the view makes from there still lands.
+    await press('Reset the tree')
     expect(box().scrollTop).toBe(0)
   })
 })
