@@ -249,7 +249,7 @@ export const TREE_DESCRIPTION = 'The Table view holds the same information as a 
 export const ZOOM_IN = 'Zoom in'
 export const ZOOM_OUT = 'Zoom out'
 export const FIT = 'Fit'
-export const FIT_LABEL = 'Fit the whole tree'
+export const FIT_LABEL = 'Fit the tree to the box'
 export const RESET = 'Reset'
 export const RESET_LABEL = 'Reset the tree'
 /** The column header's words (columns form). */
@@ -260,36 +260,15 @@ export const COLUMN_HEADS: readonly { readonly label: string; readonly seenWorld
   { label: 'Species', seenWorld: false },
 ]
 export const SEEN_WORLD = 'seen / world'
-export const COUNT_TITLE = 'Zoom in to this part of the tree'
-/** "{n}%" of full zoom; never "0%", since the tree is never drawn at zero
- *  (with the whole classification open its fit is under half a percent;
- *  family-tree-unseen-branches design-spec 3). */
+/** "{n}%": the pitch as a whole percentage of full zoom (family-tree-unseen-
+ *  branches design-spec 9.5). The tree is never drawn under one line per row,
+ *  so the least figure is that floor's share of full zoom, read from the
+ *  layout's metrics and never typed in here. */
 export function zoomPercent(fraction: number): string {
-  return `${Math.max(1, Math.round(fraction * 100))}%`
+  return `${Math.round(fraction * 100)}%`
 }
 
 export const LEVEL_WORDS = { order: 'Order', family: 'Family', genus: 'Genus', species: 'Species' } as const
-const LEVEL_PLURALS = { order: 'orders', family: 'families', genus: 'genera' } as const
-
-/** A count's words: "{n} species" for a run of species, else
- *  "{n} {orders | families | genera}, a dot, {m} species". */
-export function countText(level: 'order' | 'family' | 'genus' | 'species', runLength: number, species: number): string {
-  if (level === 'species') return `${formatCount(species)} species`
-  const plural = LEVEL_PLURALS[level]
-  const one = level === 'genus' ? 'genus' : level
-  return `${formatCount(runLength)} ${noun(runLength, one, plural)}${DOT_SEPARATOR}${formatCount(species)} species`
-}
-
-/** A count while Show the rest of the tree is on (FR-08, design-spec 3, D-47):
- *  how many of the species it stands for are on the list. In parts, so the
- *  listed figure sets in its weight: "{seen} of {m} species", or
- *  "{n} {level words}, a dot, {seen} of {m} species". */
-export function countOnListParts(level: 'order' | 'family' | 'genus' | 'species', runLength: number, seen: number, species: number): { before: string; seen: string; after: string } {
-  const after = ` of ${formatCount(species)} species`
-  if (level === 'species') return { before: '', seen: formatCount(seen), after }
-  const one = level === 'genus' ? 'genus' : level
-  return { before: `${formatCount(runLength)} ${noun(runLength, one, LEVEL_PLURALS[level])}${DOT_SEPARATOR}`, seen: formatCount(seen), after }
-}
 
 /** A tree item's figures for its accessible name (design-spec 9.7). */
 export function nodeFigures(level: 'order' | 'family' | 'genus', seen: number, world: number): string {
@@ -304,7 +283,6 @@ export const READOUT_LABEL = 'Selected'
 export const NOTHING_SELECTED = 'Nothing selected'
 export const NOTHING_SENTENCE = 'Select a branch or a species to see its figures and links here.'
 export const HINT_REST = 'Drag to move. Pinch, or hold Ctrl or Command and scroll, to zoom.'
-export const HINT_COUNTS = 'Where names do not fit, a branch shows as a count. Zoom in, or press a count, to see every name.'
 export const EXPAND = 'Expand'
 export const COLLAPSE = 'Collapse'
 export const FOCUS = 'Focus'

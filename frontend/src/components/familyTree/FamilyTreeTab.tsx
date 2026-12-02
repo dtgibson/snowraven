@@ -99,7 +99,7 @@ import type { DiagramApi, TreeSession } from './FamilyTreeDiagram'
 const FamilyTreeDiagram = lazy(() => import('./FamilyTreeDiagram'))
 
 /** The tree's session before its first layout: full zoom, from the top, nothing active. */
-const NEW_TREE_SESSION: TreeSession = { exp: null, active: null, view: { zoom: 1, atFit: false, anchor: null } }
+const NEW_TREE_SESSION: TreeSession = { exp: null, active: null, view: { zoom: 1, anchor: null } }
 
 type MlState = { tag: 'none' } | { tag: 'unreadable' } | { tag: 'ready' }
 

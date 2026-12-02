@@ -17,7 +17,9 @@ import { readFileSync } from 'node:fs'
 import { DEFAULT_TAB_ORDER, TAB_LABELS } from './tabLayout'
 import { SWITCH_LABELS, EVERYWHERE_LABEL, REGION_CONTROL_LABEL } from './lifeListsCopy'
 import { OPEN_TREE_LABEL, COLLAPSE, COLLAPSE_ALL, EXPAND, EXPAND_ALL, FIT, FOCUS, KIND_COPY, MEDIA_LABEL, NOT_PLACED_HEADING, RESET, SORT_LABEL, VIEW_LABELS, YEAR_LABEL } from './familyTreeCopy'
-import { EMPTY_FILTERED, NOT_ON_LIST_LABEL, OFF_LIST_FILTER_NOTE, READOUT_LABEL, REST_OF_TREE_LABEL, countOnListParts, expandAllLimit, genusOnList } from './familyTreeCopy'
+import { EMPTY_FILTERED, NOT_ON_LIST_LABEL, OFF_LIST_FILTER_NOTE, READOUT_LABEL, REST_OF_TREE_LABEL, expandAllLimit, genusOnList } from './familyTreeCopy'
+import { fullRosterModel, readFamilyIndex } from '../test/familyTreeCorpus'
+import { assignSlots, buildDrawnTree, fitPlan, focusPlacement, fullExpansion, kOf, metricsFor, usableHeight, zoomTo } from './familyTreeLayout'
 import { BOW_FAMILY_LINK_VERIFIED, ML_FAMILY_LINK_VERIFIED } from './familyTreeLinks'
 import { DEFAULT_NAMES, FAMILY_TREE_NAMES_SETTING, FAMILY_TREE_OFF_LIST_SETTING, FAMILY_TREE_REGION_SETTING, FAMILY_TREE_VIEW_SETTING, defaultViewFor } from './familyTreeSettings'
 
@@ -93,10 +95,60 @@ describe('the controls the passage names are the controls the tab draws', () => 
     sentenceWith(`**${EXPAND_ALL}**`, `**${COLLAPSE_ALL}**`)
     sentenceWith(`**${SORT_LABEL}**`, 'taxonomic order')
   })
-  it('the tree\'s Expand all lands at full size from the top, with Fit the overview after it (FR-46, D-99)', () => {
-    const s = sentenceWith('In the tree', `**${EXPAND_ALL}**`, `**${FIT}**`)
+  it('the tree\'s Expand all and Collapse all land at full size from the top, the selection kept (FR-46, D-99)', () => {
+    const s = sentenceWith('In the tree', `**${EXPAND_ALL}**`, `**${COLLAPSE_ALL}**`)
     expect(s).toContain('from its top at full size')
-    expect(s).toContain('keeping what you have selected')
+    expect(s).toContain('all three keep what you have selected')
+  })
+  // The always-readable tree (family-tree-unseen-branches design-spec 9, D-112).
+  // Each sentence is read first, so deleting it is red, and then held to the
+  // layout it describes over the whole classification, where every level's
+  // rows differ, in a box each claim can be seen in.
+  describe('the always-readable tree, held to the layout (design-spec 9)', () => {
+    const tree = buildDrawnTree(fullRosterModel(readFamilyIndex(), true))
+    const box = (boxH: number) => metricsFor({ rem: 16, boxW: 1440, boxH, both: false, stillTier: false })
+    it('zooming out stops at compact rows, one line for each name', () => {
+      const s = sentenceWith('Zooming out stops at compact rows')
+      expect(s).toContain('one line for each name, so every name stays readable')
+      const m = box(749)
+      const total = assignSlots(tree, fullExpansion(tree), m.form).total
+      expect(zoomTo(0, null, m.kMax, 0, m, total).k).toBe(m.line)
+      expect(kOf({ zoom: 0, anchor: null }, m)).toBe(m.line)
+    })
+    it('Fit closes branches down to the deepest level that fits, and shows the orders when even those do not', () => {
+      const s = sentenceWith(`**${FIT}** closes branches until the tree fits in the box`)
+      expect(s).toContain('down to the deepest level that fits (species, genera, families, or orders)')
+      expect(s).toContain('shows the orders from the top when even those do not fit')
+      // A box each level is the deepest that fits in, then one too short for the orders.
+      const seen = new Set<number>()
+      for (const boxH of [300, 2000, 6000, 60_000, 400_000]) {
+        const m = box(boxH)
+        const p = fitPlan(tree, m)
+        seen.add(p.depth)
+        expect(p.k).toBeGreaterThanOrEqual(m.line)
+        if (p.fits) expect(p.slots.total * p.k).toBeLessThanOrEqual(usableHeight(m) + 0.01)
+        else expect(p.depth).toBe(0)
+      }
+      expect([...seen].sort()).toEqual([0, 1, 2, 3])
+      expect(fitPlan(tree, box(300)).fits).toBe(false)
+    })
+    it('Focus brings a branch into the box, zooming out as far as compact rows', () => {
+      const s = sentenceWith(`**${EXPAND}**`, `**${COLLAPSE}**`, `**${FOCUS}**`)
+      expect(s).toContain('which brings that branch into the box, zooming out as far as compact rows if it needs to')
+      const m = box(749)
+      const slots = assignSlots(tree, fullExpansion(tree), m.form)
+      // The largest order: far taller than the box, so compact rows from its first row.
+      let big = tree.orderNodes[0]
+      for (const o of tree.orderNodes) if (slots.count[o] > slots.count[big]) big = o
+      const p = focusPlacement(slots.first[big], slots.count[big], m, slots.total)
+      expect(p.k).toBe(m.line)
+      expect(p.scrollTop).toBeCloseTo(m.padTop + slots.first[big] * m.line, 6)
+    })
+    it('the counts, their press and the one-box fit are described nowhere', () => {
+      for (const gone of ['shows as one count', 'shown as one count', 'press it, or zoom in', 'the whole tree in the box', 'which fits that branch in the box', 'to fit.']) {
+        expect(PASSAGE, gone).not.toContain(gone)
+      }
+    })
   })
   it('a press on a branch selects it, and a second press or its arrow opens or closes it (design-spec 9.7, D-99)', () => {
     sentenceWith('Press a branch to select it, and press it again, or press its arrow, to open or close it')
@@ -120,7 +172,7 @@ describe('the tree and Find (Slice B)', () => {
   })
   it('the tree is one Tab stop with its keys', () => {
     const s = sentenceWith('one stop for the Tab key')
-    expect(s).toContain('plus, minus and zero zoom in, out and to fit')
+    expect(s).toContain('plus and minus zoom in and out, and zero does what **Fit** does')
   })
   it('a family links to Birds of the World, and no family-level Macaulay link is claimed (D-47)', () => {
     sentenceWith('A selected family also links to its account on Birds of the World')
@@ -170,14 +222,10 @@ describe('Show the rest of the tree, in Help', () => {
     expect(mem).toContain(`whether ${REST_OF_TREE_LABEL} is on`)
     expect(FAMILY_TREE_OFF_LIST_SETTING).toBe('familyTreeOffList')
   })
-  it('it changes no figure; a genus line and a tree count say how many are on the list, in the words the code builds', () => {
+  it('it changes no figure; a genus line says how many are on the list, in the words the code builds', () => {
     sentenceWith("It changes none of the tab's figures", 'zero of its world species')
     sentenceWith('a genus line says how many of its species are on this list')
     expect(genusOnList(3)).toBe('3 on this list')
-    const s = sentenceWith('In the tree, a run of small branches shown as one count')
-    const quoted = /"([^"]+)"/.exec(s)![1]
-    const p = countOnListParts('species', 1, 3, 12)
-    expect(quoted).toBe(p.before + p.seen + p.after)
   })
   it('the set-back species: extinct only if recorded, its two links and words, no Species Detail link', () => {
     sentenceWith('An extinct species appears only if you have recorded it')
@@ -245,7 +293,7 @@ describe('the Family Tree\'s keyboard model, in ACCESSIBILITY.md', () => {
     expect(para, 'ACCESSIBILITY.md has a "**The Family Tree.**" paragraph').not.toBe('')
     expect(para).toContain('the tree itself is the one thing Tab reaches')
     expect(para).toContain('`aria-activedescendant`')
-    for (const keys of ['Up and Down', 'Home and End', 'Right opens a closed branch', 'Left moves to the branch above', 'Enter or Space', 'plus, minus and zero']) {
+    for (const keys of ['Up and Down', 'Home and End', 'Right opens a closed branch', 'Left moves to the branch above', 'Enter or Space', 'plus and minus zoom in and out, and zero does what **Fit** does']) {
       expect(para, keys).toContain(keys)
     }
     expect(para).toContain(`a region named "${READOUT_LABEL}"`)

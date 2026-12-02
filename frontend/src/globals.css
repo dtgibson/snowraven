@@ -7077,7 +7077,6 @@ select:focus-visible {
 .sr-ft-plane { position: relative; }
 .sr-ft-lane { position: absolute; top: 0; bottom: 0; background: var(--sr-surface-faint); pointer-events: none; }
 .sr-ft-edges { position: absolute; left: 0; pointer-events: none; overflow: visible; }
-.sr-ft-edges .e-dot { fill: var(--sr-border-input); stroke: none; }
 .sr-ft-edges .e-line { fill: none; stroke: var(--sr-border-medium); stroke-width: 1.25; }
 .sr-ft-edges .e-path { fill: none; stroke: var(--sr-accent); stroke-width: 2; stroke-linecap: round; }
 .sr-ft-node { position: absolute; display: flex; align-items: center; min-width: 0; font-size: 0.84375rem; line-height: 1.2; color: var(--sr-text); white-space: nowrap; }
@@ -7104,18 +7103,11 @@ select:focus-visible {
 .sr-ft-node--s.is-active, .sr-ft-node.is-active .sr-ft-chip { background: var(--sr-accent-bg); box-shadow: inset 0 0 0 2px var(--sr-accent); }
 .sr-ft-node.is-active .sr-ft-nm { color: var(--sr-accent); font-weight: 700; }
 .sr-ft-node.is-active .sr-ft-tw { color: var(--sr-accent); }
-.sr-ft-bundle {
-  position: absolute; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  border: 1px solid var(--sr-border-medium); background: var(--sr-surface-subtle);
-  font-size: 0.6875rem; font-weight: 500; color: var(--sr-text-muted); font-variant-numeric: tabular-nums; cursor: zoom-in;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
-}
 @media (hover: hover) {
   .sr-ft-node--s:where(:not(.is-active)):hover, .sr-ft-node:where(:not(.is-active)):hover .sr-ft-chip { background: var(--sr-surface-subtle); }
-  .sr-ft-bundle:hover { background: var(--sr-surface); border-color: var(--sr-border-input); color: var(--sr-text); }
 }
-.sr-ft-node.is-new, .sr-ft-bundle.is-new { animation: sr-ft-node-in 180ms cubic-bezier(0.2, 0, 0, 1) both; }
-.sr-ft-box[data-form="outline"] .sr-ft-node.is-new, .sr-ft-box[data-form="outline"] .sr-ft-bundle.is-new { animation-name: sr-ft-node-drop; }
+.sr-ft-node.is-new { animation: sr-ft-node-in 180ms cubic-bezier(0.2, 0, 0, 1) both; }
+.sr-ft-box[data-form="outline"] .sr-ft-node.is-new { animation-name: sr-ft-node-drop; }
 @keyframes sr-ft-node-in { from { opacity: 0; transform: translateX(-0.5rem); } to { opacity: 1; transform: none; } }
 @keyframes sr-ft-node-drop { from { opacity: 0; transform: translateY(-0.25rem); } to { opacity: 1; transform: none; } }
 .sr-ft-treefoot { padding: 9px 18px 10px; border-top: 1px solid var(--sr-border-subtle); }
@@ -7171,14 +7163,9 @@ select:focus-visible {
 .sr-ft-node.is-off.is-path .sr-ft-nm { color: var(--sr-text-muted); }
 .sr-ft-node.is-off.is-active .sr-ft-nm { color: var(--sr-text-muted); font-weight: 600; }
 .sr-ft-node.is-off .sr-ft-leader { border-top-style: dashed; }
-/* Counts: the listed figure in weight; a set-back count unfilled, its edge dashed. */
-.sr-ft-bundle b { font-weight: 600; color: var(--sr-text); }
-.sr-ft-bundle.is-off { background: transparent; border-style: dashed; }
-.sr-ft-bundle.is-off b { font-weight: 500; color: inherit; }
-/* Edges: three more paths beside the three the tree has. */
+/* Edges: two more paths beside the two the tree has. */
 .sr-ft-edges .e-line-off { fill: none; stroke: var(--sr-border-medium); stroke-width: 1.25; stroke-dasharray: 3 3; }
 .sr-ft-edges .e-path-off { fill: none; stroke: var(--sr-accent); stroke-width: 2; stroke-linecap: butt; stroke-dasharray: 5 4; }
-.sr-ft-edges .e-dot-off { fill: var(--sr-surface); stroke: var(--sr-border-input); stroke-width: 1.25; }
 /* The readout. */
 .sr-ft-ro-state { font-size: 0.75rem; line-height: 1.45; color: var(--sr-text-muted); margin: 4px 0 0; }
 .sr-ft-readout .ro-id.is-off .sr-ft-ro-name,

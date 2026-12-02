@@ -852,7 +852,7 @@ describe('the tree (FR-55 to FR-70)', () => {
   it('each zoom tool pressed to its limit keeps focus, and a press at the limit does nothing (QA-80)', async () => {
     await tree()
     const tools = screen.getByRole('toolbar', { name: 'View tools' })
-    for (const name of ['Zoom out', 'Zoom in', 'Fit the whole tree']) {
+    for (const name of ['Zoom out', 'Zoom in', 'Fit the tree to the box']) {
       const b = within(tools).getByRole('button', { name }) as HTMLButtonElement
       b.focus()
       for (let i = 0; i < 20 && b.getAttribute('aria-disabled') !== 'true'; i++) fireEvent.click(b)
@@ -1087,7 +1087,7 @@ describe('the tree with the option on (QA-13, QA-14, FR-17, FR-19)', () => {
     expect(zoom()).toBe(before.zoom)
     expect(t.getAttribute('aria-activedescendant')).toBe(before.active)
   })
-  it('Expand all lands at the zoom Reset gives with the top in view, the selection kept and not scrolled to, and Fit after it fits the whole tree (FR-46, QA-47, QA-39; D-99)', async () => {
+  it('Expand all lands at the zoom Reset gives with the top in view, the selection kept and not scrolled to, and Fit after it closes levels and keeps the selection (FR-46, QA-47, QA-39; D-99; design-spec 9.2)', async () => {
     const t = await treeOn()
     const tools = screen.getByRole('toolbar', { name: 'View tools' })
     const tool = (name: string) => within(tools).getByRole('button', { name }) as HTMLButtonElement
@@ -1123,13 +1123,26 @@ describe('the tree with the option on (QA-13, QA-14, FR-17, FR-19)', () => {
     expect(H.setSetting).not.toHaveBeenCalled()
     expect([0, 1, 2].map(tileValue)).toEqual(figures)
     // The mounted marks stay under the constant QA-39 reads.
-    expect(t.querySelectorAll('[role="treeitem"], .sr-ft-bundle').length).toBeLessThanOrEqual(DIAGRAM_MOUNTED_MAX)
-    // Fit after Expand all: the fit, and the whole drawn tree inside the box.
-    fireEvent.click(tool('Fit the whole tree'))
-    await waitFor(() => expect(tool('Zoom out').getAttribute('aria-disabled')).toBe('true'))
-    expect(zoom()).not.toBe(resetZoom)
+    expect(t.querySelectorAll('[role="treeitem"]').length).toBeLessThanOrEqual(DIAGRAM_MOUNTED_MAX)
+    expect(t.querySelectorAll('[data-n]:not([role="treeitem"])').length).toBe(0)
+    // Fit after Expand all (design-spec 9.2): the whole classification does
+    // not fit a 424 px box at a line per row, so only the orders are open, at
+    // one line each from the top. The selection is kept, in the readout, and
+    // Fit is then at its limit.
+    const fit = tool('Fit the tree to the box')
+    expect(fit.getAttribute('aria-disabled')).not.toBe('true')
+    fireEvent.click(fit)
+    await waitFor(() => expect(fit.getAttribute('aria-disabled')).toBe('true'))
+    const items = [...t.querySelectorAll('[role="treeitem"]')]
+    expect(items.length).toBeGreaterThan(10)
+    expect(items.every(e => e.getAttribute('aria-level') === '1' && e.getAttribute('aria-expanded') === 'false')).toBe(true)
+    expect(tool('Zoom out').getAttribute('aria-disabled')).toBe('true')
+    expect(zoom()).toBe('50%')
     expect(box.scrollTop).toBe(0)
-    expect(parseFloat(plane().style.height)).toBeLessThanOrEqual(424)
+    expect(box.scrollLeft).toBe(37)
+    // More orders than the box holds at a line each: the tree scrolls, it is not shrunk.
+    expect(parseFloat(plane().style.height)).toBeGreaterThan(424)
+    expect(within(readout()).getByRole('button', { name: 'Snow Goose' })).toBeTruthy()
   })
 })
 

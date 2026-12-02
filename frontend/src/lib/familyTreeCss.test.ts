@@ -167,12 +167,18 @@ describe('Show the rest of the tree\'s look (family-tree-unseen-branches design-
       const c = decl(r.body, 'color')
       if (c !== null && c !== 'inherit') expect([`var(--sr-text-muted)`, `var(--sr-text)`]).toContain(c)
     }
-    // The dashed edges, leader and count.
+    // The dashed edges and leader.
     const dash = (sel: string) => ft.find(r => r.selector.trim() === sel)!
     expect(decl(dash('.sr-ft-edges .e-line-off').body, 'stroke-dasharray')).toBe('3 3')
     expect(decl(dash('.sr-ft-edges .e-path-off').body, 'stroke-dasharray')).toBe('5 4')
     expect(decl(dash('.sr-ft-node.is-off .sr-ft-leader').body, 'border-top-style')).toBe('dashed')
-    expect(decl(dash('.sr-ft-bundle.is-off').body, 'border-style')).toBe('dashed')
+  })
+  it('no rule draws a count or a dot: the tree folds nothing (design-spec 9.1, 9.10 item 3)', () => {
+    // The tab's rules are read, so the scan is over something.
+    expect(ft.length).toBeGreaterThan(100)
+    for (const r of ft) expect(r.selector, r.selector).not.toMatch(/sr-ft-bundle|\.e-dot/)
+    expect(css).not.toMatch(/sr-ft-bundle|e-dot/)
+    expect(css).not.toMatch(/cursor:\s*zoom-in/)
   })
   it('no text-transform on a species name in the tab\'s rules', () => {
     for (const r of ft) if (/sr-birdname|sr-ft-sp|sr-ft-nm/.test(r.selector)) expect(decl(r.body, 'text-transform'), r.selector).toBeNull()

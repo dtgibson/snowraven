@@ -15,13 +15,26 @@
 // column per level, at 54rem and over; the outline, indented, below it, where
 // an open branch takes a slot of its own above its children.
 //
+// THE FLOOR (family-tree-unseen-branches design-spec 9, D-112). The tree is
+// never drawn smaller than one readable line per row: `k` is held in
+// [`line`, `kMax`] by `clampK`, and every function here that yields a pitch
+// goes through it (`kOf` for a kept view, `zoomTo`, `fitPlan`, `focusPlacement`,
+// `stillView`, `viewOf`). There is no fit pitch and no at-fit state. At a line
+// or more every drawn node has room for its name, so nothing is folded: the
+// cull returns one named mark per drawn node in its window and nothing else.
+// The whole tree at a glance comes from closing levels (`fitPlan`), never from
+// shrinking rows.
+//
 // THE MOUNTED BOUND is a clamp inside `cullTree`, not a property of the data
-// (NFR-04): a pass that would mount more than DIAGRAM_MOUNTED_MAX marks is run
-// again with the label pitch doubled, at most DIAGRAM_COARSEN_MAX times, and is
-// then cut at the cap with the active node and its lineage kept. The walk lays
-// out the children of each open node it visits before it tests the window (the
-// approved mockup's algorithm, ported), so its work per pass is bounded by the
-// asset's largest sibling group, never by the roster.
+// (NFR-04). The window is the box plus a margin above and below it; a pass
+// that would mount more than DIAGRAM_MOUNTED_MAX marks is run again with the
+// margin narrowed (WINDOW_MARGINS, down to none), which removes only rows
+// outside the box. Only if the rows inside the box alone outnumber the cap is
+// the list cut at it, with the active node and its lineage kept; a row in the
+// columns form holds at most four marks, so that needs a box of more than 150
+// rows at one line each. The walk tests each child of an open node it visits
+// against the window, so its work per pass is bounded by the asset's largest
+// sibling group, never by the roster.
 //
 // Expansion is three Sets of ASSET indices (orders, families, genera), keyed on
 // nothing from a user file, so it survives a taxon leaving the model and coming
@@ -29,13 +42,10 @@
 //
 // SHOW THE REST OF THE TREE (family-tree-unseen-branches schema 7). The drawn
 // tree carries one set-back flag per node (an off-list species, or a branch
-// with nothing on the list beneath it, read through `isEmptyBranch`), and per
-// node the distinct asset species at or under it and how many of those are on
-// the list, accumulated in the one loop that already counts each genus's
-// leaves. A count is set back exactly when no species of its run is on the
-// list; the arrival opens only branches that are not set back, so the option's
-// arrival opens exactly what the option-off arrival opens. With the option off
-// every flag is 0 and every count reads as in 1.0.77.
+// with nothing on the list beneath it, read through `isEmptyBranch`). The
+// arrival opens only branches that are not set back, so the option's arrival
+// opens exactly what the option-off arrival opens. With the option off every
+// flag is 0.
 
 import type { FamilyIndex } from './familyTreeAsset'
 import { isEmptyBranch, type FamilyModel, type SpeciesLeaf } from './familyTreeModel'
@@ -45,10 +55,12 @@ export type Form = 'columns' | 'outline'
 
 /** Columns from this many rem of box width, the outline below it (Open Question 9). */
 export const COLUMNS_MIN_REM = 54
-/** The most marks (tree items and counts) one pass may mount (NFR-04). */
+/** The most marks (tree items) one pass may mount (NFR-04). */
 export const DIAGRAM_MOUNTED_MAX = 600
-/** How many times a pass over the cap is re-run with the label pitch doubled. */
-export const DIAGRAM_COARSEN_MAX = 4
+/** The window's margin above and below the box, as shares of the box's height:
+ *  the first is the ordinary one, and a pass over the cap is run again with
+ *  the next, down to no margin at all. */
+export const WINDOW_MARGINS: readonly number[] = [0.5, 0.25, 0.125, 0]
 /** Zoom in and Zoom out step by this factor (design-spec 9.5). */
 export const ZOOM_STEP = 1.5
 /** A zoom within 6% of either end snaps to it. */
@@ -76,8 +88,6 @@ export interface DrawnTree {
   readonly childCount: Int32Array
   /** 1-based place among its siblings (aria-posinset). */
   readonly posInSet: Int32Array
-  /** Species under the node (1 for a species). */
-  readonly species: Int32Array
   /** Species seen (orders, families, genera) and world species (orders, families). */
   readonly seen: Int32Array
   readonly world: Int32Array
@@ -86,11 +96,7 @@ export interface DrawnTree {
   readonly byKey: ReadonlyMap<number, number>
   /** 1 for an off-list species and for a branch with nothing on the list (FR-13). */
   readonly off: Uint8Array
-  /** Distinct asset species at or under the node (names that differ only by
-   *  case share one), and how many of those are on the list (schema 7, D-58). */
-  readonly distinct: Int32Array
-  readonly listed: Int32Array
-  /** The model was built with the option on: counts read in its words. */
+  /** The model was built with the option on. */
   readonly offList: boolean
 }
 
@@ -102,20 +108,17 @@ export function buildDrawnTree(model: FamilyModel): DrawnTree {
   const end: number[] = []
   const childCount: number[] = []
   const pos: number[] = []
-  const species: number[] = []
   const seen: number[] = []
   const world: number[] = []
   const leaves: (SpeciesLeaf | null)[] = []
   const orderNodes: number[] = []
   const byKey = new Map<number, number>()
   const off: number[] = []
-  const distinct: number[] = []
-  const listed: number[] = []
   const add = (lv: TreeLevel, r: number, p: number, place: number, kids: number, s: number, w: number, leaf: SpeciesLeaf | null, flag: boolean) => {
     const i = level.length
     level.push(lv); ref.push(r); parent.push(p); end.push(i + 1); childCount.push(kids); pos.push(place)
-    species.push(lv === 3 ? 1 : 0); seen.push(s); world.push(w); leaves.push(leaf)
-    off.push(flag ? 1 : 0); distinct.push(0); listed.push(0)
+    seen.push(s); world.push(w); leaves.push(leaf)
+    off.push(flag ? 1 : 0)
     byKey.set(nodeKey(lv, r), i)
     return i
   }
@@ -126,29 +129,10 @@ export function buildDrawnTree(model: FamilyModel): DrawnTree {
       const fn = add(1, f.family, on, fi + 1, f.genera.length, f.seen, f.world, null, isEmptyBranch(f))
       f.genera.forEach((g, gi) => {
         const gn = add(2, g.genus, fn, gi + 1, g.species.length, g.seen, 0, null, isEmptyBranch(g))
-        let prevSeq = -2
-        g.species.forEach((s, si) => {
-          const leaf = add(3, s.seq, gn, si + 1, 0, 0, 0, s, s.off === true)
-          // A species is distinct once per sequence; it is on the list when its
-          // first leaf is (names that differ only by case are all on it).
-          if (s.seq !== prevSeq) {
-            distinct[leaf] = 1
-            listed[leaf] = s.off === true ? 0 : 1
-            distinct[gn] += 1
-            listed[gn] += listed[leaf]
-          }
-          prevSeq = s.seq
-        })
+        g.species.forEach((s, si) => { add(3, s.seq, gn, si + 1, 0, 0, 0, s, s.off === true) })
         end[gn] = level.length
-        species[gn] = g.species.length
-        species[fn] += g.species.length
-        distinct[fn] += distinct[gn]
-        listed[fn] += listed[gn]
       })
       end[fn] = level.length
-      species[on] += species[fn]
-      distinct[on] += distinct[fn]
-      listed[on] += listed[fn]
     })
     end[on] = level.length
   })
@@ -160,15 +144,12 @@ export function buildDrawnTree(model: FamilyModel): DrawnTree {
     end: Int32Array.from(end),
     childCount: Int32Array.from(childCount),
     posInSet: Int32Array.from(pos),
-    species: Int32Array.from(species),
     seen: Int32Array.from(seen),
     world: Int32Array.from(world),
     leaves,
     orderNodes: Int32Array.from(orderNodes),
     byKey,
     off: Uint8Array.from(off),
-    distinct: Int32Array.from(distinct),
-    listed: Int32Array.from(listed),
     offList: model.offList === true,
   }
 }
@@ -225,6 +206,13 @@ export function withAncestorsOpen(tree: DrawnTree, exp: Expansion, i: number): E
 /** Every branch of the model open. */
 export function fullExpansion(tree: DrawnTree): Expansion {
   return withSets(NO_EXPANSION, s => { for (let i = 0; i < tree.size; i++) if (tree.level[i] < 3) s[tree.level[i]].add(tree.ref[i]) })
+}
+
+/** The tree opened to a level (design-spec 9.2): 0 orders, 1 families, 2 genera,
+ *  3 species. Every branch above the level is open and every branch at it is
+ *  closed, a set-back branch on the same terms as any. */
+export function levelExpansion(tree: DrawnTree, depth: TreeLevel): Expansion {
+  return withSets(NO_EXPANSION, s => { for (let i = 0; i < tree.size; i++) if (tree.level[i] < depth) s[tree.level[i]].add(tree.ref[i]) })
 }
 
 /** The arrival state (design-spec 9.6): columns, every branch open; the outline, orders open to families.
@@ -343,11 +331,22 @@ export function metricsFor({ rem, boxW, boxH, both, stillTier, still = false }: 
   }
 }
 
-const usable = (m: Metrics) => Math.max(1, m.boxH - m.headH - m.padTop - m.padBot)
+/** The box's height less the column header and the plane's padding: the room rows have. */
+export function usableHeight(m: Metrics): number {
+  return Math.max(1, m.boxH - m.headH - m.padTop - m.padBot)
+}
 
-/** The true fit (design-spec 9.5): the whole drawn tree inside the box, from the top, no floor. */
-export function kFit(m: Metrics, total: number): number {
-  return Math.min(m.kMax, usable(m) / Math.max(1, total))
+/** THE FLOOR (design-spec 9.1): a pitch held between one readable line per row
+ *  and full zoom. Every pitch this module yields passes through here, so no
+ *  input (a kept view, a gesture, a number that is not one) draws the tree
+ *  smaller than a line per row. */
+export function clampK(k: number, m: Metrics): number {
+  return Number.isFinite(k) ? clamp(k, m.line, m.kMax) : m.kMax
+}
+
+/** The pitch at which `rows` rows fill the box, held to the floor and to full zoom. */
+function fillK(rows: number, m: Metrics): number {
+  return clampK(usableHeight(m) / Math.max(1, rows), m)
 }
 
 export function planeHeight(m: Metrics, total: number, k: number): number {
@@ -371,17 +370,17 @@ export interface TreeAnchor {
 export interface TreeView {
   /** k / kMax: 1 is full zoom. */
   readonly zoom: number
-  /** True while the view sits at the whole-tree fit. */
-  readonly atFit: boolean
   /** The node at the top of the box; null is the top of the tree. */
   readonly anchor: TreeAnchor | null
 }
-export const ARRIVAL_VIEW: TreeView = { zoom: 1, atFit: false, anchor: null }
+export const ARRIVAL_VIEW: TreeView = { zoom: 1, anchor: null }
 
-/** `k` for a view in a box. */
-export function kOf(view: TreeView, m: Metrics, total: number): number {
-  const lo = kFit(m, total)
-  return view.atFit ? lo : clamp(view.zoom * m.kMax, lo, m.kMax)
+/** `k` for a kept view in a box: its fraction of full zoom, held to the floor
+ *  (design-spec 9.7). The diagram derives every frame's pitch through this, so
+ *  a fraction under the floor's share, from any source, is drawn at `line`
+ *  and never drawn smaller and then corrected. */
+export function kOf(view: TreeView, m: Metrics): number {
+  return clampK(view.zoom * m.kMax, m)
 }
 
 /** The node whose row holds the top of the box. */
@@ -425,20 +424,18 @@ export function anchorScrollTop(tree: DrawnTree, slots: Slots, index: FamilyInde
 export interface Placement {
   readonly k: number
   readonly scrollTop: number
-  readonly atFit: boolean
 }
 
 /** A zoom to `kWanted` about a point `anchorY` from the box's top (the
  *  middle by default), keeping the slot under that point fixed (11.2's rule);
- *  clamped to [fit, full], snapping to either end within 6%. */
+ *  held to [line, full] (design-spec 9.3), snapping to either end within 6%. */
 export function zoomTo(kWanted: number, anchorY: number | null, kNow: number, scrollTop: number, m: Metrics, total: number): Placement {
-  const lo = kFit(m, total)
-  let k = clamp(kWanted, lo, m.kMax)
-  if (k / lo < SNAP) k = lo
+  let k = clampK(kWanted, m)
+  if (k / m.line < SNAP) k = m.line
   if (m.kMax / k < SNAP) k = m.kMax
   const ay = anchorY ?? m.headH + (m.boxH - m.headH) / 2
   const slot = (scrollTop + ay - m.headH - m.padTop) / (kNow > 0 ? kNow : k)
-  return { k, scrollTop: clamp(m.padTop + slot * k + m.headH - ay, 0, maxScroll(m, total, k)), atFit: k === lo }
+  return { k, scrollTop: clamp(m.padTop + slot * k + m.headH - ay, 0, maxScroll(m, total, k)) }
 }
 
 /** The scroll offset that centers a span of slots in the visible part of the box. */
@@ -447,9 +444,57 @@ export function centeredScroll(first: number, count: number, k: number, m: Metri
   return clamp(c - (m.boxH - m.headH) / 2, 0, maxScroll(m, total, k))
 }
 
-/** The pitch that fits a span of slots in the box (Focus, a press on a count). */
-export function focusK(count: number, m: Metrics, total: number): number {
-  return clamp(usable(m) / Math.max(1, count), kFit(m, total), m.kMax)
+/** Focus on a span of slots (design-spec 9.4): the pitch at which the span
+ *  fills the box, held to the floor and to full zoom. A span that then fits is
+ *  centered; one that does not sits with its first row at the top of the box. */
+export function focusPlacement(first: number, count: number, m: Metrics, total: number): Placement {
+  const k = fillK(count, m)
+  const fits = count * k <= usableHeight(m) + 0.01
+  return { k, scrollTop: fits ? centeredScroll(first, count, k, m, total) : clamp(m.padTop + first * k, 0, maxScroll(m, total, k)) }
+}
+
+export interface FitPlan {
+  /** The level the tree is opened to: 0 orders, 1 families, 2 genera, 3 species. */
+  readonly depth: TreeLevel
+  readonly exp: Expansion
+  readonly slots: Slots
+  readonly k: number
+  /** Every row is inside the box at `k`; false only when not even the orders fit. */
+  readonly fits: boolean
+}
+
+/** Fit (design-spec 9.2): the tree opened to the deepest level whose rows all
+ *  fit the box at one line each, at the pitch that then fills the box, held to
+ *  the floor and to full zoom. If not even the orders fit it is opened to
+ *  orders, at one line each, and scrolls. Rows are the slot total `assignSlots`
+ *  reports for that level in the box's form. The totals never fall as levels
+ *  open, so the search stops at the first level that does not fit and its work
+ *  is the rows of that level, not the tree's. */
+export function fitPlan(tree: DrawnTree, m: Metrics): FitPlan {
+  const room = usableHeight(m)
+  let depth: TreeLevel = 0
+  let exp = levelExpansion(tree, 0)
+  let slots = assignSlots(tree, exp, m.form)
+  for (let d = 1; d <= 3 && slots.total * m.line <= room; d++) {
+    const e = levelExpansion(tree, d as TreeLevel)
+    const s = assignSlots(tree, e, m.form)
+    if (s.total * m.line > room) break
+    depth = d as TreeLevel; exp = e; slots = s
+  }
+  const k = fillK(slots.total, m)
+  return { depth, exp, slots, k, fits: slots.total * k <= room + 0.01 }
+}
+
+/** Whether the tree already is what Fit would make it: the same nodes drawn in
+ *  the same rows, at the plan's pitch, from the top. The Fit control is
+ *  disabled exactly when this holds and its press is a no-op exactly then,
+ *  both reading this one function (design-spec 9.2). */
+export function isFitted(plan: FitPlan, slots: Slots, k: number, scrollTop: number): boolean {
+  if (Math.abs(k - plan.k) > 0.01 || scrollTop >= 1) return false
+  const a = slots, b = plan.slots
+  if (a.total !== b.total || a.drawn.length !== b.drawn.length || a.outline !== b.outline) return false
+  for (let i = 0; i < a.drawn.length; i++) if (a.drawn[i] !== b.drawn[i]) return false
+  return true
 }
 
 /** The scroll offset after a selection: centered when out of view (a keyboard
@@ -462,32 +507,42 @@ export function selectionScroll(slots: Slots, i: number, k: number, scrollTop: n
   const L = m.line
   const y0 = m.padTop + first * k
   if (least) {
-    const y1 = y0 + Math.min(slots.count[i] * k, Math.max(k, L) * 2)
+    const y1 = y0 + Math.min(slots.count[i], 2) * k
     if (y1 > scrollTop + visH - 4) return clamp(y1 - visH + 8, 0, maxScroll(m, slots.total, k))
     if (y0 < scrollTop + 4) return clamp(y0 - 8, 0, maxScroll(m, slots.total, k))
     return scrollTop
   }
   const y1 = m.padTop + (first + slots.count[i]) * k
-  const out = y1 - y0 >= L ? (y1 < scrollTop + L || y0 > scrollTop + visH - L) : (y0 < scrollTop + L / 2 || y1 > scrollTop + visH - L / 2)
+  const out = y1 < scrollTop + L || y0 > scrollTop + visH - L
   return out ? centeredScroll(first, slots.count[i], k, m, slots.total) : scrollTop
 }
 
-/**
- * The still's own view (schema 11.3 and 11.10; design-spec 10.1): the tree from
- * its top, at the larger of the true fit and the pitch that gives the orders
- * one line each on average, never above full zoom. Derived, never written to
- * the tab's TreeView; the tree at that pitch may be taller than the box, which
- * then cuts it (`cut`).
- */
-export function stillView(tree: DrawnTree, slots: Slots, m: Metrics): { k: number; scrollTop: number; cut: boolean } {
-  const total = Math.max(1, slots.total)
-  const k = Math.min(m.kMax, Math.max(usable(m) / total, (tree.orderNodes.length * m.line) / total))
-  return { k, scrollTop: 0, cut: m.headH + planeHeight(m, slots.total, k) > m.boxH + 1 }
+export interface StillView {
+  readonly exp: Expansion
+  readonly slots: Slots
+  readonly k: number
+  readonly scrollTop: number
+  /** The orders are taller than the box, which cuts them. */
+  readonly cut: boolean
 }
 
-/** A view written from a placement. */
+/**
+ * The still's own view (schema 11.10; family-tree-unseen-branches design-spec
+ * 9.6): the model's orders only, one line each, from the top. It reads nothing
+ * of the tab's expansion, zoom, place or selection, so it is the same picture
+ * for the same model whatever was done in full screen, and it is never written
+ * to the tab's TreeView. Orders taller than the box are cut by it (`cut`).
+ */
+export function stillView(tree: DrawnTree, m: Metrics): StillView {
+  const slots = assignSlots(tree, NO_EXPANSION, m.form)
+  const k = m.line
+  return { exp: NO_EXPANSION, slots, k, scrollTop: 0, cut: m.headH + planeHeight(m, slots.total, k) > m.boxH + 1 }
+}
+
+/** A view written from a placement, its pitch held to the floor. */
 export function viewOf(tree: DrawnTree, slots: Slots, p: Placement, m: Metrics): TreeView {
-  return { zoom: p.k / m.kMax, atFit: p.atFit, anchor: captureAnchor(tree, slots, p.scrollTop, p.k, m) }
+  const k = clampK(p.k, m)
+  return { zoom: k / m.kMax, anchor: captureAnchor(tree, slots, p.scrollTop, k, m) }
 }
 
 // -- Geometry along the depth axis -----------------------------------------------------
@@ -503,16 +558,11 @@ export function widthOf(m: Metrics, depth: number): number {
   return Math.min(m.planeW - m.padX - m.xs[3], 19 * m.rem)
 }
 
-// -- Level of detail and the cull (11.4) ---------------------------------------------
+// -- The cull (11.4; family-tree-unseen-branches design-spec 9.1) --------------------
 
 export interface Mark {
-  readonly kind: 'node' | 'count'
-  /** The node; for a count, the first of its run. */
+  /** The drawn node. */
   readonly node: number
-  /** A count's last node (the node itself otherwise). */
-  readonly last: number
-  readonly runLength: number
-  readonly species: number
   readonly depth: number
   /** The label's center on the leaf axis, in plane pixels. */
   readonly c: number
@@ -523,30 +573,18 @@ export interface Mark {
   readonly parentDepth: number
   /** The active node or one of its ancestors. */
   readonly onPath: boolean
-  /** Distinct species the mark stands for, and how many are on the list. */
-  readonly distinct: number
-  readonly listed: number
-  /** Present, and true, only on a set-back node, and on a count whose whole run is set back. */
-  readonly off?: true
-}
-
-/** A run with no line at all, drawn as a dot on its edge. */
-export interface Dot {
-  readonly depth: number
-  readonly c: number
-  readonly parentC: number
-  readonly parentDepth: number
-  /** Present, and true, when nothing in the run is on the list: a hollow dot. */
+  /** Present, and true, only on a set-back node. */
   readonly off?: true
 }
 
 export interface Culled {
+  /** One named mark per drawn node in the window, in reading order. */
   readonly marks: readonly Mark[]
-  readonly dots: readonly Dot[]
-  /** How many times the pitch was doubled to meet the cap. */
-  readonly coarsened: number
+  /** How many times the window's margin was narrowed to meet the cap. */
+  readonly trimmed: number
+  /** The rows inside the box alone outnumbered the cap, and the list was cut. */
   readonly truncated: boolean
-  /** The drawn window on the leaf axis (the box plus half a box each side). */
+  /** The drawn window on the leaf axis (the box plus its margin each side). */
   readonly win0: number
   readonly win1: number
 }
@@ -564,236 +602,97 @@ export interface CullInput {
   readonly hasAlt: (i: number) => boolean
 }
 
-/** Test seams: the level-of-detail rule off (the non-vacuity leg) and the cap. */
+/** Test seams: the cap, and the margin held at its first value (the non-vacuity leg). */
 export interface CullOptions {
-  readonly lod?: boolean
   readonly cap?: number
+  readonly trim?: boolean
 }
 
 /** Work done by the last cull, for the linearity rows. */
 export const cullWork = { items: 0 }
 
-interface Item {
-  node: number
-  run: Item[] | null
-  depth: number
-  parent: Item | null
-  y0: number
-  y1: number
-  ext: number
-  forced: boolean
-  d: number
-  c: number
-  lo: number
-  hi: number
-  r0: number
-  r1: number
-  two: boolean
-  hidden: boolean
-  sp: number
-  dist: number
-  lst: number
-}
-
-function runPass(input: CullInput, L: number, lod: boolean): Item[] {
+/**
+ * One pass: every drawn node whose rows meet the window, by name.
+ *
+ * A node's rows are its slots times `k`, and at a line or more per slot (the
+ * floor) every node has room for its label, so nothing is folded or hidden.
+ * In the outline a label sits in the node's own row. In the columns form a
+ * branch's label sits beside the middle of the visible part of its rows
+ * (computed, not CSS sticky), held a half line inside them, so labels in one
+ * column are never closer than a line. In Both a label takes its second line
+ * where its rows hold `twoLine`. The active node and its ancestors are drawn
+ * wherever they are.
+ */
+function runPass(input: CullInput, margin: number): Mark[] {
   const { tree, slots, exp, k, scrollTop, m } = input
+  const L = m.line
   const L2 = m.twoLine
   const outline = m.outline
-  const Y = (s: number) => m.padTop + s * k
   const vis0 = scrollTop
   const vis1 = scrollTop + m.boxH - m.headH
-  const win0 = vis0 - m.boxH / 2
-  const win1 = vis1 + m.boxH / 2
+  const win0 = vis0 - margin
+  const win1 = vis1 + margin
   const onPath = new Set<number>()
   for (let p = input.active; p >= 0; p = tree.parent[p]) onPath.add(p)
-  const first = slots.first
-  const count = slots.count
-
-  const stickyC = (it: Item, inset: number) => {
-    const a = it.y0 + inset, b = it.y1 - inset
-    const lo = Math.max(a, vis0 + 2), hi = Math.min(b, vis1 - 2)
-    return hi - lo >= L ? (lo + hi) / 2 : clamp((lo + hi) / 2, a + L / 2, b - L / 2)
-  }
-  // Labels a line apart, each as near its own place as the others allow
-  // (isotonic regression on the wanted centers, then held inside the room).
-  const spread = (list: Item[], lo: number, hi: number) => {
-    const n = list.length
-    if (n === 0) return
-    const blocks: { sum: number; cnt: number }[] = []
-    for (let i = 0; i < n; i++) {
-      let b = { sum: list[i].d - i * L, cnt: 1 }
-      while (blocks.length > 0 && blocks[blocks.length - 1].sum / blocks[blocks.length - 1].cnt > b.sum / b.cnt) {
-        const a = blocks.pop()!
-        b = { sum: a.sum + b.sum, cnt: a.cnt + b.cnt }
-      }
-      blocks.push(b)
-    }
-    const qlo = lo + L / 2
-    const qhi = Math.max(qlo, hi - L / 2 - (n - 1) * L)
-    let i = 0
-    for (const b of blocks) {
-      const v = clamp(b.sum / b.cnt, qlo, qhi)
-      for (let j = 0; j < b.cnt; j++, i++) list[i].c = v + i * L
-    }
-  }
-  const own = (it: Item) => Math.max(it.ext / Math.max(1, count[it.node]), L)
-  const want = (it: Item) => (outline ? it.y0 + own(it) / 2 : it.ext >= L ? stickyC(it, 0) : (it.y0 + it.y1) / 2)
-  const inWin = (it: Item) => (it.y1 >= win0 && it.y0 <= win1) || (it.c >= win0 && it.c <= win1)
-  const mk = (node: number, depth: number, parent: Item | null, y0: number, y1: number): Item => ({
-    node, run: null, depth, parent, y0, y1, ext: y1 - y0, forced: onPath.has(node),
-    d: 0, c: 0, lo: 0, hi: 0, r0: 0, r1: 0, two: false, hidden: false, sp: tree.species[node],
-    dist: tree.distinct[node], lst: tree.listed[node],
-  })
-
-  const out: Item[] = []
-  const group = (kids: number[], depth: number, parent: Item | null, lo: number, hi: number) => {
-    const pn = parent ? parent.node : -1
-    const p0 = pn >= 0 ? Y(first[pn] + (outline ? 1 : 0)) : lo
-    const p1 = pn >= 0 ? Y(first[pn] + count[pn]) : hi
-    const sc = (hi - lo) / Math.max(1e-6, p1 - p0)
-    const items = kids.map(n => mk(n, depth, parent, lo + (Y(first[n]) - p0) * sc, lo + (Y(first[n] + count[n]) - p0) * sc))
-    cullWork.items += items.length
-    let placed: Item[]
-    if (!lod || items.length * L <= hi - lo + 0.5) {
-      for (const it of items) it.d = want(it)
-      placed = items
+  const out: Mark[] = []
+  const walk = (n: number, depth: number, parentC: number, parentDepth: number) => {
+    cullWork.items += 1
+    const y0 = m.padTop + slots.first[n] * k
+    const y1 = m.padTop + (slots.first[n] + slots.count[n]) * k
+    const forced = onPath.has(n)
+    if (!forced && (y1 < win0 || y0 > win1)) return
+    let c: number
+    let two = false
+    if (outline) {
+      c = y0 + k / 2
+      two = m.both && k >= L2 - 0.5 && input.hasAlt(n)
     } else {
-      placed = []
-      let prev: Item | null = null
-      let run: Item[] = []
-      const big = (it: Item) => it.ext >= L - 0.01 || it.forced
-      const flush = (next: Item | null) => {
-        if (run.length === 0) return
-        const gLo = prev ? prev.r1 : lo
-        const gHi = next ? next.r0 : hi
-        const cap = Math.floor((gHi - gLo + 0.5) / L)
-        if (run.length <= cap) {
-          for (const it of run) it.d = (it.y0 + it.y1) / 2
-          spread(run, gLo, gHi)
-          for (const it of run) it.d = it.c
-          placed.push(...run)
-        } else {
-          const a = run[0], b = run[run.length - 1]
-          const bundle: Item = {
-            node: a.node, run, depth, parent, y0: a.y0, y1: b.y1, ext: b.y1 - a.y0, forced: false,
-            d: 0, c: 0, lo: 0, hi: 0, r0: 0, r1: 0, two: false, hidden: false, sp: run.reduce((t, r) => t + r.sp, 0),
-            dist: run.reduce((t, r) => t + r.dist, 0), lst: run.reduce((t, r) => t + r.lst, 0),
-          }
-          if (cap >= 1) bundle.d = clamp((bundle.y0 + bundle.y1) / 2, gLo + L / 2, gHi - L / 2)
-          else { bundle.hidden = true; bundle.c = clamp((bundle.y0 + bundle.y1) / 2, lo, hi) }
-          placed.push(bundle)
-        }
-        run = []
-      }
-      for (const it of items) {
-        if (!big(it)) { run.push(it); continue }
-        if (outline) {
-          it.r0 = it.y0
-          it.r1 = Math.max(it.y1, it.y0 + L)
-          it.d = it.y0 + own(it) / 2
-        } else {
-          const c0 = (it.y0 + it.y1) / 2
-          const inset = clamp((it.ext - L) / 2, 0, 2 * L)
-          it.r0 = Math.min(it.y0 + inset, c0 - L / 2)
-          it.r1 = Math.max(it.y1 - inset, c0 + L / 2)
-          it.d = it.ext >= L ? stickyC(it, inset) : c0
-        }
-        flush(it)
-        placed.push(it)
-        prev = it
-      }
-      flush(null)
+      const lo = Math.max(y0, vis0 + 2)
+      const hi = Math.min(y1, vis1 - 2)
+      c = hi - lo >= L ? (lo + hi) / 2 : clamp((lo + hi) / 2, y0 + L / 2, y1 - L / 2)
+      if (m.both && y1 - y0 >= L2 - 0.5 && input.hasAlt(n)) { two = true; c = clamp(c, y0 + L2 / 2, y1 - L2 / 2) }
     }
-    // One pass keeps the group's labels a line apart inside its room; then each
-    // label owns the room up to the line it shares with its neighbors, where its
-    // own children are laid out, so cousins never collide.
-    const shown = placed.filter(it => !it.hidden)
-    spread(shown, lo, hi)
-    for (let i = 0; i < shown.length; i++) {
-      const it = shown[i], nx = shown[i + 1]
-      it.lo = i > 0 ? shown[i - 1].hi : lo
-      it.hi = nx ? clamp(it.y1, it.c + L / 2, nx.c - L / 2) : hi
-    }
-    if (m.both) {
-      for (const it of shown) {
-        if (it.run !== null || !input.hasAlt(it.node)) continue
-        if (outline) it.two = own(it) >= L2 - 0.5
-        else if (it.hi - it.lo >= L2 - 0.5) { it.two = true; it.c = clamp(it.c, it.lo + L2 / 2, it.hi - L2 / 2) }
-      }
-    }
-    for (const it of placed) {
-      if (!inWin(it) && !it.forced) continue
-      out.push(it)
-      if (it.run === null && !it.hidden && isOpen(tree, exp, it.node)) {
-        const cLo = outline ? Math.max(it.c + L / 2, Math.min(it.c + own(it) / 2, it.hi)) : it.lo
-        group(childrenOf(tree, it.node), depth + 1, it, cLo, it.hi)
-      }
-    }
+    const mark: Mark = { node: n, depth, c, two, parentC, parentDepth, onPath: forced }
+    out.push(tree.off[n] === 1 ? { ...mark, off: true } : mark)
+    if (isOpen(tree, exp, n)) for (let j = n + 1; j < tree.end[n]; j = tree.end[j]) walk(j, depth + 1, c, depth)
   }
-  if (slots.total > 0) group(Array.from(tree.orderNodes), 0, null, Y(0), Y(slots.total))
+  for (const o of tree.orderNodes) walk(o, 0, NaN, -1)
   return out
 }
 
-/** What to mount for the window, under the cap (NFR-04). */
+/** What to mount for the window, under the cap (NFR-04). The clamp narrows the
+ *  window's margin, which removes only rows outside the box; it never folds a
+ *  row, and it cuts the list only when the rows inside the box alone are over
+ *  the cap (`truncated`). */
 export function cullTree(input: CullInput, options: CullOptions = {}): Culled {
-  const lod = options.lod !== false
   const cap = options.cap ?? DIAGRAM_MOUNTED_MAX
+  const steps = options.trim === false ? 1 : WINDOW_MARGINS.length
   const { m, scrollTop } = input
   cullWork.items = 0
-  let L = m.line
-  let items: Item[]
-  let coarsened = 0
-  for (;;) {
-    items = runPass(input, L, lod)
-    const n = items.reduce((t, it) => t + (it.hidden ? 0 : 1), 0)
-    if (n <= cap || !lod || coarsened >= DIAGRAM_COARSEN_MAX) break
-    L *= 2
-    coarsened += 1
+  let trimmed = 0
+  let margin = m.boxH * WINDOW_MARGINS[0]
+  let marks = runPass(input, margin)
+  while (marks.length > cap && trimmed < steps - 1) {
+    trimmed += 1
+    margin = m.boxH * WINDOW_MARGINS[trimmed]
+    marks = runPass(input, margin)
   }
-  let shown = items.filter(it => !it.hidden)
   let truncated = false
-  if (shown.length > cap) {
+  if (marks.length > cap && options.trim !== false) {
     truncated = true
-    const forced = shown.filter(it => it.forced)
-    let room = Math.max(0, cap - forced.length)
-    shown = shown.filter(it => it.forced || room-- > 0)
+    let room = Math.max(0, cap - marks.reduce((t, mk) => t + (mk.onPath ? 1 : 0), 0))
+    marks = marks.filter(mk => mk.onPath || room-- > 0)
   }
-  const { tree } = input
-  // Set back: a node by its own flag; a run when none of its species is on the
-  // list (with the option off nothing is, since every species is listed).
-  const isOff = (it: Item) => (it.run === null ? tree.off[it.node] === 1 : it.lst === 0)
-  const marks: Mark[] = shown.map(it => {
-    const mark: Mark = {
-      kind: it.run === null ? 'node' : 'count',
-      node: it.node,
-      last: it.run === null ? it.node : it.run[it.run.length - 1].node,
-      runLength: it.run === null ? 1 : it.run.length,
-      species: it.sp,
-      depth: it.depth,
-      c: it.c,
-      two: it.two,
-      parentC: it.parent ? it.parent.c : NaN,
-      parentDepth: it.parent ? it.parent.depth : -1,
-      onPath: it.forced,
-      distinct: it.dist,
-      listed: it.lst,
-    }
-    return isOff(it) ? { ...mark, off: true } : mark
-  })
-  const dots: Dot[] = items.filter(it => it.hidden).map(it => {
-    const dot: Dot = { depth: it.depth, c: it.c, parentC: it.parent ? it.parent.c : NaN, parentDepth: it.parent ? it.parent.depth : -1 }
-    return isOff(it) ? { ...dot, off: true } : dot
-  })
-  return { marks, dots, coarsened, truncated, win0: scrollTop - m.boxH / 2, win1: scrollTop + m.boxH - m.headH + m.boxH / 2 }
+  return { marks, trimmed, truncated, win0: scrollTop - margin, win1: scrollTop + m.boxH - m.headH + margin }
 }
 
-/** The underlay's paths (design-spec 9.2, 9.3): edges, the active lineage, and
- *  the dots of runs that have no line; and, beside them, the same three for
- *  set-back marks (family-tree-unseen-branches design-spec 2: dashed lines,
- *  a dashed lineage and hollow dots), empty with the option off. Plane coordinates. */
-export function edgePaths(culled: Culled, m: Metrics): { line: string; path: string; dots: string; lineOff: string; pathOff: string; dotsOff: string } {
+/** The underlay's paths (design-spec 9.2, 9.3): edges and the active lineage;
+ *  and, beside them, the same two for set-back marks (family-tree-unseen-
+ *  branches design-spec 2: dashed lines and a dashed lineage), empty with the
+ *  option off. Plane coordinates. */
+export function edgePaths(culled: Culled, m: Metrics): { line: string; path: string; lineOff: string; pathOff: string } {
   const f = (v: number) => v.toFixed(1)
-  let line = '', path = '', dots = '', lineOff = '', pathOff = '', dotsOff = ''
+  let line = '', path = '', lineOff = '', pathOff = ''
   const L = m.line
   for (const mk of culled.marks) {
     if (Number.isNaN(mk.parentC)) continue
@@ -801,30 +700,16 @@ export function edgePaths(culled: Culled, m: Metrics): { line: string; path: str
     let seg: string
     if (m.outline) {
       const px = xOf(m, mk.parentDepth) + 0.5 * m.rem
-      seg = `M${f(px)},${f(mk.parentC + L / 2 - 3)}V${f(mk.c)}H${f(x1 + (mk.kind === 'node' ? 0 : -3))}`
+      seg = `M${f(px)},${f(mk.parentC + L / 2 - 3)}V${f(mk.c)}H${f(x1)}`
     } else {
       const xe = x1 - 3, x0 = x1 - m.linkW, mx = (x0 + xe) / 2
       seg = `M${f(x0)},${f(mk.parentC)}C${f(mx)},${f(mk.parentC)} ${f(mx)},${f(mk.c)} ${f(xe)},${f(mk.c)}`
     }
-    if (mk.kind === 'node' && mk.onPath) { if (mk.off === true) pathOff += seg; else path += seg }
+    if (mk.onPath) { if (mk.off === true) pathOff += seg; else path += seg }
     else if (mk.off === true) lineOff += seg
     else line += seg
   }
-  for (const d of culled.dots) {
-    const x1 = xOf(m, d.depth)
-    const xe = x1 - 9
-    if (!m.outline && !Number.isNaN(d.parentC)) {
-      const x0 = x1 - m.linkW, mx = (x0 + xe) / 2
-      const seg = `M${f(x0)},${f(d.parentC)}C${f(mx)},${f(d.parentC)} ${f(mx)},${f(d.c)} ${f(xe)},${f(d.c)}`
-      if (d.off === true) lineOff += seg
-      else line += seg
-    }
-    const dx = m.outline ? x1 : xe
-    const dot = `M${f(dx)},${f(d.c)}m-2.5,0a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0`
-    if (d.off === true) dotsOff += dot
-    else dots += dot
-  }
-  return { line, path, dots, lineOff, pathOff, dotsOff }
+  return { line, path, lineOff, pathOff }
 }
 
 // -- Keeping place across the option's change (FR-18; schema 7; D-45, D-58) ----
@@ -845,8 +730,7 @@ interface KeepPlaceInput {
 /**
  * The view and active node after the option's change, computed from the old
  * layout derived again here (never read from the box). Zoom is kept as the
- * fraction of full zoom the view held, `atFit` is cleared unless the new tree's
- * fit is that same pitch, and the existing clamp applies. Case 1: an active
+ * fraction of full zoom the view held, under the floor. Case 1: an active
  * node whose mark was inside the box, still in the tree, holds its distance
  * from the box's top. Case 2: the node at the top of the box holds its offset,
  * a concrete node even at offset zero, so what precedes it in sequence arrives
@@ -855,13 +739,10 @@ interface KeepPlaceInput {
  */
 export function keepPlace({ before, after, index, exp, view, active, m, hasAltFor }: KeepPlaceInput): { view: TreeView; active: number | null } {
   const s0 = assignSlots(before, exp, m.form)
-  const k0 = kOf(view, m, s0.total)
+  const k0 = kOf(view, m)
   const top0 = anchorScrollTop(before, s0, index, view.anchor, k0, m)
   const s1 = assignSlots(after, exp, m.form)
-  const fit1 = kFit(m, s1.total)
-  const atFit = view.atFit && Math.abs(fit1 - k0) < 0.01
-  const zoom = k0 / m.kMax
-  const k1 = atFit ? fit1 : Math.min(m.kMax, Math.max(fit1, zoom * m.kMax))
+  const k1 = k0
   const visH = m.boxH - m.headH
   const a0 = active === null ? -1 : before.byKey.get(active) ?? -1
   // The active node in the new tree, or its nearest ancestor that is there.
@@ -875,7 +756,7 @@ export function keepPlace({ before, after, index, exp, view, active, m, hasAltFo
   const markAt = (tree: DrawnTree, slots: Slots, k: number, top: number, i: number): number | null => {
     if (i < 0 || slots.first[i] < 0) return null
     const c = cullTree({ tree, slots, exp, k, scrollTop: top, m, active: i, hasAlt: m.both ? hasAltFor(tree) : () => false })
-    const mk = c.marks.find(x => x.kind === 'node' && x.node === i)
+    const mk = c.marks.find(x => x.node === i)
     return mk === undefined ? null : mk.c
   }
   let top1: number
@@ -903,7 +784,7 @@ export function keepPlace({ before, after, index, exp, view, active, m, hasAltFo
   }
   const maxTop = Math.max(0, m.headH + planeHeight(m, s1.total, k1) - m.boxH)
   top1 = Math.min(maxTop, Math.max(0, top1))
-  return { view: { zoom: k1 / m.kMax, atFit, anchor: captureAnchor(after, s1, top1, k1, m) }, active: nextActive }
+  return { view: { zoom: k1 / m.kMax, anchor: captureAnchor(after, s1, top1, k1, m) }, active: nextActive }
 }
 
 // -- The keyboard (11.6; design-spec 9.8) ------------------------------------------------

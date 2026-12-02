@@ -27,8 +27,7 @@ function corpus(): string[] {
     for (const k of KINDS) out.push(copy.itemsLabel(k, n))
     out.push(copy.familyRowLabel('Ducks', n, n + 2, [n, n, n], [n, n, n]))
     out.push(`${copy.stillName(n, n, n)}.`)
-    // Slice B: the tree's counts and figures, and the readout's lines.
-    for (const lv of ['order', 'family', 'genus', 'species'] as const) out.push(copy.countText(lv, n, n + 5))
+    // Slice B: the tree's figures, and the readout's lines.
     for (const lv of ['order', 'family', 'genus'] as const) out.push(`${copy.nodeFigures(lv, n, n + 3)}.`)
     const ss = copy.speciesSeenParts(n)
     out.push(ss.n + ss.rest)
@@ -36,7 +35,6 @@ function corpus(): string[] {
     for (const k of KINDS) { const kr = copy.kindRowParts(k, n, n); out.push(kr.n + kr.rest + (kr.items ?? '')) }
     // Show the rest of the tree (family-tree-unseen-branches Content Notes).
     out.push(copy.genusOnList(n))
-    for (const lv of ['order', 'family', 'genus', 'species'] as const) { const c = copy.countOnListParts(lv, n, n, n + 5); out.push(c.before + c.seen + c.after) }
     out.push(copy.familyRowLabel('Ducks', n, n + 2, null, null, true))
     out.push(`${copy.stillName(n, n, n, true)}.`)
   }
@@ -54,8 +52,6 @@ describe('Show the rest of the tree\'s strings (family-tree-unseen-branches Cont
     expect(copy.expandAllLimit(false)).toBe('Expand all needs newer system or browser software while Show the rest of the tree is on. Open one family at a time, or use Find.')
     expect(copy.genusOnList(3)).toBe('3 on this list')
     expect(copy.genusOnList(0)).toBe('Not on this list')
-    const c = copy.countOnListParts('family', 2, 1, 31)
-    expect(c.before + c.seen + c.after).toBe('2 families \u00b7 1 of 31 species')
     expect(copy.stillName(9, 2, 1, true)).toBe('Your family tree: 9 species in 2 families and 1 order, shown with the rest of the tree')
     expect(copy.stillName(9, 2, 1)).toBe('Your family tree: 9 species in 2 families and 1 order')
   })
@@ -85,6 +81,19 @@ describe('the content (the PRD\'s and the design spec\'s sentences, verbatim)', 
     expect(copy.notPlacedLine(1)).toBe('1 species is not placed on the tree.')
     expect(copy.notPlacedLine(1204)).toBe('1,204 species are not placed on the tree.')
     expect(copy.headlineSentence(1, 1, 1)).toBe('1 species in 1 family and 1 order.')
+  })
+  it('the always-readable tree\'s strings, exactly, and the removed ones in no export (design-spec 9.9)', () => {
+    expect(copy.FIT).toBe('Fit')
+    expect(copy.FIT_LABEL).toBe('Fit the tree to the box')
+    expect(copy.HINT_REST).toBe('Drag to move. Pinch, or hold Ctrl or Command and scroll, to zoom.')
+    expect([0.45, 0.5, 0.6923, 0.7857, 1].map(copy.zoomPercent)).toEqual(['45%', '50%', '69%', '79%', '100%'])
+    const exported = copy as Record<string, unknown>
+    for (const name of ['COUNT_TITLE', 'HINT_COUNTS', 'countText', 'countOnListParts']) expect(name in exported, name).toBe(false)
+    const strings = Object.values(exported).filter((v): v is string => typeof v === 'string')
+    expect(strings.length).toBeGreaterThan(30)
+    for (const text of strings) {
+      for (const gone of ['Zoom in to this part of the tree', 'shows as a count', 'press a count', 'Fit the whole tree']) expect(text, gone).not.toContain(gone)
+    }
   })
   it('the media scoping note takes only the clause that applies', () => {
     const join = (p: ReturnType<typeof copy.mediaScopeParts>) => p === null ? null : p.before + (p.region ?? '') + p.middle + (p.year ?? '') + p.after
@@ -120,7 +129,6 @@ describe('the rules over the generated corpus (QA-85)', () => {
   })
   it('the media words take the serial comma and read whole at every combination', () => {
     expect([0, 1, 3, 7].map(copy.mediaWords)).toEqual(['No media', 'Photo', 'Photo and audio', 'Photo, audio, and video'])
-    expect(copy.countText('genus', 1, 4)).toBe('1 genus \u00b7 4 species')
     expect(copy.worldShareParts(1, 1, 'families').rest).toBe(' of 1 world family')
   })
   it('a nonzero share never reads as a bare 0%', () => {

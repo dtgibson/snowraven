@@ -17,7 +17,17 @@
 // form, Names, text scale or model) keeps the place with no extra state and
 // never scrolls to the active node. The explicit moves that may scroll are the
 // handlers below: a keyboard move, find, the readout's lineage, a press on a
-// node or a count, Fit, Reset, Expand all, Collapse all, Focus.
+// node, Fit, Reset, Expand all, Collapse all, Focus.
+//
+// ALWAYS READABLE (family-tree-unseen-branches design-spec 9, D-112). Every
+// frame's pitch is derived in ONE place, `kOf(view, m)` (or the still's own
+// view), and both hold it between one line per row and full zoom, so nothing a
+// handler writes and nothing a kept view holds is ever drawn smaller and then
+// corrected. The handlers that write a pitch (`zoomBy`, `fit`, `setAll`,
+// `reset`, `toggle`, `select`, `focusBranch`, `show`) all go through `place`,
+// which holds it again before the next handler reads it. No run of rows is
+// folded into a count or a dot: every mark is a named tree item. Fit closes
+// levels (`fitPlan`), and its disabled state reads the same plan it performs.
 //
 // ONE TAB STOP (11.6). The box is `role="tree"` with the single literal
 // tabIndex, every handler and `aria-activedescendant`; tree items carry no
@@ -31,9 +41,9 @@
 //
 // SHOW THE REST OF THE TREE (family-tree-unseen-branches schema 7; design-spec
 // 2 to 4). A set-back node (an off-list species, or a branch with nothing on
-// the list) and a count whose whole run is set back carry `is-off`, read from
-// the drawn tree's flags only; their edges, lineage and dots are dashed paths
-// of their own. Turning the option on or off is a RELAYOUT, never an arrival:
+// the list) carries `is-off`, read from the drawn tree's flags only; its edge
+// and lineage are dashed paths of their own. Turning the option on or off is a
+// RELAYOUT, never an arrival:
 // the zoom fraction and the expansion are kept, and place is kept by one rule
 // with two cases (FR-18): an active node inside the box holds its place there,
 // otherwise the node at the top of the box holds with its offset, at the very
@@ -53,16 +63,16 @@ import { familyNames, genusNames, nameOf, orderNames, namingWords, type Level, t
 import { bowFamilyHref } from '../../lib/familyTreeLinks'
 import {
   NO_EXPANSION, ZOOM_STEP, keepPlace, stillView,
-  anchorScrollTop, arrivalExpansion, assignSlots, buildDrawnTree, centeredScroll, childrenOf, cullTree, edgePaths,
-  focusK, fullExpansion, isOpen, kFit, kOf, keyAction, metricsFor, nodeKey, planeHeight, selectionScroll, setSizeOf, toggled,
+  anchorScrollTop, arrivalExpansion, assignSlots, buildDrawnTree, centeredScroll, childrenOf, clampK, cullTree, edgePaths,
+  fitPlan, focusPlacement, fullExpansion, isFitted, isOpen, kOf, keyAction, metricsFor, nodeKey, planeHeight, selectionScroll, setSizeOf, toggled,
   viewOf, widthOf, withAncestorsOpen, xOf, zoomTo,
   type DrawnTree, type Expansion, type Metrics, type Placement, type Slots, type TreeLevel, type TreeView,
 } from '../../lib/familyTreeLayout'
 import {
-  BOW_LINK_TEXT, COLLAPSE, COLLAPSE_ALL, COLUMN_HEADS, COUNT_TITLE, EXPAND, EXPAND_ALL, FIT, FIT_LABEL, FOCUS,
-  HINT_COUNTS, HINT_REST, KIND_COPY, KIND_KEYS, LEVEL_WORDS, NOTHING_SELECTED, NOTHING_SENTENCE, NOT_ON_LIST_LABEL, OFF_LIST_SUFFIX,
+  BOW_LINK_TEXT, COLLAPSE, COLLAPSE_ALL, COLUMN_HEADS, EXPAND, EXPAND_ALL, FIT, FIT_LABEL, FOCUS,
+  HINT_REST, KIND_COPY, KIND_KEYS, LEVEL_WORDS, NOTHING_SELECTED, NOTHING_SENTENCE, NOT_ON_LIST_LABEL, OFF_LIST_SUFFIX,
   READOUT_LABEL, RESET, RESET_LABEL, SEEN_WORLD, TREE_DESCRIPTION, TREE_LABEL, ZOOM_IN, ZOOM_OUT,
-  barWidth, bowLinkLabel, countOnListParts, countText, formatCount, kindRowParts, mediaWords, nodeFigures, share, speciesSeenParts,
+  barWidth, bowLinkLabel, formatCount, kindRowParts, mediaWords, nodeFigures, share, speciesSeenParts,
   worldShareParts, zoomPercent,
 } from '../../lib/familyTreeCopy'
 
@@ -82,7 +92,7 @@ export interface TreeSession {
 }
 
 export interface DiagramApi {
-  /** A find reveal (FR-66): open the ancestors, make it active, zoom to a line per leaf, center it, focus the tree.
+  /** A find reveal (FR-66): open the ancestors, make it active, center it at the zoom the view holds, focus the tree.
    *  `madeFor` is the model the result was found in; a request for another model is dropped. */
   reveal(level: TreeLevel, ref: number, madeFor: FamilyModel): void
 }
@@ -193,9 +203,11 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
   const both = names === 'both'
   const m = useMemo(() => (size === null ? null : metricsFor({ rem: size.rem, boxW: size.w, boxH: size.h, both, stillTier, still })), [size, both, stillTier, still])
 
-  // A change that removes the active node from the model clears it and fits
-  // (schema 11.5); the option's own change is a relayout that keeps place
-  // (FR-18). State adjusted while rendering, never in an effect.
+  // A change that removes the active node from the model clears it and keeps
+  // the zoom; the place falls back by the anchor rule (the nearest drawn
+  // ancestor, then the top) and it never fits (design-spec 9.4). The option's
+  // own change is a relayout that keeps place (FR-18). State adjusted while
+  // rendering, never in an effect.
   const [prevTree, setPrevTree] = useState(tree)
   if (prevTree !== tree) {
     setPrevTree(tree)
@@ -203,27 +215,36 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
       const next = keepPlace({ before: prevTree, after: tree, index, exp: exp ?? arrivalExpansion(prevTree, m.form), view, active, m, hasAltFor: t => i => hasAltIn(t, index, i) })
       setActive(next.active)
       setView(next.view)
-    } else if (active !== null && !tree.byKey.has(active)) {
-      setActive(null)
-      setView(v => ({ ...v, atFit: true, anchor: null }))
-    }
+    } else if (active !== null && !tree.byKey.has(active)) setActive(null)
   }
   const form = m !== null ? m.form : null
   const effExp = useMemo(() => exp ?? (form !== null ? arrivalExpansion(tree, form) : NO_EXPANSION), [exp, form, tree])
-  const slots = useMemo(() => (m === null ? null : assignSlots(tree, effExp, m.form)), [tree, effExp, m])
+  // The still (schema 11.10; design-spec 9.6) is the model's orders alone, one
+  // line each from the top. It reads nothing of the tab's expansion, view or
+  // selection, and it is never written to the view.
+  const stillV = useMemo(() => (still && m !== null ? stillView(tree, m) : null), [still, tree, m])
+  const drawnExp = stillV !== null ? stillV.exp : effExp
+  const slots = useMemo(() => (m === null ? null : stillV !== null ? stillV.slots : assignSlots(tree, effExp, m.form)), [tree, effExp, m, stillV])
   const activeNode = active !== null ? tree.byKey.get(active) ?? -1 : -1
-  // The still's view is derived and never written to the view (schema 11.10).
-  const stillV = still && m !== null && slots !== null ? stillView(tree, slots, m) : null
-  const k = stillV !== null ? stillV.k : m !== null && slots !== null ? kOf(view, m, slots.total) : 0
+  /** The node drawn as active: none in the still, which is an inert picture. */
+  const shownActive = stillV !== null ? -1 : activeNode
+  // THE ONE PLACE A FRAME'S PITCH COMES FROM. `kOf` holds a kept view between
+  // one line per row and full zoom, and the still is at one line, so no frame
+  // is drawn under the floor whatever the view holds (design-spec 9.7).
+  const k = stillV !== null ? stillV.k : m !== null ? kOf(view, m) : 0
   const top = stillV !== null ? 0 : m !== null && slots !== null ? anchorScrollTop(tree, slots, index, view.anchor, k, m) : 0
+  // What Fit would do now (design-spec 9.2): the control performs this plan and
+  // is disabled exactly when the tree already is this plan, at its top.
+  const plan = useMemo(() => (m === null || still ? null : fitPlan(tree, m)), [tree, m, still])
+  const fitDone = plan !== null && slots !== null && isFitted(plan, slots, k, top)
 
   const hasAlt = useCallback((i: number) => {
     const n = namesOfNode(tree, index, i)
     return nameOf(LEVELS[tree.level[i]], n.common, n.scientific, 'both').alt !== null
   }, [tree, index])
   const culled = useMemo(
-    () => (m !== null && slots !== null ? cullTree({ tree, slots, exp: effExp, k, scrollTop: top, m, active: activeNode, hasAlt: both ? hasAlt : () => false }) : null),
-    [tree, slots, effExp, k, top, m, activeNode, hasAlt, both])
+    () => (m !== null && slots !== null ? cullTree({ tree, slots, exp: drawnExp, k, scrollTop: top, m, active: shownActive, hasAlt: both ? hasAlt : () => false }) : null),
+    [tree, slots, drawnExp, k, top, m, shownActive, hasAlt, both])
 
   // -- Measurement: the box and a 1rem probe, observed (no setState in an effect body).
   useEffect(() => {
@@ -273,10 +294,13 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     const el = boxRef.current
     return L.dirty || el === null ? L.top : el.scrollTop
   }
+  /** The one writer of the view from a handler. The pitch is held to the floor
+   *  here too, so the next handler reads what the next frame will draw. */
   const place = (slotsNext: Slots, p: Placement) => {
     const L = live.current!
-    const v = viewOf(L.tree, slotsNext, p, L.m)
-    L.view = v; L.k = p.k; L.top = p.scrollTop; L.slots = slotsNext; L.dirty = true
+    const k2 = clampK(p.k, L.m)
+    const v = viewOf(L.tree, slotsNext, { k: k2, scrollTop: p.scrollTop }, L.m)
+    L.view = v; L.k = k2; L.top = p.scrollTop; L.slots = slotsNext; L.dirty = true
     setView(v)
   }
   const zoomBy = (factor: number, anchorY: number | null) => {
@@ -284,19 +308,28 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     if (L === null) return
     place(L.slots, zoomTo(L.k * factor, anchorY, L.k, curTop(), L.m, L.slots.total))
   }
+  /** Fit (design-spec 9.2): the tree opened to the deepest level whose rows fit
+   *  the box at a line each, from the top. The selection is kept and not
+   *  shown, as Collapse all keeps it; the sideways scroll is left where it is.
+   *  A no-op while the tree already is the plan: the control's disabled state
+   *  and this guard read the one predicate, here over the latest placement. */
   const fit = () => {
     const L = live.current
-    if (L === null) return
-    place(L.slots, { k: kFit(L.m, L.slots.total), scrollTop: 0, atFit: true })
+    if (L === null || plan === null || isFitted(plan, L.slots, L.k, curTop())) return
+    L.exp = plan.exp
+    setExp(plan.exp)
+    setFresh(new Set())
+    place(plan.slots, { k: plan.k, scrollTop: 0 })
   }
-  const setAll = (next: Expansion, atFit: boolean) => {
+  /** Expand all and Collapse all: at full zoom, from the top (FR-46, D-99). */
+  const setAll = (next: Expansion) => {
     const L = live.current
     if (L === null) return
     const s2 = assignSlots(L.tree, next, L.m.form)
     L.exp = next
     setExp(next)
     setFresh(new Set())
-    place(s2, { k: atFit ? kFit(L.m, s2.total) : L.m.kMax, scrollTop: 0, atFit })
+    place(s2, { k: L.m.kMax, scrollTop: 0 })
   }
   const reset = () => {
     const L = live.current
@@ -308,8 +341,10 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     setActive(null)
     setFresh(new Set())
     if (boxRef.current !== null) boxRef.current.scrollLeft = 0
-    place(s2, { k: L.m.kMax, scrollTop: 0, atFit: false })
+    place(s2, { k: L.m.kMax, scrollTop: 0 })
   }
+  /** A branch opened or closed: the pitch is kept and the pressed row stays
+   *  where it is, so the rows it adds or removes are drawn from it (9.1). */
   const toggle = (i: number) => {
     const L = live.current
     if (L === null || L.tree.level[i] === 3) return
@@ -317,13 +352,10 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     const opening = !isOpen(L.tree, L.exp, i)
     const next = toggled(L.tree, L.exp, i)
     const s2 = assignSlots(L.tree, next, L.m.form)
-    const lo2 = kFit(L.m, s2.total)
-    let k2: number, atFit: boolean
-    if (L.view.atFit && L.k < L.m.line) { k2 = lo2; atFit = true } else { k2 = Math.min(L.m.kMax, Math.max(lo2, L.k)); atFit = k2 === lo2 }
     L.exp = next
     setExp(next)
     setFresh(opening ? new Set(childrenOf(L.tree, i)) : new Set())
-    place(s2, { k: k2, scrollTop: Math.max(0, L.m.padTop + s2.first[i] * k2 - before), atFit })
+    place(s2, { k: L.k, scrollTop: Math.max(0, L.m.padTop + s2.first[i] * L.k - before) })
   }
   const nudgeX = (i: number) => {
     const L = live.current
@@ -338,16 +370,15 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     setActive(nodeKey(L.tree.level[i] as TreeLevel, L.tree.ref[i]))
     L.active = i
     const t = selectionScroll(L.slots, i, L.k, curTop(), L.m, least)
-    if (Math.abs(t - curTop()) > 0.5) place(L.slots, { k: L.k, scrollTop: t, atFit: L.view.atFit })
+    if (Math.abs(t - curTop()) > 0.5) place(L.slots, { k: L.k, scrollTop: t })
     if (!least) nudgeX(i)
   }
-  const focusSpan = (firstNode: number, lastNode: number) => {
+  /** Focus (design-spec 9.4): the branch's rows at the pitch that fills the box,
+   *  never under a line; centered when they fit, from its first row when not. */
+  const focusBranch = (i: number) => {
     const L = live.current
-    if (L === null) return
-    const a = L.slots.first[firstNode]
-    const span = L.slots.first[lastNode] + L.slots.count[lastNode] - a
-    const k2 = focusK(span, L.m, L.slots.total)
-    place(L.slots, { k: k2, scrollTop: centeredScroll(a, span, k2, L.m, L.slots.total), atFit: k2 === kFit(L.m, L.slots.total) })
+    if (L === null || L.slots.first[i] < 0) return
+    place(L.slots, focusPlacement(L.slots.first[i], L.slots.count[i], L.m, L.slots.total))
   }
   /** The box is laid out at the size the metrics were measured at. */
   const measured = (el: HTMLElement) => size !== null && el.clientWidth === size.w && el.clientHeight === size.h
@@ -359,9 +390,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     setExp(next)
     setActive(nodeKey(level, ref))
     const s2 = assignSlots(L.tree, next, L.m.form)
-    const lo2 = kFit(L.m, s2.total)
-    const k2 = Math.min(L.m.kMax, Math.max(lo2, L.k, L.m.line))
-    place(s2, { k: k2, scrollTop: centeredScroll(s2.first[i], s2.count[i], k2, L.m, s2.total), atFit: k2 === lo2 })
+    place(s2, { k: L.k, scrollTop: centeredScroll(s2.first[i], s2.count[i], L.k, L.m, s2.total) })
     nudgeX(i)
     boxRef.current?.focus({ preventScroll: true })
   }
@@ -404,7 +433,6 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     const el = target.closest('[data-n]')
     if (el === null || !host.contains(el)) return
     const i = Number(el.getAttribute('data-n'))
-    if (el.hasAttribute('data-last')) { focusSpan(i, Number(el.getAttribute('data-last'))); return }
     const onTwisty = target.closest('[data-tw]') !== null
     const hasKids = L.tree.level[i] < 3 && L.tree.childCount[i] > 0
     if (hasKids && (onTwisty || L.active === i)) { setActive(nodeKey(L.tree.level[i] as TreeLevel, L.tree.ref[i])); toggle(i) }
@@ -430,7 +458,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
         const t = el.scrollTop
         if (Math.abs(t - L.top) <= 0.5) return
         L.top = t
-        const a = viewOf(L.tree, L.slots, { k: L.k, scrollTop: t, atFit: L.view.atFit }, L.m)
+        const a = viewOf(L.tree, L.slots, { k: L.k, scrollTop: t }, L.m)
         setView(v => ({ ...v, anchor: a.anchor }))
         setFresh(f => (f.size === 0 ? f : new Set()))
       })
@@ -527,8 +555,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
   }
 
   const planeH = planeHeight(m, slots.total, k)
-  const lo = kFit(m, slots.total)
-  const atFitNow = k <= lo + 0.01
+  const atFloorNow = k <= m.line + 0.01
   const atMaxNow = k >= m.kMax - 0.01
   const paths = edgePaths(culled, m)
   const svgTop = Math.max(0, culled.win0)
@@ -546,30 +573,11 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     const lv = tree.level[mk.node]
     const x = xOf(m, mk.depth)
     const w = widthOf(m, mk.depth)
-    if (mk.kind === 'count') {
-      const style: CSSProperties = { left: x, top: mk.c - m.line / 2 + 2, height: m.line - 4, maxWidth: w }
-      // With the option on a count says how many of its species are on the
-      // list (FR-08, D-47); with it off it reads as in 1.0.77.
-      const parts = tree.offList ? countOnListParts(LEVELS[lv], mk.runLength, mk.listed, mk.distinct) : null
-      return (
-        <div
-          key={`c${mk.node}:${mk.runLength}`}
-          className={`sr-ft-bundle${fresh.has(mk.node) ? ' is-new' : ''}${mk.off === true ? ' is-off' : ''}`}
-          role="presentation"
-          title={COUNT_TITLE}
-          data-n={mk.node}
-          data-last={mk.last}
-          style={style}
-        >
-          {parts === null ? countText(LEVELS[lv], mk.runLength, mk.species) : <>{parts.before}<b>{parts.seen}</b>{parts.after}</>}
-        </div>
-      )
-    }
     const i = mk.node
     const nm = namesOfNode(tree, index, i)
     const naming = nameOf(LEVELS[lv], nm.common, nm.scientific, names)
-    const open = isOpen(tree, effExp, i)
-    const isActive = i === activeNode
+    const open = isOpen(tree, drawnExp, i)
+    const isActive = i === shownActive
     const H = mk.two ? m.twoLine : m.line
     const leaf = tree.leaves[i]
     const setBack = tree.off[i] === 1
@@ -620,8 +628,9 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
       <span className="sr-ft-toolgroup">
         {/* At its limit a zoom tool is aria-disabled, never natively disabled:
             it stays focusable and a press is a no-op, so pressing it to its
-            limit by keyboard leaves focus on it (D-38(b), QA-80). */}
-        <Button type="button" className="sr-ft-tool sr-ft-tool--icon sr-touch-target" aria-label={ZOOM_OUT} aria-disabled={atFitNow} onClick={() => { if (!atFitNow) zoomBy(1 / ZOOM_STEP, null) }}>
+            limit by keyboard leaves focus on it (D-38(b), QA-80). Zoom out's
+            limit is one line per row; Fit's is the tree already fitted. */}
+        <Button type="button" className="sr-ft-tool sr-ft-tool--icon sr-touch-target" aria-label={ZOOM_OUT} aria-disabled={atFloorNow} onClick={() => { if (!atFloorNow) zoomBy(1 / ZOOM_STEP, null) }}>
           <ZoomOut size={15} strokeWidth={2.2} className="sr-ft-tool-glyph" aria-hidden="true" />
           <span className="cap">{ZOOM_OUT}</span>
         </Button>
@@ -630,7 +639,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
           <ZoomIn size={15} strokeWidth={2.2} className="sr-ft-tool-glyph" aria-hidden="true" />
           <span className="cap">{ZOOM_IN}</span>
         </Button>
-        <Button type="button" className="sr-ft-tool sr-touch-target" aria-label={FIT_LABEL} aria-disabled={atFitNow && top < 1} onClick={() => { if (!(atFitNow && top < 1)) fit() }}>
+        <Button type="button" className="sr-ft-tool sr-touch-target" aria-label={FIT_LABEL} aria-disabled={fitDone} onClick={fit}>
           <Scan size={14} strokeWidth={2.2} className="sr-ft-tool-glyph" aria-hidden="true" />
           <span className="t">{FIT}</span>
           <span className="cap">{FIT}</span>
@@ -639,14 +648,13 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
       {/* Named explicitly: the visible word is the long label or the short
           caption by tier, and the name stays the same at every width. Expand
           all lands where Collapse all does, at full zoom from the top, the
-          selection kept (FR-46, D-99): at the fit a fully open tree has no
-          room to draw a branch's children, so the next press drew nothing. */}
-      <Button type="button" className="sr-ft-tool sr-touch-target" aria-label={EXPAND_ALL} onClick={() => setAll(fullExpansion(tree), false)}>
+          selection kept (FR-46, D-99). */}
+      <Button type="button" className="sr-ft-tool sr-touch-target" aria-label={EXPAND_ALL} onClick={() => setAll(fullExpansion(tree))}>
         <ChevronsUpDown size={14} strokeWidth={2.2} className="sr-ft-tool-glyph" aria-hidden="true" />
         <span className="t">{EXPAND_ALL}</span>
         <span className="cap">{EXPAND}</span>
       </Button>
-      <Button type="button" className="sr-ft-tool sr-touch-target" aria-label={COLLAPSE_ALL} onClick={() => setAll(NO_EXPANSION, false)}>
+      <Button type="button" className="sr-ft-tool sr-touch-target" aria-label={COLLAPSE_ALL} onClick={() => setAll(NO_EXPANSION)}>
         <ChevronsDownUp size={14} strokeWidth={2.2} className="sr-ft-tool-glyph" aria-hidden="true" />
         <span className="t">{COLLAPSE_ALL}</span>
         <span className="cap">{COLLAPSE}</span>
@@ -681,7 +689,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
           aria-label={TREE_LABEL}
           aria-describedby={still ? undefined : descId}
           inert={still}
-          aria-activedescendant={!still && activeNode >= 0 && culled.marks.some(x => x.kind === 'node' && x.node === activeNode) ? `${uid}-n-${activeNode}` : undefined}
+          aria-activedescendant={!still && activeNode >= 0 && culled.marks.some(x => x.node === activeNode) ? `${uid}-n-${activeNode}` : undefined}
           tabIndex={still ? undefined : 0}
           onKeyDown={still ? undefined : e => {
             const L = live.current
@@ -747,13 +755,11 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
               </>
             ) : null}
             <svg className="sr-ft-edges" aria-hidden="true" width={m.planeW} height={svgH} viewBox={`0 ${svgTop} ${m.planeW} ${svgH}`} style={{ top: svgTop }}>
-              <path className="e-dot" d={paths.dots} />
               <path className="e-line" d={paths.line} />
               <path className="e-path" d={paths.path} />
-              {/* Set-back marks' edges, dots and lineage, dashed (design-spec 2). */}
+              {/* Set-back marks' edges and lineage, dashed (design-spec 2). */}
               {tree.offList ? (
                 <>
-                  <path className="e-dot-off" d={paths.dotsOff} />
                   <path className="e-line-off" d={paths.lineOff} />
                   <path className="e-path-off" d={paths.pathOff} />
                 </>
@@ -772,12 +778,11 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
         famOf={famOf}
         mediaShown={mediaShown}
         open={activeNode >= 0 && isOpen(tree, effExp, activeNode)}
-        hint={k < m.line - 0.01 ? HINT_COUNTS : HINT_REST}
         codeFor={codeFor}
         onOpenSpecies={onOpenSpecies}
         onSelect={i => { select(i, false); boxRef.current?.focus({ preventScroll: true }) }}
         onToggle={toggle}
-        onFocusSpan={i => focusSpan(i, i)}
+        onFocusBranch={focusBranch}
       />}
     </div>
   )
@@ -791,17 +796,16 @@ interface ReadoutProps {
   famOf: { fam: Map<number, FamilyNode>; ord: Map<number, OrderNode> }
   mediaShown: boolean
   open: boolean
-  hint: string
   codeFor: (name: string) => string | undefined
   onOpenSpecies?: (commonName: string) => void
   onSelect: (i: number) => void
   onToggle: (i: number) => void
-  onFocusSpan: (i: number) => void
+  onFocusBranch: (i: number) => void
 }
 
 /** The readout (design-spec 9.9): a region named "Selected" after the box,
  *  rendered from first paint, no live semantics. */
-function Readout({ refEl, tree, index, node, famOf, mediaShown, open, hint, codeFor, onOpenSpecies, onSelect, onToggle, onFocusSpan }: ReadoutProps) {
+function Readout({ refEl, tree, index, node, famOf, mediaShown, open, codeFor, onOpenSpecies, onSelect, onToggle, onFocusBranch }: ReadoutProps) {
   const eyebrow = (t: string) => <p className="sr-ft-eyebrow">{t}</p>
   const anc = (label: string, i: number) => {
     const n = namesOfNode(tree, index, i)
@@ -836,7 +840,7 @@ function Readout({ refEl, tree, index, node, famOf, mediaShown, open, hint, code
         {open ? <ChevronsDownUp size={14} strokeWidth={2.2} className="sr-ft-tool-glyph" aria-hidden="true" /> : <ChevronsUpDown size={14} strokeWidth={2.2} className="sr-ft-tool-glyph" aria-hidden="true" />}
         <span className="t">{open ? COLLAPSE : EXPAND}</span>
       </Button>
-      <Button type="button" className="sr-ft-tool sr-touch-target" onClick={() => onFocusSpan(i)}>
+      <Button type="button" className="sr-ft-tool sr-touch-target" onClick={() => onFocusBranch(i)}>
         <Focus size={14} strokeWidth={2.2} className="sr-ft-tool-glyph" aria-hidden="true" />
         <span className="t">{FOCUS}</span>
       </Button>
@@ -862,7 +866,7 @@ function Readout({ refEl, tree, index, node, famOf, mediaShown, open, hint, code
     body = (
       <>
         <div><div className="ro-id">{eyebrow(NOTHING_SELECTED)}<p className="sr-ft-ro-rest">{NOTHING_SENTENCE}</p></div></div>
-        <div><p className="sr-ft-ro-rest ro-detail">{hint}</p></div>
+        <div><p className="sr-ft-ro-rest ro-detail">{HINT_REST}</p></div>
       </>
     )
   } else {
