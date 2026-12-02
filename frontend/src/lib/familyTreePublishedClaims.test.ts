@@ -99,23 +99,25 @@ describe('the controls the passage names are the controls the tab draws', () => 
     const s = sentenceWith('In the tree', `**${EXPAND_ALL}**`, `**${COLLAPSE_ALL}**`)
     expect(s).toContain('from its top at full size')
   })
-  it('which controls keep the selection is said by name, Reset apart, with where the keys start when its branch has closed (security I-3)', () => {
+  it('which controls keep the selection is said by name, Reset apart, and where it goes when a level closes over it (D-114)', () => {
     // "All three" once followed a sentence that named four controls, Reset among them, which clears the selection.
-    const s = sentenceWith('**Fit**', `**${EXPAND_ALL}**`, `**${COLLAPSE_ALL}**`, 'each keep what you have selected')
-    expect(s).toContain('**Reset** clears it')
-    expect(s).toContain('the arrow keys start from that closed branch')
+    const keep = sentenceWith('**Reset** clears your selection', '**Fit**', `**${EXPAND_ALL}**`, `**${COLLAPSE_ALL}**`)
+    expect(keep).toContain('keep it')
     expect(HELP).not.toContain('all three keep')
+    sentenceWith('When a level closes over your selection', 'the selection moves to the branch still shown')
     // Held to the tree: Reset is the one control of the four that drops the
-    // selection, and a key starts from the nearest ancestor with a row.
+    // selection, and the selection is settled at one place, where the rows are
+    // laid out, by the nearest ancestor that has a row.
     const src = readFileSync(new URL('../components/familyTree/FamilyTreeDiagram.tsx', import.meta.url), 'utf8')
-    const body = (name: string) => { const a = src.indexOf(`  const ${name} = (`); return src.slice(a, src.indexOf('\n  }\n', a)) }
+    const body = (name: string) => { const at = src.indexOf(`  const ${name} = (`); return src.slice(at, src.indexOf('\n  }\n', at)) }
     expect(body('reset')).toContain('setActive(null)')
     for (const name of ['fit', 'setAll']) {
       expect(body(name), name).not.toBe('')
       expect(body(name), name).not.toContain('setActive(')
     }
+    expect(src.split('drawnAncestor(tree, slots, storedNode)').length - 1).toBe(1)
     const layoutSrc = readFileSync(new URL('./familyTreeLayout.ts', import.meta.url), 'utf8')
-    expect(layoutSrc).toContain('while (from >= 0 && slots.first[from] < 0) from = tree.parent[from]')
+    expect(layoutSrc).toContain('while (n >= 0 && slots.first[n] < 0) n = tree.parent[n]')
   })
   // The always-readable tree (family-tree-unseen-branches design-spec 9, D-112).
   // Each sentence is read first, so deleting it is red, and then held to the
@@ -313,9 +315,8 @@ describe('the Family Tree\'s keyboard model, in ACCESSIBILITY.md', () => {
     for (const keys of ['Up and Down', 'Home and End', 'Right opens a closed branch', 'Left moves to the branch above', 'Enter or Space', 'plus and minus zoom in and out, and zero does what **Fit** does']) {
       expect(para, keys).toContain(keys)
     }
-    // A selection whose branch has closed (security I-3): the statement says where the keys start.
-    expect(para).toContain('the keys then start from that closed branch')
-    expect(para).toContain('Left selects it, and Right opens it')
+    // A selection whose branch has closed (D-114): the statement says where it goes.
+    expect(para).toContain('the selection moves to that branch, so the selected item is always one the tree draws')
     expect(para).toContain(`a region named "${READOUT_LABEL}"`)
     expect(para).toContain('it is not a live region')
     expect(para).toContain(`**${OPEN_TREE_LABEL}**`)

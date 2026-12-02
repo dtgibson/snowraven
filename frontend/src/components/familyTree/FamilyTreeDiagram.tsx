@@ -80,8 +80,8 @@ import { bowFamilyHref } from '../../lib/familyTreeLinks'
 import {
   NO_EXPANSION, ZOOM_STEP, keepPlace, stillView,
   anchorScrollTop, arrivalExpansion, assignSlots, buildDrawnTree, centeredScroll, childrenOf, clampK, cullTree, edgePaths,
-  fitPlan, focusPlacement, fullExpansion, isFitted, isOpen, kOf, keyAction, metricsFor, nodeKey, planeHeight, selectionScroll, setSizeOf, toggled,
-  viewOf, widthOf, withAncestorsOpen, xOf, zoomTo,
+  drawnAncestor, fitPlan, focusPlacement, fullExpansion, isFitted, isOpen, kOf, keyAction, metricsFor, nodeKey, planeHeight, selectionScroll, setSizeOf, toggled,
+  viewOf, widthOf, withAncestorsOpen, xOf, zoomFigure, zoomTo,
   type DrawnTree, type Expansion, type Metrics, type Placement, type Slots, type TreeLevel, type TreeView,
 } from '../../lib/familyTreeLayout'
 import {
@@ -245,7 +245,16 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
   const stillV = useMemo(() => (still && m !== null ? stillView(tree, m) : null), [still, tree, m])
   const drawnExp = stillV !== null ? stillV.exp : effExp
   const slots = useMemo(() => (m === null ? null : stillV !== null ? stillV.slots : assignSlots(tree, effExp, m.form)), [tree, effExp, m, stillV])
-  const activeNode = active !== null ? tree.byKey.get(active) ?? -1 : -1
+  // THE ONE PLACE THE SELECTION IS SETTLED (D-114). Every change to what is
+  // open reaches the screen through `slots` (Fit, the zero key, Collapse all,
+  // Reset, a press on a branch, a new model, the form), so a selection whose
+  // level has closed is moved here, once, to the branch still shown; no handler
+  // does it for itself and none can forget to. State adjusted while rendering,
+  // as the model change above is. The still is skipped: it is a picture of the
+  // orders that reads nothing of the selection, which is kept for full screen.
+  const storedNode = active !== null ? tree.byKey.get(active) ?? -1 : -1
+  const activeNode = storedNode >= 0 && slots !== null && stillV === null ? drawnAncestor(tree, slots, storedNode) : storedNode
+  if (activeNode !== storedNode) setActive(activeNode >= 0 ? nodeKey(tree.level[activeNode] as TreeLevel, tree.ref[activeNode]) : null)
   /** The node drawn as active: none in the still, which is an inert picture. */
   const shownActive = stillV !== null ? -1 : activeNode
   // THE ONE PLACE A FRAME'S PITCH COMES FROM. `kOf` holds a kept view between
@@ -389,7 +398,12 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     place(s2, { k: L.m.kMax, scrollTop: 0 })
   }
   /** A branch opened or closed: the pitch is kept and the pressed row stays
-   *  where it is, so the rows it adds or removes are drawn from it (9.1). */
+   *  where it is, so the rows it adds or removes are drawn from it (9.1). In
+   *  the outline a branch opened on the last row of the box would put every
+   *  row it adds below the edge, so an opening there takes the least scroll a
+   *  press on a name takes: enough to show the pressed row and its first child
+   *  whole (the Tester's D-2). In the columns form the first child is beside
+   *  the pressed row, so nothing moves. */
   const toggle = (i: number) => {
     const L = live.current
     if (L === null || L.tree.level[i] === 3) return
@@ -400,7 +414,8 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     L.exp = next
     setExp(next)
     setFresh(opening ? new Set(childrenOf(L.tree, i)) : new Set())
-    place(s2, { k: L.k, scrollTop: Math.max(0, L.m.padTop + s2.first[i] * L.k - before) })
+    const kept = Math.max(0, L.m.padTop + s2.first[i] * L.k - before)
+    place(s2, { k: L.k, scrollTop: opening && L.m.outline ? selectionScroll(s2, i, L.k, kept, L.m, true) : kept })
   }
   const nudgeX = (i: number) => {
     const L = live.current
@@ -435,7 +450,10 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
     setExp(next)
     setActive(nodeKey(level, ref))
     const s2 = assignSlots(L.tree, next, L.m.form)
-    place(s2, { k: L.k, scrollTop: centeredScroll(s2.first[i], s2.count[i], L.k, L.m, s2.total) })
+    // In the outline a branch's own row is the first of its rows, so centering
+    // the whole of an open branch taller than the box put the result's row
+    // above it (the Tester's D-3): there the result's own row is centered.
+    place(s2, { k: L.k, scrollTop: centeredScroll(s2.first[i], L.m.outline ? 1 : s2.count[i], L.k, L.m, s2.total) })
     nudgeX(i)
     boxRef.current?.focus({ preventScroll: true })
   }
@@ -692,7 +710,7 @@ export default function FamilyTreeDiagram(props: FamilyTreeDiagramProps) {
           <ZoomOut size={15} strokeWidth={2.2} className="sr-ft-tool-glyph" aria-hidden="true" />
           <span className="cap">{ZOOM_OUT}</span>
         </Button>
-        <span className="sr-ft-zoomval" aria-hidden="true">{zoomPercent(k / m.kMax)}</span>
+        <span className="sr-ft-zoomval" aria-hidden="true">{zoomPercent(zoomFigure(k, m) / 100)}</span>
         <Button type="button" className="sr-ft-tool sr-ft-tool--icon sr-touch-target" aria-label={ZOOM_IN} aria-disabled={atMaxNow} onClick={() => { if (!atMaxNow) zoomBy(ZOOM_STEP, null) }}>
           <ZoomIn size={15} strokeWidth={2.2} className="sr-ft-tool-glyph" aria-hidden="true" />
           <span className="cap">{ZOOM_IN}</span>

@@ -225,6 +225,22 @@ export function withAncestorsOpen(tree: DrawnTree, exp: Expansion, i: number): E
   return withSets(exp, s => { for (let p = tree.parent[i]; p >= 0; p = tree.parent[p]) s[tree.level[p]].add(tree.ref[p]) })
 }
 
+/** The node a selection rests on once its own row is gone: itself while it has
+ *  a row, else the nearest ancestor that has one (the closed branch that holds
+ *  it), or -1 where no ancestor is drawn. At most three steps.
+ *
+ *  THE SELECTION ALWAYS HAS A ROW (D-114). Fit, the zero key, Collapse all, a
+ *  press on an ancestor's arrow and a change of model can each close a level
+ *  over the selected node. The diagram passes its selection through this at
+ *  one place, where the rows are laid out, so the selection moves to the branch
+ *  still shown, as a tree's selection does when its branch is closed, and the
+ *  panel, Focus, Expand, the parent links and every key act on a drawn node. */
+export function drawnAncestor(tree: DrawnTree, slots: Slots, i: number): number {
+  let n = i
+  while (n >= 0 && slots.first[n] < 0) n = tree.parent[n]
+  return n
+}
+
 /** Every branch of the model open. */
 export function fullExpansion(tree: DrawnTree): Expansion {
   return withSets(NO_EXPANSION, s => { for (let i = 0; i < tree.size; i++) if (tree.level[i] < 3) s[tree.level[i]].add(tree.ref[i]) })
@@ -364,6 +380,21 @@ export function usableHeight(m: Metrics): number {
  *  smaller than a line per row. */
 export function clampK(k: number, m: Metrics): number {
   return Number.isFinite(k) ? clamp(k, m.line, m.kMax) : m.kMax
+}
+
+/** The zoom figure the readout shows, a whole percent of full zoom, TRUE AT
+ *  BOTH ENDS: 100 only at full zoom and the floor's figure only at the floor,
+ *  the two states in which Zoom in and Zoom out are at their limits. Fit and
+ *  Focus compute a pitch from the box, which can land within half a percent of
+ *  an end; rounded, the readout then read "100%" with Zoom in still offered,
+ *  and its press changed no figure. The pitch itself is left alone: snapped up
+ *  to full, a tree Fit had just fitted would overflow its box by that half
+ *  percent. */
+export function zoomFigure(k: number, m: Metrics): number {
+  if (k >= m.kMax - 0.01) return 100
+  const floor = Math.min(99, Math.round((m.line / m.kMax) * 100))
+  if (k <= m.line + 0.01) return floor
+  return clamp(Math.round((k / m.kMax) * 100), Math.min(99, floor + 1), 99)
 }
 
 /** The pitch at which `rows` rows fill the box, held to the floor and to full zoom. */
@@ -831,52 +862,35 @@ export type KeyAction =
 
 const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', ' ', 'Home', 'End'])
 
-/** What a key does on the tree, given the active node (-1 for none).
- *
- *  THE SELECTION MAY NOT BE DRAWN. Fit, Collapse all and a press on a branch
- *  above it each close levels and keep what is selected (design-spec 9.2), so
- *  the active node can sit inside a closed branch, with no row of its own. A
- *  key then starts from the nearest drawn ancestor, the closed branch that
- *  holds it: Up, Down, Home and End move along the items drawn beside that
- *  branch, Left selects the branch itself (the branch above the selection),
- *  and Right, Enter and Space open it, one level toward the selection a press.
- *  Before this the columns form looked for drawn items at the hidden node's
- *  own level, found none and did nothing, and the outline counted from before
- *  the first row (the security review's I-3). */
+/** What a key does on the tree, given the active node (-1 for none). The
+ *  active node always has a row: the diagram moves a selection whose level has
+ *  closed to `drawnAncestor` before any key can reach it (D-114). */
 export function keyAction(tree: DrawnTree, slots: Slots, exp: Expansion, active: number, key: string): KeyAction {
   if (key === '+' || key === '=') return { kind: 'zoom', dir: 1 }
   if (key === '-' || key === '_') return { kind: 'zoom', dir: -1 }
   if (key === '0') return { kind: 'fit' }
   if (!MOVE_KEYS.has(key) || tree.orderNodes.length === 0) return null
   if (active < 0) return { kind: 'select', node: tree.orderNodes[0] }
-  // The node the key starts from: the active one, or the nearest drawn ancestor
-  // when it is inside a closed branch. At most three steps up; an order is
-  // always drawn, and the fall to the first order covers a node that is not.
-  let from = active
-  while (from >= 0 && slots.first[from] < 0) from = tree.parent[from]
-  if (from < 0) return { kind: 'select', node: tree.orderNodes[0] }
-  const hidden = from !== active
-  const hasKids = tree.childCount[from] > 0 && tree.level[from] < 3
-  const open = isOpen(tree, exp, from)
-  if (key === 'Enter' || key === ' ') return hasKids ? { kind: 'toggle', node: from } : { kind: 'readout' }
+  const hasKids = tree.childCount[active] > 0 && tree.level[active] < 3
+  const open = isOpen(tree, exp, active)
+  if (key === 'Enter' || key === ' ') return hasKids ? { kind: 'toggle', node: active } : { kind: 'readout' }
   if (key === 'ArrowLeft') {
-    if (hidden) return { kind: 'select', node: from }
-    if (slots.outline && open) return { kind: 'toggle', node: from }
-    const p = tree.parent[from]
+    if (slots.outline && open) return { kind: 'toggle', node: active }
+    const p = tree.parent[active]
     return p >= 0 ? { kind: 'select', node: p } : null
   }
   if (key === 'ArrowRight') {
     if (!hasKids) return null
-    if (!open) return { kind: 'toggle', node: from }
-    const kids = childrenOf(tree, from)
+    if (!open) return { kind: 'toggle', node: active }
+    const kids = childrenOf(tree, active)
     return { kind: 'select', node: kids[Math.min(kids.length - 1, Math.floor((kids.length - 1) / 2))] }
   }
   // Up, Down, Home, End: along the drawn nodes at the same level (columns) or in reading order (outline).
-  const lv = tree.level[from]
+  const lv = tree.level[active]
   const list: number[] = []
   for (const n of slots.drawn) if (slots.outline || tree.level[n] === lv) list.push(n)
   if (list.length === 0) return null
-  const at = list.indexOf(from)
+  const at = list.indexOf(active)
   const j = key === 'Home' ? 0 : key === 'End' ? list.length - 1 : clamp(at + (key === 'ArrowDown' ? 1 : -1), 0, list.length - 1)
   return { kind: 'select', node: list[j] }
 }

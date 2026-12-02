@@ -1087,7 +1087,7 @@ describe('the tree with the option on (QA-13, QA-14, FR-17, FR-19)', () => {
     expect(zoom()).toBe(before.zoom)
     expect(t.getAttribute('aria-activedescendant')).toBe(before.active)
   })
-  it('Expand all lands at the zoom Reset gives with the top in view, the selection kept and not scrolled to, and Fit after it closes levels and keeps the selection (FR-46, QA-47, QA-39; D-99; design-spec 9.2)', async () => {
+  it('Expand all lands at the zoom Reset gives with the top in view, the selection kept and not scrolled to, and Fit after it closes levels and moves the selection to the order still shown (FR-46, QA-47, QA-39; D-99; design-spec 9.2; D-114)', async () => {
     const t = await treeOn()
     const tools = screen.getByRole('toolbar', { name: 'View tools' })
     const tool = (name: string) => within(tools).getByRole('button', { name }) as HTMLButtonElement
@@ -1127,8 +1127,8 @@ describe('the tree with the option on (QA-13, QA-14, FR-17, FR-19)', () => {
     expect(t.querySelectorAll('[data-n]:not([role="treeitem"])').length).toBe(0)
     // Fit after Expand all (design-spec 9.2): the whole classification does
     // not fit a 424 px box at a line per row, so only the orders are open, at
-    // one line each from the top. The selection is kept, in the readout, and
-    // Fit is then at its limit.
+    // one line each from the top. The selection moves to the order that holds
+    // it (D-114), and Fit is then at its limit.
     const fit = tool('Fit the tree to the box')
     expect(fit.getAttribute('aria-disabled')).not.toBe('true')
     fireEvent.click(fit)
@@ -1142,7 +1142,9 @@ describe('the tree with the option on (QA-13, QA-14, FR-17, FR-19)', () => {
     expect(box.scrollLeft).toBe(37)
     // More orders than the box holds at a line each: the tree scrolls, it is not shrunk.
     expect(parseFloat(plane().style.height)).toBeGreaterThan(424)
-    expect(within(readout()).getByRole('button', { name: 'Snow Goose' })).toBeTruthy()
+    expect(within(readout()).queryByRole('button', { name: 'Snow Goose' })).toBeNull()
+    expect(activeLabel(t)).toMatch(/^Order, /)
+    expect(within(readout()).getByRole('button', { name: 'Focus' })).toBeTruthy()
   })
 })
 

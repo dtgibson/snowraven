@@ -353,28 +353,28 @@ describe('every way into a zoom leaves the tree readable (design-spec 9.1 to 9.4
   })
 })
 
-// -- The keyboard after every way, with a species selected (the security review's I-3) --
+// -- The selection always has a row (D-114; the Tester's D-1) -------------------------
 //
-// Fit, the zero key and Collapse all close levels and keep the selection, so
-// the selected species can have no row. Up, Down, Home and End then did
-// nothing in the columns form (they looked for drawn items at the species
-// level and found none), and the tree had no active item until a Left or a
-// press. One roster again: after EVERY way in `WAYS`, in both forms, each of
-// the four keys leaves an active item that is drawn; and where the way left
-// the selection without a row, each key is pressed from that state on a mount
-// of its own and lands beside the closed branch that holds the selection.
-describe('after every way into a zoom, with a species selected, Up, Down, Home and End each leave a drawn active item (security I-3)', () => {
+// Fit, the zero key, Collapse all and a press on a branch above the selection
+// each close levels. The first always-readable build kept the selection where
+// it was, with no row: the panel went on showing it, its Focus did nothing, its
+// Expand flipped a label, and in the columns form no key moved. The state is
+// gone: where a level closes over the selection, the selection moves to the
+// branch still shown, at the one place the rows are laid out. One roster
+// again: after EVERY way in `WAYS`, in both forms, with a species selected,
+// the active item is drawn, the panel's Focus (where the panel has one) brings
+// its branch into the box, and Up, Down, Home and End each leave a drawn
+// active item. Where the way closed a level over the selection, each key is
+// pressed on a mount of its own and MOVES, and Focus changes the view.
+describe('after every way into a zoom or a closed level, the selection has a row: Focus acts and Up, Down, Home and End move (D-114)', () => {
   const MOVES = ['ArrowDown', 'ArrowUp', 'Home', 'End'] as const
   const FORMS = [['columns', 1100, 424], ['the outline', 390, 560]] as const
+  const TREE_MANY = buildDrawnTree(MANY)
   const activeItem = () => { const id = box().getAttribute('aria-activedescendant'); return id ? document.getElementById(id) : null }
-  const items = () => [...box().querySelectorAll<HTMLElement>('[role="treeitem"]')]
-  const topOf = (e: HTMLElement) => parseFloat(e.style.top)
   const levelOf = (e: Element) => Number(e.getAttribute('aria-level'))
-  /** The closed branch that holds a selection with no row: the deepest item on its lineage. */
-  const holder = () => items().filter(e => e.classList.contains('is-path')).sort((a, b) => levelOf(b) - levelOf(a))[0] ?? null
-  // No item has the active look, and an item is on the active lineage: a
-  // lineage is drawn only for a selection, so the selection is there with no row.
-  const selectionHidden = () => box().querySelector('.is-active') === null && holder() !== null
+  const nodeOf = (e: HTMLElement) => Number(e.dataset.n)
+  const isAbove = (ancestor: number, node: number) => { for (let p = TREE_MANY.parent[node]; p >= 0; p = TREE_MANY.parent[p]) if (p === ancestor) return true; return false }
+  const viewNow = () => `${zoomText()} ${box().scrollTop} ${plane()!.style.height}`
   async function lightMount(props: HostProps, w: number, h: number) {
     layoutShims(w, h)
     const r = render(<Host {...props} />)
@@ -383,97 +383,123 @@ describe('after every way into a zoom, with a species selected, Up, Down, Home a
     expect(plane(), 'the tree drew').not.toBeNull()
     return r
   }
-  /** A species a few branches down, so the branch that holds it has rows above and below. */
-  async function selectSpecies() {
-    await key('ArrowDown', 4)
+  /** A species under an order in the middle of the tree, so its branches have rows above and below. */
+  async function selectSpecies(): Promise<number> {
+    await press('Collapse all')
+    await key('ArrowDown', 1 + Math.floor(TREE_MANY.orderNodes.length / 2))
     for (let i = 0; i < 8 && (activeItem() === null || levelOf(activeItem()!) !== 4); i++) await key('ArrowRight')
     expect(activeItem() !== null && levelOf(activeItem()!), 'a species is selected').toBe(4)
+    return nodeOf(activeItem()!)
   }
-  /** The active item after a key: named by the tree, in the box, with the active look. */
+  /** The invariant: the tree names an active item, it is in the box's tree, and it has the active look. */
   function drawnActive(what: string): HTMLElement {
     const el = activeItem()
     expect(el, `${what}: the tree names an active item`).not.toBeNull()
     expect(box().contains(el), `${what}: it is in the box`).toBe(true)
     expect(el!.classList.contains('is-active'), `${what}: it has the active look`).toBe(true)
     expect(el!.getAttribute('aria-selected'), what).toBe('true')
+    expect(box().querySelectorAll('.is-active').length, `${what}: one active item`).toBe(1)
     return el!
   }
-  const hiddenWays = new Set<string>()
-  let pressedFromHidden = 0
+  const focusButton = () => within(readout()).queryByRole('button', { name: 'Focus' })
+  const closedOver = new Set<string>()
+  let movedFromClosed = 0
   for (const way of WAYS) {
     for (const [label, w, h] of FORMS) {
       it(`${way.name} (${label})`, async () => {
-        const outline = label !== 'columns'
         for (const move of MOVES) {
           const props: HostProps = { model: MANY }
           const { rerender } = await lightMount(props, w, h)
-          await selectSpecies()
+          const species = await selectSpecies()
           await way.run({ rerender, props })
           await flush()
-          if (!selectionHidden()) {
-            // The selection kept its row, or the way moved or dropped it: the four keys in turn.
-            for (const k of MOVES) { await key(k); drawnActive(`${way.name}, ${label}, ${k}`) }
+          const what = `${way.name}, ${label}`
+          // A way that drops the selection (Reset, a model without it) leaves none; the first key then makes one.
+          if (activeItem() === null) {
+            expect(box().querySelector('.is-active'), what).toBeNull()
+            // Nothing is selected anywhere: a panel still showing a selection the tree does not draw is the defect itself.
+            expect(readout().querySelector('.sr-ft-ro-name, .sr-birdname-text, .sr-birdname-link'), `${what}: the panel shows no selection either`).toBeNull()
+            for (const k of MOVES) { await key(k); drawnActive(`${what}, ${k}`) }
             break
           }
-          hiddenWays.add(`${way.name} (${label})`)
-          const hold = holder()!
-          const group = items().filter(e => outline || levelOf(e) === levelOf(hold))
-          const below = group.filter(e => topOf(e) > topOf(hold)).sort((a, b) => topOf(a) - topOf(b))[0] ?? null
-          const above = group.filter(e => topOf(e) < topOf(hold)).sort((a, b) => topOf(b) - topOf(a))[0] ?? null
-          const want = move === 'ArrowDown' ? below?.dataset.n : move === 'ArrowUp' ? above?.dataset.n : undefined
-          const holdN = hold.dataset.n
+          const el = drawnActive(what)
+          const closed = isAbove(nodeOf(el), species)
+          if (!closed) {
+            // The selection kept its own row, or the way moved it: Focus where the panel has one, then the four keys in turn.
+            const f = focusButton()
+            if (f !== null) { fireEvent.click(f); await flush(); drawnActive(`${what}, Focus`) }
+            for (const k of MOVES) { await key(k); drawnActive(`${what}, ${k}`) }
+            break
+          }
+          // A level closed over the selection: it rests on the closed branch that holds it.
+          closedOver.add(`${way.name} (${label})`)
+          expect(el.getAttribute('aria-expanded'), what).toBe('false')
+          expect(readout().textContent, `${what}: the panel shows the branch`).toContain(el.querySelector('.sr-ft-nm')!.textContent!)
+          if (move === 'ArrowDown') {
+            // Focus acts on it: the view changes and the branch is in the box.
+            const before = viewNow()
+            const f = focusButton()
+            expect(f, `${what}: the panel has Focus for the branch`).not.toBeNull()
+            fireEvent.click(f!)
+            await flush()
+            expect(viewNow(), `${what}: Focus changed the view`).not.toBe(before)
+            const at = parseFloat(drawnActive(`${what}, Focus`).style.top)
+            expect(at).toBeGreaterThanOrEqual(box().scrollTop - 1)
+            expect(at).toBeLessThanOrEqual(box().scrollTop + h)
+          }
+          const from = nodeOf(drawnActive(what))
           await key(move)
-          pressedFromHidden++
-          const el = drawnActive(`${way.name}, ${label}, ${move} from a selection with no row`)
-          // Beside the branch that holds the selection: the next or the previous
-          // item drawn at its level (columns) or in reading order (the outline).
-          if (want !== undefined) expect(el.dataset.n, `${move} lands beside the holding branch`).toBe(want)
-          if (!outline) expect(levelOf(el), `${move} stays at the holding branch's level`).toBe(levelOf(hold))
-          const now = items().filter(e => outline || levelOf(e) === levelOf(el))
-          if (move === 'Home') expect(topOf(el)).toBe(Math.min(...now.map(topOf)))
-          if (move === 'End') expect(topOf(el)).toBe(Math.max(...now.map(topOf)))
-          if (move === 'Home') expect(box().scrollTop).toBe(0)
-          if ((move === 'ArrowDown' || move === 'ArrowUp') && want !== undefined) expect(el.dataset.n).not.toBe(holdN)
+          const to = drawnActive(`${what}, ${move} after a level closed over the selection`)
+          expect(nodeOf(to), `${what}: ${move} moves`).not.toBe(from)
+          if (label === 'columns') expect(levelOf(to), `${what}: ${move} stays at the branch's level`).toBe(levelOf(el))
+          movedFromClosed++
           cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks()
         }
       })
     }
   }
-  it('non-vacuity: Fit, the zero key and Collapse all each left the selection with no row in both forms, and each key was pressed from that state', () => {
+  it('non-vacuity: Fit, the zero key and Collapse all each closed a level over the selection in both forms, zoom alone never did, and each key moved from that state', () => {
     for (const name of ['the Fit tool', 'the zero key', 'Fit after Expand all', 'Fit after Collapse all', 'Collapse all at the floor']) {
-      for (const [label] of FORMS) expect([...hiddenWays], `${name} (${label})`).toContain(`${name} (${label})`)
+      for (const [label] of FORMS) expect([...closedOver], `${name} (${label})`).toContain(`${name} (${label})`)
     }
-    // Zoom alone never closes a level, so it never hides a selection.
     for (const name of ['the Zoom out tool, pressed to its limit and past it', 'a two-finger pinch out to nothing', 'a WebKit trackpad pinch out to nothing', 'the minus key, held']) {
-      for (const [label] of FORMS) expect([...hiddenWays]).not.toContain(`${name} (${label})`)
+      for (const [label] of FORMS) expect([...closedOver]).not.toContain(`${name} (${label})`)
     }
-    expect(pressedFromHidden).toBeGreaterThanOrEqual(hiddenWays.size * MOVES.length)
-    expect(hiddenWays.size).toBeGreaterThanOrEqual(10)
+    expect(movedFromClosed).toBe(closedOver.size * MOVES.length)
+    expect(closedOver.size).toBeGreaterThanOrEqual(10)
   })
-  it('Left selects the branch that holds the selection, and Right opens it one level a press until the selection has its row again', async () => {
+  it('a press on the arrow of a branch above the selection moves the selection to that branch, and the panel\'s Expand opens it again', async () => {
     for (const [label, w, h] of FORMS) {
       await lightMount({ model: MANY }, w, h)
-      await selectSpecies()
-      const species = readout().textContent
-      expect(species, label).toBeTruthy()
-      await press(FIT_LABEL)
-      expect(readout().textContent, label).toBe(species)
-      expect(selectionHidden(), label).toBe(true)
-      // Right opens the holding branch; the selection is still the species, and
-      // after at most three presses it is drawn again.
-      let presses = 0
-      while (selectionHidden() && presses < 4) { await key('ArrowRight'); presses++ }
-      expect(presses, label).toBeLessThanOrEqual(3)
-      expect(readout().textContent, label).toBe(species)
-      expect(levelOf(drawnActive(`${label}, Right`)), label).toBe(4)
-      // Left from a selection with no row selects the holding branch itself.
-      await press(FIT_LABEL)
-      expect(selectionHidden(), label).toBe(true)
-      const holdN = holder()!.dataset.n
-      await key('ArrowLeft')
-      expect(drawnActive(`${label}, Left`).dataset.n, label).toBe(holdN)
+      const species = await selectSpecies()
+      // The order that holds it, closed by its own arrow.
+      let order = species
+      while (TREE_MANY.parent[order] >= 0) order = TREE_MANY.parent[order]
+      const row = box().querySelector<HTMLElement>(`[data-n="${order}"]`)!
+      expect(row.getAttribute('aria-expanded'), label).toBe('true')
+      await pressMark(row.querySelector('[data-tw]')!)
+      const el = drawnActive(`${label}, the order's arrow`)
+      expect(nodeOf(el), label).toBe(order)
+      expect(el.getAttribute('aria-expanded'), label).toBe('false')
+      // Expand in the panel acts on the drawn branch: its rows come back.
+      const rows = box().querySelectorAll('[role="treeitem"]').length
+      fireEvent.click(within(readout()).getByRole('button', { name: 'Expand' }))
+      await flush()
+      expect(drawnActive(`${label}, Expand`).getAttribute('aria-expanded'), label).toBe('true')
+      expect(box().querySelectorAll('[role="treeitem"]').length, label).toBeGreaterThan(rows)
       cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks()
     }
+  })
+  it('the still changes nothing of the selection: entered and left with a species selected, the species is still selected', async () => {
+    const props: HostProps = { model: MANY }
+    const { rerender } = await lightMount(props, 390, 560)
+    const species = await selectSpecies()
+    rerender(<Host {...props} still />)
+    await flush()
+    expect(box().querySelector('.is-active')).toBeNull()
+    rerender(<Host {...props} />)
+    await flush()
+    expect(nodeOf(drawnActive('back from the still'))).toBe(species)
   })
 })
 
@@ -526,7 +552,7 @@ describe('Fit closes levels (design-spec 9.2; 9.11 items 5 and 6)', () => {
   const levels = () => new Set([...box().querySelectorAll('[role="treeitem"]')].map(e => Number(e.getAttribute('aria-level'))))
   const openStates = () => [...box().querySelectorAll('[role="treeitem"][aria-expanded]')].map(e => `${e.getAttribute('aria-level')}:${e.getAttribute('aria-expanded')}`)
   const fitsBox = (m: Metrics) => m.headH + parseFloat(plane()!.style.height) <= m.boxH + 0.01
-  it('a list too tall for its box: only orders are open, one line each, from the top; the selection kept and not shown; Fit then disabled; a second press and zero change nothing', async () => {
+  it('a list too tall for its box: only orders are open, one line each, from the top; the selection moved to the order that holds it; Fit then disabled; a second press and zero change nothing', async () => {
     await mount({ model: MANY })
     const m = metrics()
     // A selection made deep in the tree, the box scrolled to it and sideways.
@@ -546,9 +572,13 @@ describe('Fit closes levels (design-spec 9.2; 9.11 items 5 and 6)', () => {
     expect(fitsBox(m)).toBe(false)
     expect(box().scrollTop).toBe(0)
     expect(box().scrollLeft).toBe(37)
-    // The selection is what it was, in the readout, though its row is closed away.
-    expect(readout().querySelector('.sr-ft-ro-name')?.textContent).toBe(selected)
-    expect(box().querySelector('.is-active')).toBeNull()
+    // The selection moved to the order still shown that holds it (D-114): the
+    // tree names it, it has the active look, and the panel shows it.
+    const moved = box().querySelector<HTMLElement>('.is-active')
+    expect(moved?.getAttribute('aria-level')).toBe('1')
+    expect(box().getAttribute('aria-activedescendant')).toBe(moved!.id)
+    expect(readout().querySelector('.sr-ft-ro-name')?.textContent).not.toBe(selected)
+    expect(readout().querySelector('.sr-ft-ro-name')?.textContent).toBe(moved!.querySelector('.sr-ft-nm')!.textContent)
     // Disabled, still a tab stop, focus kept; a second press and zero change nothing.
     expect(fitOff()).toBe(true)
     expect(fit.disabled).toBe(false)
@@ -814,6 +844,88 @@ describe('a press that opens or closes a branch (design-spec 9.1, 9.4)', () => {
 // yet whenever any render landed in that gap. These rows HOLD the frame
 // callback (a queue in place of requestAnimationFrame), make a render that
 // changes nothing the place derives from, and read the box.
+// -- The outline's two placements (the Tester's D-2 and D-3) --------------------------
+describe('in the outline, a branch opened on the last row and a Find result that is a tall open branch each end inside the box', () => {
+  const tops = (level: number) => [...box().querySelectorAll<HTMLElement>(`[role="treeitem"][aria-level="${level}"]`)].sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top))
+  const settle = () => act(async () => { await new Promise(r => setTimeout(r, 40)) })
+  for (const [label, w, h, outline] of [['the outline', 390, 560, true], ['columns', 1100, 424, false]] as const) {
+    it(`a press on the arrow of the last row in the box ${outline ? 'scrolls by the least that shows the row and its first child whole' : 'moves nothing: its first child is beside it'} (${label})`, async () => {
+      await mount({ model: MANY }, w, h)
+      await press('Collapse all')
+      const m = metrics()
+      const visH = m.boxH - m.headH
+      // An order whose row is the last in the box, its bottom edge on the box's.
+      const order = tops(1).find(e => parseFloat(e.style.top) + parseFloat(e.style.height) - visH > 20)!
+      expect(order, 'an order below the box is mounted in the window\'s margin').toBeTruthy()
+      const y = parseFloat(order.style.top)
+      const rowH = parseFloat(order.style.height)
+      box().scrollTop = Math.round(y + rowH - visH)
+      fireEvent.scroll(box())
+      await settle()
+      const at = box().scrollTop
+      expect(at).toBeGreaterThan(0)
+      const n = order.dataset.n
+      await pressMark(box().querySelector(`[data-n="${n}"] [data-tw]`)!)
+      const row = box().querySelector<HTMLElement>(`[data-n="${n}"]`)!
+      expect(row.getAttribute('aria-expanded')).toBe('true')
+      const rowTop = parseFloat(row.style.top)
+      const child = tops(2).find(e => parseFloat(e.style.top) >= rowTop - (outline ? 0 : 1e9))!
+      if (outline) {
+        // The first family is the next row down: after the press both are whole inside the box.
+        const childTop = parseFloat(child.style.top)
+        expect(childTop).toBeGreaterThan(rowTop)
+        expect(box().scrollTop).toBeGreaterThan(at)
+        expect(childTop + parseFloat(child.style.height)).toBeLessThanOrEqual(box().scrollTop + visH + 0.5)
+        expect(rowTop).toBeGreaterThanOrEqual(box().scrollTop - 0.5)
+        // The least scroll: not a row more than the child needed.
+        expect(box().scrollTop - at).toBeLessThanOrEqual(2 * m.kMax)
+        // Closing it again scrolls nothing further.
+        const open = box().scrollTop
+        await pressMark(box().querySelector(`[data-n="${n}"] [data-tw]`)!)
+        expect(box().scrollTop).toBeLessThanOrEqual(open)
+      } else {
+        // Columns: the pressed row keeps its place, as it always did.
+        expect(box().scrollTop).toBe(at)
+      }
+    })
+  }
+  it('an open branch pressed in the middle of the box opens with no scroll at all, in the outline too', async () => {
+    await mount({ model: MANY }, 390, 560)
+    await press('Collapse all')
+    const order = tops(1)[3]
+    const at = box().scrollTop
+    await pressMark(order.querySelector('[data-tw]')!)
+    expect(box().scrollTop).toBe(at)
+  })
+  for (const [label, w, h, outline] of [['the outline', 390, 560, true], ['columns', 1100, 424, false]] as const) {
+    it(`a Find reveal of an open order taller than the box ${outline ? 'puts the order\'s own row in the box' : 'centers its rows, as before'} (${label})`, async () => {
+      const api: { current: DiagramApi | null } = { current: null }
+      await mount({ model: MANY, apiRef: r => { api.current = r } }, w, h)
+      await press('Expand all')
+      const m = metrics()
+      const visH = m.boxH - m.headH
+      const tree = buildDrawnTree(MANY)
+      // The order with the most rows under it, far taller than the box when open.
+      const under = (n: number) => tree.end[n] - n
+      const big = [...tree.orderNodes].sort((a, b) => under(b) - under(a))[0]
+      expect((under(big) / 4) * m.kMax).toBeGreaterThan(2 * visH)
+      await act(async () => { api.current!.reveal(0, tree.ref[big], MANY) })
+      await flush()
+      const el = box().querySelector<HTMLElement>('.is-active')!
+      expect(Number(el.dataset.n)).toBe(big)
+      const y = parseFloat(el.style.top)
+      const rowH = parseFloat(el.style.height)
+      // The highlighted row is whole inside the box in both forms (in columns the label sits beside the visible part of its rows).
+      expect(y).toBeGreaterThanOrEqual(box().scrollTop - 0.5)
+      expect(y + rowH).toBeLessThanOrEqual(box().scrollTop + visH + 0.5)
+      if (outline) {
+        // Its own row centered: the box's middle is on the row, not on the middle of its rows.
+        expect(Math.abs(y + rowH / 2 - (box().scrollTop + visH / 2))).toBeLessThanOrEqual(m.kMax)
+      }
+    })
+  }
+})
+
 describe('a scroll the view has not taken yet is never undone by an unrelated render (D-108, D-110)', () => {
   let frames: FrameRequestCallback[] = []
   const holdFrames = () => {

@@ -23,9 +23,9 @@ import { fileURLToPath } from 'node:url'
 import { fullRosterModel, obsRow, readFamilyIndex, rng, speciesNames } from '../test/familyTreeCorpus'
 import {
   ARRIVAL_VIEW, DIAGRAM_MOUNTED_MAX, NO_EXPANSION, WINDOW_MARGINS, ZOOM_STEP,
-  anchorScrollTop, arrivalExpansion, assignSlots, buildDrawnTree, captureAnchor, childrenOf, clampK, cullTree, cullWork, fitPlan, focusPlacement, formFor,
+  anchorScrollTop, arrivalExpansion, assignSlots, buildDrawnTree, captureAnchor, childrenOf, clampK, cullTree, cullWork, drawnAncestor, fitPlan, focusPlacement, formFor,
   fullExpansion, isFitted, isOpen, kOf, keepPlace, keyAction, levelExpansion, metricsFor, nodeKey, planeHeight, stillView, toggled, usableHeight,
-  viewOf, withAncestorsOpen, zoomTo,
+  viewOf, withAncestorsOpen, zoomFigure, zoomTo,
   type CullInput, type DrawnTree, type Expansion, type Metrics, type Slots, type TreeLevel, type TreeView,
 } from './familyTreeLayout'
 import { deriveFirstSightings } from './lifeLists'
@@ -297,6 +297,37 @@ describe('the floor: no pitch under one line per row (design-spec 9.1, 9.7; D-11
       }
       expect(zoomPercent(k / m.kMax)).toBe('100%')
     }
+  })
+  it('the readout says 100% only at full zoom and the floor\'s figure only at the floor, and away from the ends it is the rounded share (the Tester\'s cosmetic)', () => {
+    let nearFull = 0, nearFloor = 0, plans = 0
+    for (const m of GEN_BOXES) {
+      const floor = Math.round((m.line / m.kMax) * 100)
+      if (m.kMax - m.line < 1) continue
+      // A sweep of pitches, the half percent under full and over the floor among them.
+      const ks = [m.line, m.line + 0.02, m.line * 1.002, m.line * 1.004, (m.line + m.kMax) / 2, m.kMax * 0.9951, m.kMax * 0.9975, m.kMax - 0.02, m.kMax]
+      for (const k of ks) {
+        const fig = zoomFigure(k, m)
+        const atFull = k >= m.kMax - 0.01
+        const atFloor = k <= m.line + 0.01
+        // The two limits the tools read, and the figure, agree: exactly.
+        expect(fig === 100, `${k} of ${m.kMax}`).toBe(atFull)
+        if (floor < 99) expect(fig === floor, `${k} over ${m.line}`).toBe(atFloor)
+        if (!atFull && Math.round((k / m.kMax) * 100) === 100) nearFull++
+        if (!atFloor && Math.round((k / m.kMax) * 100) === floor) nearFloor++
+        const raw = Math.round((k / m.kMax) * 100)
+        if (raw > floor && raw < 100) expect(fig).toBe(raw)
+      }
+      // And over what Fit computes for every roster: never 100 short of full.
+      for (const r of ROSTERS) {
+        const p = fitPlan(r.tree, m)
+        expect(zoomFigure(p.k, m) === 100).toBe(p.k >= m.kMax - 0.01)
+        plans++
+      }
+    }
+    // Non-vacuity: the sweep held pitches the plain rounding would have called an end.
+    expect(nearFull).toBeGreaterThan(0)
+    expect(nearFloor).toBeGreaterThan(0)
+    expect(plans).toBeGreaterThan(10)
   })
   it('the floor\'s share of full zoom is the figure the design spec gives for each form, tier and Names state (9.5)', () => {
     const share = (boxW: number, both: boolean, stillTier: boolean) => {
@@ -1023,67 +1054,37 @@ describe('the keyboard (design-spec 9.8)', () => {
     expect(keyAction(TREE, cols, exp, f0, 'ArrowLeft')).toEqual({ kind: 'select', node: o0 })
     expect(keyAction(TREE, outl, exp, f0, 'ArrowLeft')).toEqual({ kind: 'toggle', node: f0 })
   })
-  // A SELECTION THAT IS NOT DRAWN (the security review's I-3). Fit, Collapse all
-  // and a press on a branch above each close levels and keep the selection, so
-  // the active node can have no row. Every level the tree can be closed to, in
-  // both forms, from a species in the middle of the tree and from the last one.
+  // THE SELECTION ALWAYS HAS A ROW (D-114). Fit, the zero key, Collapse all and a
+  // press on a branch above each close levels; the diagram then moves the
+  // selection to `drawnAncestor`, the branch still shown. Every level the tree
+  // can be closed to, in both forms, from the first, a middle and the last species.
   for (const depth of [0, 1, 2] as const) {
     for (const form of ['columns', 'outline'] as const) {
-      it(`a selection inside a closed branch starts from the branch that holds it (closed to level ${depth}, ${form})`, () => {
+      it(`a node whose level has closed rests on the closed branch that holds it; a node with a row rests on itself (closed to level ${depth}, ${form})`, () => {
         const closedExp = levelExpansion(TREE, depth)
         const slots = assignSlots(TREE, closedExp, form)
         const leaves: number[] = []
         for (let i = 0; i < TREE.size; i++) if (TREE.level[i] === 3) leaves.push(i)
-        let hiddenSeen = 0
         for (const leaf of [leaves[0], leaves[Math.floor(leaves.length / 2)], leaves[leaves.length - 1]]) {
           expect(slots.first[leaf], 'the species has no row').toBe(-1)
-          let holder = TREE.parent[leaf]
-          while (slots.first[holder] < 0) holder = TREE.parent[holder]
-          expect(TREE.level[holder]).toBe(depth)
-          expect(isOpen(TREE, closedExp, holder)).toBe(false)
-          hiddenSeen++
-          const list = [...slots.drawn].filter(n => form === 'outline' || TREE.level[n] === depth)
-          const at = list.indexOf(holder)
-          expect(at).toBeGreaterThanOrEqual(0)
-          // Up, Down, Home, End: along the items drawn beside the holder, never nothing.
-          expect(keyAction(TREE, slots, closedExp, leaf, 'ArrowDown')).toEqual({ kind: 'select', node: list[Math.min(list.length - 1, at + 1)] })
-          expect(keyAction(TREE, slots, closedExp, leaf, 'ArrowUp')).toEqual({ kind: 'select', node: list[Math.max(0, at - 1)] })
-          expect(keyAction(TREE, slots, closedExp, leaf, 'Home')).toEqual({ kind: 'select', node: list[0] })
-          expect(keyAction(TREE, slots, closedExp, leaf, 'End')).toEqual({ kind: 'select', node: list[list.length - 1] })
-          // Left selects the holder; Right, Enter and Space open it.
-          expect(keyAction(TREE, slots, closedExp, leaf, 'ArrowLeft')).toEqual({ kind: 'select', node: holder })
-          for (const key of ['ArrowRight', 'Enter', ' ']) expect(keyAction(TREE, slots, closedExp, leaf, key)).toEqual({ kind: 'toggle', node: holder })
-          // Every action names a node that has a row.
-          for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'ArrowLeft', 'ArrowRight', 'Enter', ' ']) {
-            const a = keyAction(TREE, slots, closedExp, leaf, key)
-            expect(a !== null && (a.kind === 'select' || a.kind === 'toggle') && slots.first[a.node] >= 0, key).toBe(true)
+          const rest = drawnAncestor(TREE, slots, leaf)
+          expect(slots.first[rest]).toBeGreaterThanOrEqual(0)
+          expect(TREE.level[rest]).toBe(depth)
+          expect(isOpen(TREE, closedExp, rest)).toBe(false)
+          // It is on the species' own line of descent, and nothing nearer has a row.
+          let up = TREE.parent[leaf], seen = false
+          for (; up >= 0; up = TREE.parent[up]) { if (up === rest) { seen = true; break } expect(slots.first[up]).toBe(-1) }
+          expect(seen).toBe(true)
+          // Every key then acts on a node with a row, and Up, Down, Home and End each name one.
+          for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) {
+            const act = keyAction(TREE, slots, closedExp, rest, key)
+            expect(act !== null && act.kind === 'select' && slots.first[act.node] >= 0, key).toBe(true)
           }
         }
-        expect(hiddenSeen).toBe(3)
+        for (const n of slots.drawn) expect(drawnAncestor(TREE, slots, n)).toBe(n)
       })
     }
   }
-  it('a drawn selection moves exactly as it did: the same action as before for every key at every drawn node of a mixed expansion', () => {
-    // The holder search is a no-op for a node with a row, so nothing changes
-    // for it; pinned over the first two hundred drawn nodes in both forms.
-    const mixed = toggled(TREE, toggled(TREE, FULL, TREE.orderNodes[1]), childrenOf(TREE, o0)[0])
-    for (const form of ['columns', 'outline'] as const) {
-      const slots = assignSlots(TREE, mixed, form)
-      let n = 0
-      for (const node of slots.drawn) {
-        if (n++ >= 200) break
-        const list = [...slots.drawn].filter(x => form === 'outline' || TREE.level[x] === TREE.level[node])
-        const at = list.indexOf(node)
-        expect(keyAction(TREE, slots, mixed, node, 'ArrowDown')).toEqual({ kind: 'select', node: list[Math.min(list.length - 1, at + 1)] })
-        expect(keyAction(TREE, slots, mixed, node, 'Home')).toEqual({ kind: 'select', node: list[0] })
-        const left = keyAction(TREE, slots, mixed, node, 'ArrowLeft')
-        const parent = TREE.parent[node]
-        if (form === 'outline' && isOpen(TREE, mixed, node)) expect(left).toEqual({ kind: 'toggle', node })
-        else expect(left).toEqual(parent >= 0 ? { kind: 'select', node: parent } : null)
-      }
-      expect(n).toBeGreaterThan(100)
-    }
-  })
   it('Enter or Space opens or closes a branch, and on a species moves to the readout; plus and minus zoom, and zero is Fit', () => {
     const leaf = TREE.size - 1
     expect(keyAction(TREE, cols, exp, o0, 'Enter')).toEqual({ kind: 'toggle', node: o0 })
