@@ -17,7 +17,7 @@ vi.mock('./platform', () => {
   }
 })
 
-import { isIOS, isTauri, isMacOS, isAndroid } from './platform'
+import { isIOS, isTauri, isMacOS, isAndroid, isWindows } from './platform'
 import {
   showUpdaterFooter,
   compactChrome,
@@ -25,6 +25,8 @@ import {
   showICloudSync,
   showLocationControls,
   allowInlineMediaFrame,
+  browserCanAskForLocation,
+  showSetupLocationStep,
 } from './platformGates'
 
 afterEach(() => {
@@ -207,5 +209,69 @@ describe('tableSkipsOffscreenLayout', () => {
       vi.mocked(isAndroid).mockReturnValue(android)
       expect((await fresh()).tableSkipsOffscreenLayout()).toBe(true)
     }
+  })
+})
+
+// first-run-setup-flow S-7 (FR-71, QA-15, QA-18, QA-87): the location step
+// exists exactly where the location controls exist and a yes has a request to
+// make. Seven configurations plus a secure context without the API. The
+// committed Android branch is read here (it is 'B' until the flip commit);
+// location.android.test.ts walks both values with the constant mocked.
+describe('showSetupLocationStep and browserCanAskForLocation (first-run-setup-flow S-7)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.mocked(isWindows).mockReset()
+  })
+
+  function browser(secure: boolean, api: boolean) {
+    vi.stubGlobal('window', { isSecureContext: secure })
+    vi.stubGlobal('navigator', api ? { geolocation: {} } : {})
+  }
+  function platform(c: 'mac' | 'windows' | 'ios' | 'android' | 'web') {
+    vi.mocked(isTauri).mockReturnValue(c !== 'web')
+    vi.mocked(isMacOS).mockReturnValue(c === 'mac')
+    vi.mocked(isWindows).mockReturnValue(c === 'windows')
+    vi.mocked(isIOS).mockReturnValue(c === 'ios')
+    vi.mocked(isAndroid).mockReturnValue(c === 'android')
+  }
+
+  it.each([
+    ['Mac app', 'mac', true],
+    ['Windows app', 'windows', true],
+    ['iPhone and iPad apps', 'ios', true],
+    ['Android app (committed branch B)', 'android', false],
+  ] as const)('%s: %s', (_label, c, expected) => {
+    platform(c)
+    // An app's step does not depend on the page's own context.
+    browser(false, false)
+    expect(showSetupLocationStep()).toBe(expected)
+    expect(showSetupLocationStep()).toBe(showLocationControls())
+  })
+
+  it('web version, secure context with the API: true', () => {
+    platform('web')
+    browser(true, true)
+    expect(browserCanAskForLocation()).toBe(true)
+    expect(showSetupLocationStep()).toBe(true)
+  })
+
+  it('web version on plain HTTP: false (the browser refuses without asking)', () => {
+    platform('web')
+    browser(false, true)
+    expect(browserCanAskForLocation()).toBe(false)
+    expect(showSetupLocationStep()).toBe(false)
+  })
+
+  it('web version, secure context without the geolocation API: false', () => {
+    platform('web')
+    browser(true, false)
+    expect(browserCanAskForLocation()).toBe(false)
+    expect(showSetupLocationStep()).toBe(false)
+  })
+
+  it('no window at all (a worker or node): false, without throwing', () => {
+    platform('web')
+    vi.stubGlobal('window', undefined)
+    expect(browserCanAskForLocation()).toBe(false)
   })
 })

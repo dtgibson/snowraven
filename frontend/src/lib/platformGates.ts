@@ -62,6 +62,24 @@ export function showLocationControls(): boolean {
   return !(isAndroid() && ANDROID_LOCATION_BRANCH === 'B');
 }
 
+// first-run-setup-flow S-7 (FR-71): a browser that can raise a location
+// prompt, a secure context that has the API. A CAPABILITY read, not a
+// platform read: on plain HTTP the browser refuses without asking (FR-15).
+export function browserCanAskForLocation(): boolean {
+  return typeof window !== 'undefined' && window.isSecureContext === true
+    && typeof navigator !== 'undefined' && 'geolocation' in navigator;
+}
+
+// first-run-setup-flow S-7 (FR-71, QA-87): the setup flow's location step
+// exists exactly where the location controls exist and a yes has a request to
+// make. In an app the request is the one those controls make (isTauri() says
+// "an app, not the web version", which is no platform's name); in the web
+// version it is the capability read above. The body names no platform:
+// androidReadings.test.ts reads it with comments stripped.
+export function showSetupLocationStep(): boolean {
+  return showLocationControls() && (isTauri() || browserCanAskForLocation());
+}
+
 // android-release security M1: on Android, wry 0.55.1 injects every Tauri
 // initialization script into EVERY frame (`addDocumentStartJavaScript(...,
 // setOf("*"))`, ignoring `for_main_frame_only`), exposes the `ipc` bridge

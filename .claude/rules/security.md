@@ -137,6 +137,11 @@ paths:
   - "frontend/src/lib/firstLine.ts"
   - "frontend/src/lib/apiKeySave*.ts"
   - "frontend/src/lib/setup/**"
+  - "frontend/src/lib/location.ts"
+  - "frontend/src/lib/location.*.test.ts"
+  - "frontend/src/lib/androidLocation.ts"
+  - "frontend/src/lib/macLocationRead.ts"
+  - "frontend/src/lib/platformGates.ts"
 ---
 
 <!--

@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
-import { isTauri, isWindows, isIOS, isAndroid } from './platform'
+import { isTauri, isWindows, isIOS, isAndroid, isMacOS } from './platform'
 import { ANDROID_LOCATION_BRANCH } from './androidLocation'
+import { MAC_LOCATION_READ } from './macLocationRead'
 
 export interface Location {
   lat: number
@@ -38,6 +39,49 @@ export function describeLocationError(err: LocationError): string {
   }
 }
 
+// The mappings every location request shares, so getCurrentLocation and the
+// setup flow's requestLocationPermission cannot read one answer two ways.
+
+/** A W3C geolocation error code, from the browser or the Android WebView, as a LocationError. */
+function geolocationError(code: number, app: boolean): LocationError {
+  if (code === 1) return { code: 'permission-denied', platform: app ? 'tauri' : 'web' }
+  if (code === 3) return { code: 'timeout' }
+  return app ? { code: 'unavailable', platform: 'tauri' } : { code: 'unavailable' }
+}
+
+/** A rejection of the desktop `get_location` command (macOS and Windows), as a LocationError. */
+function desktopLocationError(raw: unknown): LocationError {
+  const msg = typeof raw === 'string' ? raw : String(raw)
+  return msg.includes('permission-denied')
+    ? { code: 'permission-denied', platform: 'tauri' }
+    : { code: 'unavailable', platform: 'tauri' }
+}
+
+/**
+ * A failure string from tauri-plugin-geolocation on iOS, as a LocationError.
+ * The installed plugin (2.3.2) iOS Swift side rejects with exactly these
+ * (verified in its source):
+ *   "Location services are not enabled."  — the GLOBAL Location Services
+ *     switch is off; route to permission-denied so the iOS wording fires
+ *     (it points at Settings → Privacy & Security → Location Services,
+ *     the exact screen holding that master switch);
+ *   CLError localizedDescription — locale-dependent, unparseable;
+ *   "Location service returned an empty Location array."
+ * The latter two honestly map to the generic 'unavailable'. Keep /denied/
+ * for future plugin versions; there is no reachable timeout string on iOS
+ * (the plugin ignores the timeout option there), so no timeout arm.
+ */
+function iosPluginError(raw: unknown): LocationError {
+  const msg = typeof raw === 'string' ? raw : String(raw)
+  return /denied|not enabled/i.test(msg)
+    ? { code: 'permission-denied', platform: 'tauri' }
+    : { code: 'unavailable', platform: 'tauri' }
+}
+
+// See getCurrentLocationAndroid for why high accuracy is asked for.
+const ANDROID_POSITION_OPTIONS: PositionOptions = { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+const WEB_POSITION_OPTIONS: PositionOptions = { timeout: 10000 }
+
 // Tauri desktop: uses a native CLLocationManager command (src-tauri/src/location.rs).
 //   navigator.geolocation cannot work in Tauri because wry's WKWebView UIDelegate does not
 //   implement webView:requestGeolocationPermissionFor:, so macOS silently denies it.
@@ -72,16 +116,13 @@ export async function getCurrentLocation(): Promise<Location> {
       const err: LocationError = { code: 'dev-mode' }
       throw err
     }
+    let coords: { lat: number; lng: number }
     try {
-      const coords = await invoke<{ lat: number; lng: number }>('get_location')
-      return { lat: coords.lat, lng: coords.lng }
+      coords = await invoke<{ lat: number; lng: number }>('get_location')
     } catch (raw) {
-      const msg = typeof raw === 'string' ? raw : String(raw)
-      const err: LocationError = msg.includes('permission-denied')
-        ? { code: 'permission-denied', platform: 'tauri' }
-        : { code: 'unavailable', platform: 'tauri' }
-      throw err
+      throw desktopLocationError(raw)
     }
+    return { lat: coords.lat, lng: coords.lng }
   }
 
   // Web path
@@ -98,14 +139,8 @@ export async function getCurrentLocation(): Promise<Location> {
   return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
       pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      err => {
-        const locErr: LocationError =
-          err.code === 1 ? { code: 'permission-denied', platform: 'web' }
-          : err.code === 3 ? { code: 'timeout' }
-          : { code: 'unavailable' }
-        reject(locErr)
-      },
-      { timeout: 10000 },
+      err => reject(geolocationError(err.code, false)),
+      WEB_POSITION_OPTIONS,
     )
   })
 }
@@ -141,22 +176,8 @@ async function getCurrentLocationIOS(): Promise<Location> {
   } catch (raw) {
     // Already one of ours (the denied throw above)? Re-throw as-is.
     if (raw && typeof raw === 'object' && 'code' in raw) throw raw
-    // Plugin failures surface as strings. The installed plugin (2.3.2) iOS
-    // Swift side rejects with exactly these (verified in its source):
-    //   "Location services are not enabled."  — the GLOBAL Location Services
-    //     switch is off; route to permission-denied so the iOS wording fires
-    //     (it points at Settings → Privacy & Security → Location Services,
-    //     the exact screen holding that master switch);
-    //   CLError localizedDescription — locale-dependent, unparseable;
-    //   "Location service returned an empty Location array."
-    // The latter two honestly map to the generic 'unavailable'. Keep /denied/
-    // for future plugin versions; there is no reachable timeout string on iOS
-    // (the plugin ignores the timeout option there), so no timeout arm.
-    const msg = typeof raw === 'string' ? raw : String(raw)
-    const err: LocationError = /denied|not enabled/i.test(msg)
-      ? { code: 'permission-denied', platform: 'tauri' }
-      : { code: 'unavailable', platform: 'tauri' }
-    throw err
+    // Plugin failures surface as strings (iosPluginError).
+    throw iosPluginError(raw)
   }
 }
 
@@ -179,14 +200,166 @@ async function getCurrentLocationAndroid(): Promise<Location> {
   return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
       pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      err => {
-        const locErr: LocationError =
-          err.code === 1 ? { code: 'permission-denied', platform: 'tauri' }
-          : err.code === 3 ? { code: 'timeout' }
-          : { code: 'unavailable', platform: 'tauri' }
-        reject(locErr)
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+      err => reject(geolocationError(err.code, true)),
+      ANDROID_POSITION_OPTIONS,
     )
   })
+}
+
+// ---------------------------------------------------------------------------
+// The setup flow's location step (first-run-setup-flow schema 6.2 to 6.7).
+// Two functions beside the mapping they share with getCurrentLocation:
+// readLocationPermission never asks and never reads a position;
+// requestLocationPermission asks, and resolves with the permission's state and
+// nothing else, so its type cannot carry a coordinate (FR-33). Where a
+// platform answers a request with a position, the position is never bound:
+// each success callback takes no parameter and each native call is awaited
+// for its settlement only.
+// ---------------------------------------------------------------------------
+
+export type LocationPermission = 'granted' | 'refused' | 'ask' | 'unknown'
+export type LocationPermissionOutcome = 'granted' | 'refused' | { failed: LocationError }
+
+/** The error whose describeLocationError sentence is this platform's refused sentence. */
+export function refusedLocationError(): LocationError {
+  return { code: 'permission-denied', platform: isTauri() ? 'tauri' : 'web' }
+}
+
+function permissionFromPluginState(state: string): LocationPermission {
+  if (state === 'granted') return 'granted'
+  if (state === 'denied') return 'refused'
+  if (state === 'prompt' || state === 'prompt-with-rationale') return 'ask'
+  return 'unknown'
+}
+
+function permissionFromMacWord(word: unknown): LocationPermission {
+  if (word === 'authorized') return 'granted'
+  if (word === 'denied' || word === 'restricted') return 'refused'
+  if (word === 'not-determined') return 'ask'
+  return 'unknown'
+}
+
+async function readBrowserPermission(): Promise<LocationPermission> {
+  try {
+    const perms = (navigator as Navigator & { permissions?: Permissions }).permissions
+    if (!perms || typeof perms.query !== 'function') return 'unknown'
+    const status = await perms.query({ name: 'geolocation' as PermissionName })
+    return status.state === 'granted' ? 'granted'
+      : status.state === 'denied' ? 'refused'
+      : status.state === 'prompt' ? 'ask'
+      : 'unknown'
+  } catch {
+    return 'unknown'
+  }
+}
+
+/**
+ * Reads the permission without asking (schema 6.2's table). Android and
+ * Windows read nothing and answer 'unknown' with no call of any kind
+ * (S-29, S-21): neither can be read without a native call this build may not
+ * add or one nobody can show raises no prompt. The Mac reads only once its
+ * read is measured in the signed app (lib/macLocationRead.ts); until then it
+ * reads nothing, as Windows does.
+ */
+export async function readLocationPermission(): Promise<LocationPermission> {
+  if (isTauri()) {
+    if (isAndroid()) return 'unknown'
+    if (isIOS()) {
+      try {
+        const geo = await import('@tauri-apps/plugin-geolocation')
+        return permissionFromPluginState((await geo.checkPermissions()).location)
+      } catch (raw) {
+        // "Location services are not enabled." is the global switch, which
+        // the location controls already route to the refused sentence.
+        return iosPluginError(raw).code === 'permission-denied' ? 'refused' : 'unknown'
+      }
+    }
+    if (isMacOS() && MAC_LOCATION_READ) {
+      try {
+        return permissionFromMacWord(await invoke<string>('location_authorization'))
+      } catch {
+        return 'unknown'
+      }
+    }
+    return 'unknown'
+  }
+  if (typeof window === 'undefined' || !window.isSecureContext || !('geolocation' in navigator)) return 'unknown'
+  return readBrowserPermission()
+}
+
+/**
+ * Where the platform lets the state be read again (the Mac, the browser), the
+ * outcome is the permission's own state after the request settles: a fix that
+ * failed with the permission granted reads as granted, because the step asked
+ * about the permission and keeps no position. Where the state is still
+ * unanswered or unreadable, the request's own answer stands.
+ */
+async function settledByReading(answer: LocationPermissionOutcome): Promise<LocationPermissionOutcome> {
+  const read = await readLocationPermission()
+  if (read === 'granted' || read === 'refused') return read
+  return answer
+}
+
+/** A refusal is 'refused'; any other failure is shown with its own sentence and is not a refusal. */
+function outcomeOf(err: LocationError): LocationPermissionOutcome {
+  return err.code === 'permission-denied' ? 'refused' : { failed: err }
+}
+
+/** A position request whose success callback takes no parameter: the position is never bound. */
+function askGeolocation(app: boolean, options: PositionOptions): Promise<LocationPermissionOutcome> {
+  return new Promise(resolve => {
+    navigator.geolocation.getCurrentPosition(
+      () => resolve('granted'),
+      err => resolve(outcomeOf(geolocationError(err.code, app))),
+      options,
+    )
+  })
+}
+
+/**
+ * Asks, with the same platform arms in the same order as getCurrentLocation
+ * (S-25): Android first (branch A the WebView's own geolocation, branch B
+ * 'unavailable'), then iPhone and iPad (the plugin's permission request alone,
+ * While Using, no position), then the desktop dev-mode guard, then the Mac and
+ * Windows `get_location` (settled, never bound), then the browser.
+ */
+export async function requestLocationPermission(): Promise<LocationPermissionOutcome> {
+  if (isTauri()) {
+    if (isAndroid()) {
+      if (ANDROID_LOCATION_BRANCH !== 'A' || !('geolocation' in navigator)) {
+        return { failed: { code: 'unavailable', platform: 'tauri' } }
+      }
+      return askGeolocation(true, ANDROID_POSITION_OPTIONS)
+    }
+    if (isIOS()) {
+      let geo: typeof import('@tauri-apps/plugin-geolocation')
+      try {
+        geo = await import('@tauri-apps/plugin-geolocation')
+      } catch {
+        return { failed: { code: 'unavailable', platform: 'tauri' } }
+      }
+      try {
+        const state = permissionFromPluginState((await geo.requestPermissions(['location'])).location)
+        if (state === 'granted' || state === 'refused') return state
+        return { failed: { code: 'unavailable', platform: 'tauri' } }
+      } catch (raw) {
+        return outcomeOf(iosPluginError(raw))
+      }
+    }
+    if (import.meta.env.DEV) return { failed: { code: 'dev-mode' } }
+    let answer: LocationPermissionOutcome
+    try {
+      await invoke('get_location')
+      answer = 'granted'
+    } catch (raw) {
+      answer = outcomeOf(desktopLocationError(raw))
+    }
+    // The Mac can read its state again once that read is measured; Windows
+    // cannot (S-21), so its answer stands.
+    return isMacOS() && MAC_LOCATION_READ ? settledByReading(answer) : answer
+  }
+
+  if (!window.isSecureContext) return { failed: { code: 'insecure-context' } }
+  if (!navigator.geolocation) return { failed: { code: 'unavailable' } }
+  return settledByReading(await askGeolocation(false, WEB_POSITION_OPTIONS))
 }

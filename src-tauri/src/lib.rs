@@ -236,6 +236,8 @@ pub fn run() {
             get_timezone,
             #[cfg(target_os = "macos")]
             location::get_location,
+            #[cfg(target_os = "macos")]
+            location::location_authorization,
             #[cfg(target_os = "windows")]
             location_windows::get_location,
             #[cfg(any(target_os = "macos", target_os = "ios"))]

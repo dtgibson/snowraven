@@ -155,3 +155,30 @@ pub async fn get_location(app: tauri::AppHandle) -> Result<Coords, String> {
 
     Ok(Coords { lat, lng })
 }
+
+/// The setup flow's read of the location permission (first-run-setup-flow
+/// schema 6.3, S-9). READ-ONLY: it creates a manager, reads
+/// `authorizationStatus()`, and drops the manager. It assigns no delegate,
+/// calls no request method, starts no update, takes no argument, reads no
+/// file, never touches `LOCATION_SESSION`, and returns one of four fixed words,
+/// never a coordinate. Reading the status of a manager that asks for nothing
+/// raises no prompt; that property is the measured check the schema owes in
+/// the built, signed app (pipeline/first-run-setup-flow/decisions.md).
+/// Registered for the macOS target only.
+#[tauri::command]
+pub async fn location_authorization(app: tauri::AppHandle) -> Result<&'static str, String> {
+    let (tx, rx) = oneshot::channel::<&'static str>();
+    app.run_on_main_thread(move || {
+        let manager = unsafe { CLLocationManager::new() };
+        let word = match unsafe { manager.authorizationStatus() } {
+            CLAuthorizationStatus::AuthorizedWhenInUse | CLAuthorizationStatus::AuthorizedAlways => "authorized",
+            CLAuthorizationStatus::Denied => "denied",
+            CLAuthorizationStatus::Restricted => "restricted",
+            _ => "not-determined",
+        };
+        drop(manager);
+        let _ = tx.send(word);
+    })
+    .map_err(|e| e.to_string())?;
+    rx.await.map_err(|_| "Location read cancelled".to_string())
+}

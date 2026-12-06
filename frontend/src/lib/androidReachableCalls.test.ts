@@ -309,7 +309,14 @@ const ICLOUD = [
 const TABLE: Record<string, { count: number; android: Reading }> = {
   'cmd:get_timezone|lib/tauri/locationZone.ts': { count: 1, android: 'reachable' },
   'cmd:plugin:opener|open_url|lib/openExternal.ts': { count: 1, android: 'reachable' },
-  'cmd:get_location|lib/location.ts': { count: 1, android: { gate: 'location: the Android early return' } },
+  // Two sites since first-run-setup-flow: getCurrentLocation's and
+  // requestLocationPermission's (the setup flow's yes on the Mac and Windows).
+  // Each sits behind its function's Android early return (schema 6.5).
+  'cmd:get_location|lib/location.ts': { count: 2, android: { gate: 'location: the Android early return' } },
+  // first-run-setup-flow S-9: the Mac's read-only permission read, registered
+  // for macOS alone and called in readLocationPermission after its Android
+  // early return.
+  'cmd:location_authorization|lib/location.ts': { count: 1, android: { gate: 'location: the Android early return' } },
   ...Object.fromEntries(ICLOUD.map(c => [`cmd:${c}|lib/icloud/icloudNative.ts`, { count: 1, android: { gate: 'showICloudSync' } as Reading }])),
   ...Object.fromEntries(['alerts_snapshot', 'alerts_update_settings', 'alerts_set_enabled', 'alerts_clear_inbox', 'alerts_purge_inbox']
     .map(c => [`cmd:${c}|lib/alerts/alertsNative.ts`, { count: 1, android: { gate: 'alertsSupported' } as Reading }])),
@@ -321,7 +328,9 @@ const TABLE: Record<string, { count: number; android: Reading }> = {
   'plugin:http|lib/tauri/http.ts': { count: 1, android: 'reachable' },
   'plugin:clipboard-manager|lib/clipboard.ts': { count: 1, android: 'reachable' },
   'plugin:dialog|lib/importMechanism.ts': { count: 1, android: 'reachable' },
-  'plugin:geolocation|lib/location.ts': { count: 1, android: { gate: 'location: the iOS arm' } },
+  // Three sites since first-run-setup-flow: getCurrentLocationIOS, and the
+  // setup flow's read and request, each inside its function's isIOS() arm.
+  'plugin:geolocation|lib/location.ts': { count: 3, android: { gate: 'location: the iOS arm' } },
   'plugin:process|components/Settings.tsx': { count: 1, android: { gate: 'supportsAppRelaunch' } },
   'plugin:process|lib/tauri/updateManager.ts': { count: 1, android: { gate: 'showUpdaterFooter' } },
   'plugin:updater|lib/tauri/updateManager.ts': { count: 1, android: { gate: 'showUpdaterFooter' } },
@@ -335,6 +344,7 @@ describe('the Rust half reads the registration', () => {
   it('evaluates the cfgs the way the Android target compiles them', () => {
     expect(COMMANDS.get('get_timezone')).toBe(true)
     expect(COMMANDS.get('get_location')).toBe(false) // macOS and Windows only
+    expect(COMMANDS.get('location_authorization')).toBe(false) // macOS only (first-run-setup-flow S-9)
     expect(COMMANDS.get('icloud_status')).toBe(false)
     expect(COMMANDS.get('widgets_write_handover')).toBe(false)
     expect(PLUGINS.get('opener')).toBe(true)

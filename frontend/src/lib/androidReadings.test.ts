@@ -26,7 +26,8 @@ const geo = vi.hoisted(() => ({
 vi.mock('@tauri-apps/plugin-geolocation', () => geo)
 
 import { isAndroid, isIOS, isMobileApp } from './platform'
-import { showUpdaterFooter, supportsAppRelaunch, compactChrome, showICloudSync } from './platformGates'
+import { showUpdaterFooter, supportsAppRelaunch, compactChrome, showICloudSync, showSetupLocationStep, browserCanAskForLocation } from './platformGates'
+import { stripComments } from '../test/sourceScan'
 import { alertsSupported } from './alerts/alertsState'
 import { widgetsSupported } from './widgets/widgetHandover'
 import { fileRowButtonLabel } from './fileRowCopy'
@@ -129,6 +130,30 @@ describe('FR-11, one row per call site, on Android', () => {
     expect(geo.checkPermissions).not.toHaveBeenCalled()
     expect(geo.requestPermissions).not.toHaveBeenCalled()
     expect(geo.getCurrentPosition).not.toHaveBeenCalled()
+  })
+
+  // first-run-setup-flow S-7: the location step follows showLocationControls,
+  // so on Android under the committed branch B there is no step; the
+  // capability read is the same answer it gives any WebView.
+  it('platformGates.showSetupLocationStep: false under branch B; browserCanAskForLocation a capability read', () => {
+    expect(showSetupLocationStep()).toBe(false)
+    expect(browserCanAskForLocation()).toBe(window.isSecureContext === true && 'geolocation' in navigator)
+  })
+
+  // QA-87: the step's predicate names no platform. Read with comments
+  // stripped by the TypeScript scanner, the strip proven on a fixture that
+  // names a platform probe only inside a comment.
+  it('platformGates.showSetupLocationStep: its body names no platform probe (comments stripped, strip proven)', () => {
+    const fixture = 'export function f(): boolean {\n  // isAndroid() isWindows() isMacOS() isIOS()\n  return g()\n}'
+    expect(stripComments(fixture, false)).not.toMatch(/is(Android|Windows|MacOS|IOS)\b/)
+    const src = stripComments(readFileSync(resolve(import.meta.dirname, 'platformGates.ts'), 'utf8'), false)
+    for (const name of ['showSetupLocationStep', 'browserCanAskForLocation']) {
+      const start = src.indexOf(`export function ${name}(`)
+      expect(start).toBeGreaterThanOrEqual(0)
+      const body = src.slice(start, src.indexOf('\n}', start) + 2)
+      expect(body.length).toBeGreaterThan(40)
+      expect(body).not.toMatch(/\bis(Android|Windows|MacOS|IOS)\b/)
+    }
   })
 
   it('MapExplorer fullscreen tier: the mobile reading, through mobileMapFullscreen()', () => {

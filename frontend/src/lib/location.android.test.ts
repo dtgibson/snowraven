@@ -13,8 +13,8 @@ vi.mock('@tauri-apps/plugin-geolocation', () => geoPlugin)
 const branch = vi.hoisted(() => ({ value: 'B' as 'A' | 'B' }))
 vi.mock('./androidLocation', () => ({ get ANDROID_LOCATION_BRANCH() { return branch.value } }))
 
-import { getCurrentLocation, describeLocationError, type LocationError } from './location'
-import { showLocationControls } from './platformGates'
+import { getCurrentLocation, describeLocationError, readLocationPermission, refusedLocationError, requestLocationPermission, type LocationError } from './location'
+import { showLocationControls, showSetupLocationStep } from './platformGates'
 
 const win = window as unknown as Record<string, unknown>
 type GetPos = (ok: PositionCallback, fail: PositionErrorCallback, opts?: PositionOptions) => void
@@ -85,5 +85,52 @@ describe('branch A: the Android System WebView\'s own geolocation', () => {
     const msg = describeLocationError({ code: 'permission-denied', platform: 'tauri' } as LocationError)
     expect(msg).toBe('Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.')
     expect(msg).not.toMatch(/Privacy & Security|Windows Settings|System Settings/)
+  })
+})
+
+// first-run-setup-flow QA-93, QA-98 (S-25, S-29): the setup flow's location
+// step on the real Android platform module, with only the branch mocked.
+describe('the setup flow\'s location step on Android', () => {
+  it('branch B: no step, and a request asks nothing and answers unavailable', async () => {
+    expect(showSetupLocationStep()).toBe(false)
+    const pos = stubGeolocation(() => {})
+    await expect(requestLocationPermission()).resolves.toEqual({ failed: { code: 'unavailable', platform: 'tauri' } })
+    expect(pos).not.toHaveBeenCalled()
+    expectNoNativeCall()
+  })
+
+  it('branch A: the step exists; the read makes no call of any kind', async () => {
+    branch.value = 'A'
+    expect(showSetupLocationStep()).toBe(true)
+    const pos = stubGeolocation(() => {})
+    await expect(readLocationPermission()).resolves.toBe('unknown')
+    expect(pos).not.toHaveBeenCalled()
+    expectNoNativeCall()
+  })
+
+  it('branch A: a yes asks the WebView once, with the controls\' options, and keeps no position', async () => {
+    branch.value = 'A'
+    const pos = stubGeolocation(ok => ok({ coords: { latitude: 42.444, longitude: -76.5019 } } as GeolocationPosition))
+    const out = await requestLocationPermission()
+    expect(out).toBe('granted')
+    expect(pos).toHaveBeenCalledTimes(1)
+    expect(pos.mock.calls[0]![2]).toEqual({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
+    expect(JSON.stringify(out)).not.toMatch(/42\.444|76\.5019/)
+    expectNoNativeCall()
+  })
+
+  it.each([
+    [1, 'refused'],
+    [2, { failed: { code: 'unavailable', platform: 'tauri' } }],
+    [3, { failed: { code: 'timeout' } }],
+  ])('branch A: a WebView error code %i is %j', async (code, expected) => {
+    branch.value = 'A'
+    stubGeolocation((_ok, fail) => fail({ code } as GeolocationPositionError))
+    await expect(requestLocationPermission()).resolves.toEqual(expected)
+  })
+
+  it('the refused sentence is the Android one, and no other platform\'s', () => {
+    expect(describeLocationError(refusedLocationError())).toMatch(/Settings → Apps → SnowRaven → Permissions → Location/)
+    expect(describeLocationError(refusedLocationError())).not.toMatch(/Privacy & Security|Windows Settings|System Settings|browser/)
   })
 })

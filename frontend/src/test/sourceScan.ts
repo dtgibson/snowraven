@@ -6,12 +6,11 @@
 // and template literals as tokens, so a `//` inside a URL is not a comment.
 
 import { readdirSync, readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import ts from 'typescript'
 
-/** frontend/src/, absolute. */
-export const SRC_DIR = fileURLToPath(new URL('../', import.meta.url))
+/** frontend/src/, absolute. import.meta.dirname, not a file URL: under jsdom the URL global is jsdom's. */
+export const SRC_DIR = resolve(import.meta.dirname, '..')
 
 /** Every non-test `.ts`/`.tsx` file under frontend/src, as paths relative to it (posix separators). */
 export function shippedSourceFiles(): string[] {

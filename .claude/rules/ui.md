@@ -29,6 +29,7 @@ paths:
   - "frontend/src/lib/openExternal.ts"
   - "frontend/src/lib/newTabLinkDispatch.test.ts"
   - "frontend/src/lib/setup/**"
+  - "frontend/src/lib/platformGates.ts"
   - "frontend/src/lib/namedBirdCardCss.test.ts"
   - "frontend/src/lib/controlRegisters.test.ts"
   - "frontend/src/test/cssSpecificity.ts"
