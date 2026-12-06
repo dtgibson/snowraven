@@ -39,11 +39,9 @@ import { copyText } from '../lib/clipboard'
 import { ModalDialog } from './ui/ModalDialog'
 import { SyncContent, SyncLine } from './ui/SyncLine'
 import { fileRowButtonLabel } from '../lib/fileRowCopy'
-import { activeImportMechanism, pickCsvViaDialog } from '../lib/importMechanism'
-import {
-  refuseByFilename, refuseBySize, refuseByContent, csvInputAccept,
-  unreadableFileMessage, fileNotSavedMessage, PICKER_FAILED_MESSAGE,
-} from '../lib/uploadGuard'
+import { activeImportMechanism } from '../lib/importMechanism'
+import { csvInputAccept } from '../lib/uploadGuard'
+import { importPickedFile, importViaNativePicker, type NativePickResult } from '../lib/dataFileImport'
 import { getCurrentLocation, describeLocationError } from '../lib/location'
 import type { LocationError } from '../lib/location'
 import { clearEbirdObservationsCache } from '../lib/observationsCache'
@@ -1884,11 +1882,16 @@ export function Settings({
   const [ebirdError, setEbirdError] = useState<FileRowError | null>(null)
   const [mlError, setMlError] = useState<FileRowError | null>(null)
 
+  // The sequence keys the row's alert child, so every attempt is a real DOM
+  // replacement (the same refusal twice announces twice). It is monotonic
+  // across clears, because a clear and the next line can land in one batch.
+  const fileErrorSeqRef = useRef(0)
   const setFileError = (slot: 'ebird' | 'ml', message: string | null) => {
     const setError = slot === 'ebird' ? setEbirdError : setMlError
-    setError(previous => message === null
-      ? null
-      : { message, sequence: (previous?.sequence ?? 0) + 1 })
+    if (message === null) { setError(null); return }
+    fileErrorSeqRef.current += 1
+    const sequence = fileErrorSeqRef.current
+    setError({ message, sequence })
   }
 
   // Key state
@@ -1969,111 +1972,43 @@ export function Settings({
       .catch(() => {})
   }, [])
 
-  // File handlers. The tail (upload guards → storage.writeFile → cache
-  // invalidation → metadata refresh) is shared by BOTH import mechanisms
-  // (mobile-app schema §2.6): the file-input path hands it a File's text, the
-  // iOS dialog path hands it an already-read string — so persistence, replace,
-  // error, and metadata semantics stay one code path (FR-10/11/12/13).
-  //
-  // THIS IS THE ONE PLACE AN UPLOAD IS REFUSED, on every platform. The file input
-  // serves desktop, web, Pi, iPhone, iPad and Android alike (both mobile
-  // constants in lib/importMechanism.ts are 'input'), and the native picker
-  // path calls straight into here, so the guards below are not one platform's
-  // opinion of a file. They live in lib/uploadGuard
-  // as a pair rather than as three inline conditions, so an import path added
-  // later gets all of them or visibly none.
-  const importFileContent = async (
-    slot: 'ebird' | 'ml',
-    filename: string,
-    getContent: () => Promise<string>,
-    // The size the picker reports, when the path has one before reading (the
-    // file input's `File.size`). The dialog path has none; its answer is the
-    // content check below (lib/importMechanism.ts says why).
-    byteSize?: number,
-  ) => {
-    const setUploading = slot === 'ebird' ? setEbirdUploading : setMlUploading
-    const setError = (message: string | null) => setFileError(slot, message)
-    // The name and size checks run BEFORE the read, so a huge non-CSV, or an
-    // export over this platform's cap, is never pulled into memory to be refused
-    // afterwards.
-    const nameRefusal = refuseByFilename(filename)
-    if (nameRefusal) {
-      setError(nameRefusal)
-      return
-    }
-    const sizeRefusal = byteSize === undefined ? null : refuseBySize(byteSize, slot)
-    if (sizeRefusal) {
-      setError(sizeRefusal)
-      return
-    }
-    setUploading(true)
-    setError(null)
-    // Which step failed decides the line (android-release FR-29): a read that
-    // fails names the file and says it could not be read, which is not the
-    // same event as a save that failed after the file was read.
-    let reading = true
-    try {
-      const content = await getContent()
-      reading = false
-      // Size, then content. Both refusals render in this row's existing error
-      // line, and both leave whatever was already stored exactly as it was: a
-      // refused upload is not a replace. The size check here is the backstop for
-      // a path with no size before the read; it counts UTF-8 bytes of what was
-      // read, which is what the pre-read check above counts on disk. Without them an oversized file was
-      // written straight to disk on desktop and iOS, and an eBird backup dropped
-      // into the ML Export slot stored happily and failed on the Multimedia tab
-      // later, where nothing could say which file was wrong.
-      const contentRefusal = refuseByContent(slot, content)
-      if (contentRefusal) {
-        setError(contentRefusal)
+  // File handlers. Both import mechanisms (the file input and the native
+  // picker) call the one shared import in lib/dataFileImport.ts, which owns
+  // the refusals, the write, the cache resets, the iCloud upload notice and
+  // the files-epoch signal (first-run-setup-flow schema.md section 5). The
+  // row keeps its busy flag, its line and its status; it no longer calls
+  // onFilesSaved after an import, because the shared import fired the signal.
+  const applyImportResult = (slot: 'ebird' | 'ml', result: NativePickResult) => {
+    switch (result.kind) {
+      case 'saved':
+        if (result.files) setStatus(result.files)
         return
-      }
-      // With sync on, the entry records this device as the file's origin
-      // (FR-11/FR-19); the controller then pushes it on the check that the
-      // save triggers. The iCloud upload never delays the local result (FR-36).
-      const origin: FileOrigin | undefined = syncGate && ics.syncEnabled && ics.deviceId
-        ? {
-            deviceId: ics.deviceId,
-            label: ics.deviceLabel || PLATFORM_WORD[ics.platform ?? 'mac'],
-            platform: ics.platform ?? 'mac',
-          }
-        : undefined
-      await storage.writeFile(slot, content, filename, origin)
-      if (slot === 'ebird') { clearEbirdObservationsCache(); invalidateHotspotSet() }
-      if (slot === 'ml') clearMLExportCache()
-      const updatedStatus = await storage.getFilesStatus()
-      setStatus(updatedStatus)
-      if (origin) icloudActions.fileSaved(slot)
-      onFilesSaved?.()
-    } catch {
-      setError(reading ? unreadableFileMessage(filename) : fileNotSavedMessage(filename))
+      case 'cancelled':
+        return
+      default:
+        setFileError(slot, result.line)
+    }
+  }
+
+  const runImport = async (slot: 'ebird' | 'ml', start: () => Promise<NativePickResult>) => {
+    const setUploading = slot === 'ebird' ? setEbirdUploading : setMlUploading
+    setFileError(slot, null)
+    setUploading(true)
+    try {
+      applyImportResult(slot, await start())
     } finally {
       setUploading(false)
     }
   }
 
   const handleUpload = (slot: 'ebird' | 'ml', file: File) =>
-    importFileContent(slot, file.name, () => file.text(), file.size)
+    runImport(slot, () => importPickedFile(slot, file))
 
   // Mechanism B only (activeImportMechanism() === 'dialog'): native document
-  // picker via plugin-dialog, then the same shared tail. Cancel resolves null
-  // → clean no-op with prior data intact (FR-13).
-  const handleNativePick = async (slot: 'ebird' | 'ml') => {
-    const setError = (message: string | null) => setFileError(slot, message)
-    let picked: Awaited<ReturnType<typeof pickCsvViaDialog>>
-    try {
-      picked = await pickCsvViaDialog()
-    } catch (err) {
-      // A read that failed after the pick carries the file's name
-      // (pickCsvViaDialog); a picker that failed to open has none.
-      const name = (err as { filename?: unknown } | null)?.filename
-      setError(typeof name === 'string' && name ? unreadableFileMessage(name) : PICKER_FAILED_MESSAGE)
-      return
-    }
-    if (!picked) return // cancelled
-    const { filename, content } = picked
-    await importFileContent(slot, filename, () => Promise.resolve(content))
-  }
+  // picker via plugin-dialog, then the same shared import. Cancel is a clean
+  // no-op with prior data intact (FR-13).
+  const handleNativePick = (slot: 'ebird' | 'ml') =>
+    runImport(slot, () => importViaNativePicker(slot))
 
   // Both clear paths report a partial clear with the same sentence, because it
   // is the same event: the file went, one derived document did not. It says

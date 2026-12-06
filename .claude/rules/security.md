@@ -132,6 +132,9 @@ paths:
   - "frontend/src/components/AllWhitePigeon*.tsx"
   - "frontend/src/lib/formatDate.ts"
   - "frontend/src/components/speciesDetail/ui.tsx"
+  - "frontend/src/lib/dataFileImport*.ts"
+  - "frontend/src/lib/detectExportType.ts"
+  - "frontend/src/lib/firstLine.ts"
 ---
 
 <!--

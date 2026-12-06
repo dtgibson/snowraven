@@ -70,6 +70,7 @@ import { Settings } from './Settings'
 import { DEFAULT_TAB_ORDER } from '../lib/tabLayout'
 import type { ConfigurableTab } from '../lib/tabLayout'
 import { isAndroid } from '../lib/platform'
+import { getFilesEpoch } from '../lib/filesChanged'
 import {
   maxUploadBytes, tooLargeMessage, CSV_ONLY_MESSAGE, wrongExportMessage,
   csvInputAccept, unreadableFileMessage, fileNotSavedMessage,
@@ -314,11 +315,16 @@ describe('the accepted upload is unchanged', () => {
     async (_l, row) => {
       const { container, onFilesSaved } = renderSettings()
       await waitFor(() => expect(container.querySelectorAll('input[type="file"]').length).toBe(2))
+      const epochBefore = getFilesEpoch()
 
       upload(container, row.index, row.ownName, row.own)
 
       await waitFor(() => expect(storageMock.writeFile).toHaveBeenCalledWith(row.slot, row.own, row.ownName, undefined))
-      await waitFor(() => expect(onFilesSaved).toHaveBeenCalled())
+      // The shared import (lib/dataFileImport.ts) fires the files epoch once;
+      // Settings no longer calls onFilesSaved after an import
+      // (first-run-setup-flow schema.md section 5).
+      await waitFor(() => expect(getFilesEpoch()).toBe(epochBefore + 1))
+      expect(onFilesSaved).not.toHaveBeenCalled()
       expect(row.clears).toHaveBeenCalled()
       expect(alerts()).toEqual([])
     },

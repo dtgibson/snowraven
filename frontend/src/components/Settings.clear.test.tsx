@@ -68,6 +68,7 @@ vi.mock('../lib/clearDerived', () => ({ purgeDerivedOnClear }))
 
 import { Settings } from './Settings'
 import { DEFAULT_TAB_ORDER } from '../lib/tabLayout'
+import { getFilesEpoch } from '../lib/filesChanged'
 import type { ConfigurableTab } from '../lib/tabLayout'
 
 const SAVED = { filename: 'MyEBirdData.csv', uploadedAt: '2026-08-20T10:00:00.000Z' }
@@ -182,8 +183,9 @@ describe('the local Settings clear (clear-means-clear)', () => {
 
 describe('the upload path is a REPLACE and purges nothing', () => {
   it('a new export bumps the epoch but leaves every derived answer in place', async () => {
-    const { container, onFilesSaved } = renderSettings()
+    const { container } = renderSettings()
     await waitFor(() => clearButtonFor('eBird Backup'))
+    const epochBefore = getFilesEpoch()
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement
     // A real eBird header: since ml-export-hardening the import chokepoint refuses
@@ -195,7 +197,8 @@ describe('the upload path is a REPLACE and purges nothing', () => {
     Object.defineProperty(input, 'files', { value: [file] })
     fireEvent.change(input)
 
-    await waitFor(() => expect(onFilesSaved).toHaveBeenCalled())
+    // The shared import fires the epoch itself (lib/dataFileImport.ts).
+    await waitFor(() => expect(getFilesEpoch()).toBe(epochBefore + 1))
     expect(writeFile).toHaveBeenCalled()
     // The published promise in PRIVACY_POLICY.md: a newer export re-asks only
     // the checklists that have not been answered yet.
