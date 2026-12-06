@@ -739,10 +739,17 @@ describe('a file change reaches an OPEN palette (FR-31, QA-30, R-01)', () => {
         .replace(/\/\*[\s\S]*?\*\//g, '')
 
     const settings = code('src/components/Settings.tsx')
-    // Settings' two paths: the upload/replace tail and the clear handler. Each
-    // clears the parse and then calls `onFilesSaved`, which IS the epoch bump.
+    // Settings' clear handler clears the parse and then calls `onFilesSaved`,
+    // which IS the epoch bump.
     const settingsPairs = [...settings.matchAll(/clearEbirdObservationsCache\(\)[\s\S]{0,900}?onFilesSaved\?\.\(\)/g)]
-    expect(settingsPairs).toHaveLength(2)
+    expect(settingsPairs).toHaveLength(1)
+
+    // The upload/replace tail moved to the one data-file import
+    // (first-run-setup-flow), which Settings and the setup flow both call: it
+    // clears the parse and then bumps the epoch itself.
+    const importer = code('src/lib/dataFileImport.ts')
+    const importPairs = [...importer.matchAll(/clearEbirdObservationsCache\(\)[\s\S]{0,900}?notifyFilesChanged\(\)/g)]
+    expect(importPairs).toHaveLength(1)
 
     const icloud = code('src/lib/icloud/icloudSync.ts')
     // The controller's three sites each call `deps.invalidate(slot)` (whose
