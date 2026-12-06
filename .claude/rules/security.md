@@ -136,6 +136,7 @@ paths:
   - "frontend/src/lib/detectExportType.ts"
   - "frontend/src/lib/firstLine.ts"
   - "frontend/src/lib/apiKeySave*.ts"
+  - "frontend/src/lib/setup/**"
 ---
 
 <!--

@@ -28,6 +28,7 @@ paths:
   - "src-tauri/gen/android/app/src/main/res/**"
   - "frontend/src/lib/openExternal.ts"
   - "frontend/src/lib/newTabLinkDispatch.test.ts"
+  - "frontend/src/lib/setup/**"
   - "frontend/src/lib/namedBirdCardCss.test.ts"
   - "frontend/src/lib/controlRegisters.test.ts"
   - "frontend/src/test/cssSpecificity.ts"

@@ -36,6 +36,7 @@ import { BreedingCodeList } from './components/BreedingCodeList'
 import { NamedBirds } from './components/NamedBirds'
 import { Settings } from './components/Settings'
 import { WelcomeScreen } from './components/WelcomeScreen'
+import { markSetupSeen, readSetupLaunch } from './lib/setup/setupLaunch'
 import { TabNav, type NavItem } from './components/TabNav'
 import { TAB_ICONS } from './lib/tabIcons'
 import { useIsPhone } from './lib/useIsPhone'
@@ -532,32 +533,22 @@ export default function App() {
   // input, so it is read to keep the dependency honest.
   useEffect(() => { void keysVersion; const run = async () => { await fetchKeyStatus() }; run() }, [fetchKeyStatus, keysVersion])
 
-  // Cold-start detection for the first-run welcome: only when no keys, no data files,
-  // and not previously dismissed. Resolves to false fast for returning users (no flash).
+  // Cold-start detection (first-run-setup-flow S-2): the four launch reads
+  // settle one by one and feed one pure decision, so a rejected key or
+  // file-status read keeps the first-run screen closed (unknown is never
+  // empty). Resolves to false fast for returning users (no flash).
   useEffect(() => {
     let cancelled = false
-    void (async () => {
-      try {
-        const [ebirdKey, owKey, files, seen] = await Promise.all([
-          storage.getApiKey('ebird'),
-          storage.getApiKey('openweather'),
-          storage.getFilesStatus().catch(() => null),
-          storage.getSetting<boolean>('welcomeSeen').catch(() => false),
-        ])
-        if (cancelled) return
-        const noKeys = !ebirdKey && !owKey
-        const noFiles = !files || (!files.ebird && !files.ml)
-        setColdStart(noKeys && noFiles && !seen)
-      } catch {
-        if (!cancelled) setColdStart(false)
-      }
-    })()
+    void readSetupLaunch().then(
+      decision => { if (!cancelled) setColdStart(decision === 'open') },
+      () => { if (!cancelled) setColdStart(false) },
+    )
     return () => { cancelled = true }
   }, [])
 
   const dismissWelcome = useCallback(() => {
     setWelcomeDismissed(true)
-    void storage.setSetting<boolean>('welcomeSeen', true)
+    void markSetupSeen()
   }, [])
 
   const handleWelcomeGetStarted = useCallback(() => {
