@@ -21,9 +21,8 @@ import { useICloudState, icloudActions } from '../lib/icloud/icloudState'
 import type { KeySlotView, SlotView } from '../lib/icloud/icloudState'
 import type { Slot } from '../lib/icloud/icloudRecord'
 import type { KeySlot } from '../lib/icloud/keyRecord'
-import type { FileOrigin } from '../lib/storage'
 import {
-  ICS_HEADER, ICS_DESCRIPTION, AVAILABILITY_NOTES, PLATFORM_WORD, hereWord,
+  ICS_HEADER, ICS_DESCRIPTION, AVAILABILITY_NOTES, hereWord,
   statusText, CHECK_FAILED_SUFFIX, announcerText, BUTTONS,
   ENABLE_TITLE, enableNoteItems, REMOVE_TITLE, REMOVE_INTRO, removeOutro, clearTitle, clearBody,
   KEY_SWITCH_LABEL, KEY_SWITCH_DESCRIPTION, KEY_SWITCH_REASON_FILE_SYNC_OFF, KEY_STATE_LABELS,
@@ -47,6 +46,7 @@ import type { LocationError } from '../lib/location'
 import { clearEbirdObservationsCache } from '../lib/observationsCache'
 import { clearMLExportCache } from '../lib/mlExportCache'
 import { clearNetworkCache } from '../lib/networkCache'
+import { saveApiKey } from '../lib/apiKeySave'
 import { invalidateHotspotSet } from '../lib/hotspotSet'
 import { purgeDerivedOnClear } from '../lib/clearDerived'
 import { notifyMapDefaultsChanged } from '../lib/mapDefaultsChanged'
@@ -2077,32 +2077,15 @@ export function Settings({
     setSaving(true)
     setError(null)
     try {
-      // On Apple builds the save stamps this device as the key's origin
-      // whenever a device id exists (icloud-api-key-sync FR-12), switch on or
-      // off; label sanitization happens at the push chokepoint, not here.
-      const origin: FileOrigin | undefined = syncGate && ics.deviceId
-        ? {
-            deviceId: ics.deviceId,
-            label: ics.deviceLabel || PLATFORM_WORD[ics.platform ?? 'mac'],
-            platform: ics.platform ?? 'mac',
-          }
-        : undefined
-      await storage.setApiKey(slot, input.trim(), origin)
-      // A new eBird key must invalidate live eBird responses cached under the
-      // old one (hotspots / recent-obs / region-info), or they'd
-      // linger up to the 90s TTL. It also rebuilds the public-hotspot Set — a Set
-      // built empty before the key was set would otherwise stay empty all session.
-      if (slot === 'ebird') { clearNetworkCache(); invalidateHotspotSet() }
+      // The one key save (lib/apiKeySave.ts): the origin, the write, the eBird
+      // cache resets, the iCloud notice and the keys-epoch signal all happen
+      // there, so Settings and the setup flow cannot differ.
+      const result = await saveApiKey(slot, input)
+      if (result.kind === 'not-saved') { setError(result.line); return }
+      if (result.kind === 'empty') return
       setKeys(prev => ({ ...prev, [slot]: input.trim() }))
       setEditing(false)
       setInput('')
-      // The local save has completed; with the key switch on the controller
-      // shows "Syncing" and pushes it (the upload never delays the local
-      // result, FR-27).
-      if (syncGate && ics.keySyncEnabled) icloudActions.keySaved(slot)
-      onKeysSaved?.()
-    } catch {
-      setError('Could not save key. Please try again.')
     } finally {
       setSaving(false)
     }

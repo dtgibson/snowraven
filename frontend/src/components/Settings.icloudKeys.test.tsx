@@ -12,6 +12,7 @@
 
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor, within, act } from '@testing-library/react'
+import { getKeysEpoch } from '../lib/keysChanged'
 
 const storageMock = vi.hoisted(() => ({
   // icloud-bar-chart-sync: the Bar-chart files section reads the manifest on mount.
@@ -523,10 +524,14 @@ describe('Clear and Save with the key switch on and off (FR-12, FR-28, FR-31, QA
     fireEvent.click((await screen.findAllByRole('button', { name: 'Add key' }))[0])
     const input = screen.getByLabelText('eBird API Key value')
     fireEvent.change(input, { target: { value: ` ${SENTINEL} ` } })
+    const epochBefore = getKeysEpoch()
     fireEvent.click(within(keyEditor('eBird API Key')).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(storageMock.setApiKey).toHaveBeenCalledWith('ebird', SENTINEL, { deviceId: ME, label: "Dave's Mac", platform: 'mac' }))
     await waitFor(() => expect(actions.keySaved).toHaveBeenCalledWith('ebird'))
-    expect(onKeysSaved).toHaveBeenCalled()
+    // The one key save (lib/apiKeySave.ts) bumps the keys epoch itself, once;
+    // Settings no longer calls onKeysSaved after a save (first-run-setup-flow).
+    await waitFor(() => expect(getKeysEpoch()).toBe(epochBefore + 1))
+    expect(onKeysSaved).not.toHaveBeenCalled()
   })
 
   it('a save with the key switch OFF still stamps the origin (FR-12) but never calls keySaved', async () => {

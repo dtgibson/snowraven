@@ -20,7 +20,8 @@ const harness = {
   files: new Map<string, string>(),
   pending: [] as Step[],
   manual: false,
-  reset() { this.files.clear(); this.pending = []; this.manual = false; },
+  failNextWrite: false,
+  reset() { this.files.clear(); this.pending = []; this.manual = false; this.failNextWrite = false; },
 };
 
 function gate<T>(op: FsOp, path: string, effect: () => T): Promise<T> {
@@ -38,7 +39,10 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
     if (v === undefined) throw new Error(`ENOENT: ${path}`);
     return v;
   }),
-  writeTextFile: (path: string, content: string) => gate('write', path, () => { harness.files.set(path, content); }),
+  writeTextFile: (path: string, content: string) => gate('write', path, () => {
+    if (harness.failNextWrite) { harness.failNextWrite = false; throw new Error('disk full'); }
+    harness.files.set(path, content);
+  }),
   mkdir: (path: string) => gate('mkdir', path, () => undefined),
   remove: (path: string) => gate('remove', path, () => { harness.files.delete(path); }),
 }));
@@ -124,6 +128,12 @@ describe('the change-time stamp (FR-12, QA-11)', () => {
     expect(doc().ebird).toBeUndefined();
     expect(await storage.getApiKey('ebird')).toBeNull();
     expect((await storage.getApiKeyEntries()).ebird).toEqual({ state: 'cleared', clearedAt: T, origin: ME });
+  });
+
+  it('a save whose write fails rejects, so no caller reports a key it did not store (first-run-setup-flow S-13)', async () => {
+    harness.failNextWrite = true;
+    await expect(storage.setApiKey('ebird', 'k1')).rejects.toThrow('disk full');
+    expect(await storage.getApiKey('ebird')).toBeNull();
   });
 
   it('a save over a marker replaces it with a key entry', async () => {

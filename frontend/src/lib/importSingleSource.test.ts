@@ -63,3 +63,21 @@ describe('one data-file import', () => {
     expect(settings).toMatch(/\bimportViaNativePicker\(/)
   })
 })
+
+describe('one key save', () => {
+  it('.setApiKey( is called only in lib/apiKeySave.ts, beyond the storage seam that defines it', () => {
+    expect(filesMatching(sources, /\.setApiKey\(/)).toEqual(['lib/apiKeySave.ts'])
+  })
+
+  it('the storage seam defines setApiKey as methods, never calls it', () => {
+    const seam = sources.get('lib/storage.ts') ?? ''
+    expect(seam).toMatch(/\basync setApiKey\(/)
+    expect(seam).not.toMatch(/\.setApiKey\(/)
+  })
+
+  it('Settings saves a key only through saveApiKey', () => {
+    const settings = sources.get('components/Settings.tsx') ?? ''
+    expect(settings).toMatch(/\bsaveApiKey\(/)
+    expect(settings).not.toMatch(/\.setApiKey\(/)
+  })
+})

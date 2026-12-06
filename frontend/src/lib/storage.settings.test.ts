@@ -42,6 +42,33 @@ describe('WebStorage generic settings writes', () => {
   })
 })
 
+// first-run-setup-flow S-13. `setApiKey` discarded the response, so a key the
+// backend refused (a 403 without the app header, a 413, a 500) was reported as
+// saved by Settings, and would have been by the setup flow. It now rejects, and
+// the message carries the status alone, never the value.
+describe('WebStorage key saves reject a refused save', () => {
+  const SENTINEL = 'sentinel-key-value-not-for-output'
+
+  it('posts the value with the app header and resolves on a 2xx', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(storage.setApiKey('openweather', SENTINEL)).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith('/settings/keys/openweather', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', [APP_REQUEST_HEADER]: APP_REQUEST_HEADER_VALUE },
+      body: JSON.stringify({ value: SENTINEL }),
+    })
+  })
+
+  it.each([403, 413, 500])('rejects a %i, naming the status and never the value', async (status) => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status })))
+    const err = await storage.setApiKey('ebird', SENTINEL).then(() => null, (e: unknown) => e as Error)
+    expect(err).toBeInstanceOf(Error)
+    expect(err!.message).toContain(String(status))
+    expect(err!.message).not.toContain(SENTINEL)
+  })
+})
+
 describe('WebStorage file status reads distinguish absence from failure', () => {
   it('returns the backend status when the request succeeds', async () => {
     const files = {

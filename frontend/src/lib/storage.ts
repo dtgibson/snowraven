@@ -425,11 +425,15 @@ class WebStorage implements StorageAdapter {
   }
 
   async setApiKey(service: KeySlot, value: string): Promise<void> {
-    await fetch(`/settings/keys/${service}`, {
+    const res = await fetch(`/settings/keys/${service}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...APP_REQUEST_HEADERS },
       body: JSON.stringify({ value }),
     });
+    // A refused save rejects, so neither caller (Settings, the setup flow)
+    // reports a key it did not store (first-run-setup-flow S-13). The status
+    // is the only thing the message carries; never the value.
+    if (!res.ok) throw new Error(`Saving the ${service} key failed (${res.status})`);
   }
 
   async deleteApiKey(service: KeySlot): Promise<void> {
