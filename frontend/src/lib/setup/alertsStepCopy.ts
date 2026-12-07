@@ -11,12 +11,19 @@ export const ALERTS_LEDE = 'Tells you when eBird reports a species you have neve
 
 export const WHAT_A_YES_DOES = 'What a yes does'
 
-export const ALERTS_ITEMS: { lead: string; text: string }[] = [
-  { lead: 'Notifications', text: 'iOS asks whether SnowRaven may send notifications at the moment you turn Alerts on. That prompt is the notification permission, and setup never asks for it any other way.' },
-  { lead: 'What a check sends', text: FINE_NETWORK },
-  { lead: 'Its settings', text: 'The place, radius, cadence, and quiet hours are set in Settings, under Alerts. Setup sets none of them.' },
-  { lead: 'Turning it off', text: 'Switch Alerts off there at any time, and every scheduled check and pending notification stops at once.' },
-]
+// The items under "What a yes does". The Notifications item names the system
+// through systemName (iOS or iPadOS) and is true in every notification state
+// (amended after QA, 2026-12-06, D-42): iOS asks only if it has not asked
+// before, and the item shows whether notifications were never asked, allowed
+// or refused.
+export function alertsItems(system: string): { lead: string; text: string }[] {
+  return [
+    { lead: 'Notifications', text: `If ${system} has not asked you before, it asks whether SnowRaven may send notifications when you turn Alerts on. That prompt is the notification permission, and setup never asks for it any other way.` },
+    { lead: 'What a check sends', text: FINE_NETWORK },
+    { lead: 'Its settings', text: 'The place, radius, cadence, and quiet hours are set in Settings, under Alerts. Setup sets none of them.' },
+    { lead: 'Turning it off', text: 'Switch Alerts off there at any time, and every scheduled check and pending notification stops at once.' },
+  ]
+}
 
 export const NEEDS_TITLE = 'Alerts begins checking once these three exist'
 

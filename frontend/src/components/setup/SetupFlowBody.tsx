@@ -122,6 +122,13 @@ export default function SetupFlowBody({ mode, onFinish, onClosingMounted }: Setu
     const set = isAssertive ? setAssertive : setPolite
     set(a => ({ text, seq: (a?.seq ?? 0) + 1 }))
   }, [])
+  // Empties the polite region if it still holds `text`: a waiting line is not
+  // left there once its answer is in and spoken assertively, or not spoken at
+  // all; a newer polite line stays (decision D-43, test-report finding 10).
+  const withdraw = useCallback((text: string) => {
+    if (!live.current) return
+    setPolite(a => (a?.text === text ? null : a))
+  }, [])
 
   const move = useCallback((action: NavAction) => {
     if (!live.current) return
@@ -154,8 +161,9 @@ export default function SetupFlowBody({ mode, onFinish, onClosingMounted }: Setu
   const importFile = useCallback((slot: DataFileSlot, start: () => Promise<NativePickResult>, filename: string | null) => {
     setImports(m => ({ ...m, [slot]: { kind: 'running', filename } }))
     setFilesInRun(s => new Set(s).add(slot))
-    announce(importingAnnounce(mobile, filename))
-    const drop = () => setFilesInRun(s => { const n = new Set(s); n.delete(slot); return n })
+    const progress = importingAnnounce(mobile, filename)
+    announce(progress)
+    const drop = () => { setFilesInRun(s => { const n = new Set(s); n.delete(slot); return n }); withdraw(progress) }
     void start().then(result => {
       if (!live.current) return
       if (result.kind === 'saved') {
@@ -177,7 +185,7 @@ export default function SetupFlowBody({ mode, onFinish, onClosingMounted }: Setu
       drop()
       setImports(m => { const n = { ...m }; delete n[slot]; return n })
     })
-  }, [announce, mobile])
+  }, [announce, withdraw, mobile])
 
   const saveKey = useCallback(async (slot: KeySlot, raw: string): Promise<ApiKeySaveResult> => {
     const result = await saveApiKey(slot, raw)
@@ -195,7 +203,8 @@ export default function SetupFlowBody({ mode, onFinish, onClosingMounted }: Setu
   const ipad = reads.ics.platform === 'ipad'
   const locationAsked = useCallback(() => {
     setLocationPending(true)
-    announce(locationWaitingLead(systemName(kind, ipad)))
+    const waiting = locationWaitingLead(systemName(kind, ipad))
+    announce(waiting)
     let settled = false
     return (outcome: LocationPermissionOutcome) => {
       if (settled || !live.current) return
@@ -203,11 +212,15 @@ export default function SetupFlowBody({ mode, onFinish, onClosingMounted }: Setu
       setLocationPending(false)
       setLocationRun(outcome)
       setAnswers(a => a + 1)
-      if (outcome === 'granted') announce(locationAllowedLead(kind, false))
-      else if (outcome === 'refused') announce(`${LOCATION_OFF_LEAD} ${describeLocationError(refusedLocationError())}`, true)
+      if (outcome === 'granted') {
+        announce(locationAllowedLead(kind, false))
+        return
+      }
+      withdraw(waiting)
+      if (outcome === 'refused') announce(`${LOCATION_OFF_LEAD} ${describeLocationError(refusedLocationError())}`, true)
       else announce(describeLocationError(outcome.failed), true)
     }
-  }, [announce, kind, ipad])
+  }, [announce, withdraw, kind, ipad])
 
   const labels = detourLabels(nav, status, steps, index)
   const here = isTauri() ? hereWord(reads.ics.platform) : SERVER_HERE

@@ -38,7 +38,8 @@
 //      control 44 by 44 px and every field 16 px at 390 px wide.
 //   5. LIVE REGIONS (QA-58): both regions in the accessibility tree and empty
 //      while idle; a refused file (twice), each import, each key save and the
-//      result of a yes (web granted and refused, Windows) as the content; and
+//      result of a yes (web granted and refused, Windows) as the content, with
+//      no waiting line left in the polite region after a refusal (D-43); and
 //      every render while an import's saved line is up offers Continue alone,
 //      recorded per commit by an observer (design-spec section 3).
 //   6. REQUESTS (QA-27, QA-49, QA-62): geolocation not called before the yes
@@ -983,7 +984,7 @@ const watchSavedRow = (page, text) => page.evaluate(([q, t]) => {
   window.__savedObs.observe(document.querySelector('.sr-setup-scroller'), { subtree: true, childList: true, characterData: true })
 }, [STATUS, text])
 const savedRows = page => page.evaluate(() => { window.__savedObs?.disconnect(); return window.__savedRows ?? [] })
-const KEYS = { ebird: 'hx7k2m9q4w1z', openweather: 'FAKE0000FAKE0000FAKE0000FAKE0000' } // made up, never printed
+const KEYS = { ebird: 'hx7k2m9q4w1z', openweather: 'FAKE0000FAKE0000FAKE0000FAKE0000' } // made up and plainly fake (security F6), never printed; a save takes any non-empty value
 
 /** Presses forward (not now first, else continue, else begin) until the heading reads `target`. */
 async function walkTo(page, target) {
@@ -1114,10 +1115,13 @@ async function fullWalkLeg(cfg, browser, base) {
     const junk = { name: 'not-a-backup.csv', mimeType: 'text/csv', buffer: Buffer.from('hello,world\n1,2\n') }
     await input.setInputFiles(junk)
     await page.waitForFunction(q => (document.querySelector(q)?.textContent ?? '') !== '', ALERT, { timeout: 15_000 }).catch(() => {})
-    const first = { text: await regionText(page, ALERT), mut: await page.evaluate(() => window.__alertMut) }
+    const first = { text: await regionText(page, ALERT), mut: await page.evaluate(() => window.__alertMut), polite: await regionText(page, STATUS) }
     await input.setInputFiles(junk)
     const changed = await page.waitForFunction(m => window.__alertMut > m, first.mut, { timeout: 15_000 }).then(() => true, () => false)
-    check(5, `${tag}: a refused file's line is the assertive region's content`, !!first.text && first.mut > 0, `"${(first.text ?? '').slice(0, 80)}"`)
+    // The import's progress line is withdrawn from the polite region once the
+    // refusal is spoken, so no waiting line is left there (D-43).
+    check(5, `${tag}: a refused file's line is the assertive region's content, and the polite region keeps no progress line`,
+      !!first.text && first.mut > 0 && first.polite === '', `"${(first.text ?? '').slice(0, 80)}"; polite "${first.polite}"`)
     check(5, `${tag}: refusing the same file again changes the assertive region again`, changed && (await regionText(page, ALERT)) === first.text)
     await watchSavedRow(page, COPY.ebirdSaved)
     await input.setInputFiles({ name: 'MyEBirdData.csv', mimeType: 'text/csv', buffer: Buffer.from(ebirdCsv) })
@@ -1181,10 +1185,14 @@ async function refusedGeoLeg(cfg, browser, base) {
     const shown = await page.waitForFunction(t => document.querySelector('.sr-setup-step')?.textContent.includes(t), COPY.offLead, { timeout: 15_000 }).then(() => true, () => false)
     const after = await page.evaluate(() => window.__srGeo)
     const alert = await regionText(page, ALERT)
+    const polite = await regionText(page, STATUS)
     check(6, `${tag}: geolocation not called before the yes`, before.get === 0 && before.watch === 0, JSON.stringify(before))
     check(6, `${tag}: geolocation called once after the yes`, after.get === 1 && after.watch === 0, JSON.stringify(after))
     check(6, `${tag}: the step shows the refused sentence`, shown)
-    check(5, `${tag}: the refusal is the assertive region's content`, (alert ?? '').startsWith(COPY.offLead), `"${(alert ?? '').slice(0, 80)}"`)
+    // The waiting line is withdrawn from the polite region once the refusal is
+    // spoken; nothing polite came before it in this walk, so it is empty (D-43).
+    check(5, `${tag}: the refusal is the assertive region's content, and the polite region keeps no waiting line`,
+      (alert ?? '').startsWith(COPY.offLead) && polite === '', `"${(alert ?? '').slice(0, 80)}"; polite "${polite}"`)
   } finally { await ctx.close() }
 }
 const REFUSED = { 5: 1, 6: 4 }

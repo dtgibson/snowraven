@@ -20,7 +20,7 @@ import { FINE_NETWORK, NOTIFICATIONS_DENIED as SECTION_NOTIFICATIONS_DENIED } fr
 import { KEY_STATE_LABELS, STATE_LABELS } from '../../../lib/icloud/icloudCopy'
 import { isEssential, stepsFor } from '../../../lib/setup/setupSteps'
 import {
-  ALERTS_CHECKING, ALERTS_ITEMS, ALERTS_LEDE, ALERTS_ON_LEAD, alertsOnAnnounce, FINE_NOT_YET, FINE_WILL_CHECK, NEED_LINES, NEED_NAMES,
+  ALERTS_CHECKING, ALERTS_LEDE, ALERTS_ON_LEAD, alertsItems, alertsOnAnnounce, FINE_NOT_YET, FINE_WILL_CHECK, NEED_LINES, NEED_NAMES,
   NEEDS_TITLE, TURN_ON_ALERTS,
 } from '../../../lib/setup/alertsStepCopy'
 import { asLead, CONTINUE, NOT_NOW, OPTIONAL } from '../../../lib/setup/setupFlowCopy'
@@ -96,17 +96,21 @@ describe('presence (QA-31)', () => {
 })
 
 describe('what the step says (QA-32)', () => {
-  it('states each of FR-41\'s points, the "what is sent" sentence being the Alerts section\'s own', () => {
-    render(<AlertsStep {...stepProps({ kind: 'ios', status: alertsStatus(alertsSnapshot()) })} />)
-    const text = document.body.textContent ?? ''
-    expect(text).toContain(ALERTS_LEDE)
-    for (const it of ALERTS_ITEMS) {
-      expect(screen.getByText(it.lead)).toBeTruthy()
-      expect(screen.getByText(it.text)).toBeTruthy()
+  it('states each of FR-41\'s points, the "what is sent" sentence being the Alerts section\'s own, naming iOS or iPadOS as the device is', () => {
+    for (const [ipad, system] of [[false, 'iOS'], [true, 'iPadOS']] as const) {
+      const { unmount } = render(<AlertsStep {...stepProps({ kind: 'ios', ipad, status: alertsStatus(alertsSnapshot()) })} />)
+      const text = document.body.textContent ?? ''
+      expect(text).toContain(ALERTS_LEDE)
+      for (const it of alertsItems(system)) {
+        expect(screen.getByText(it.lead)).toBeTruthy()
+        expect(screen.getByText(it.text)).toBeTruthy()
+      }
+      expect(text).toContain(`If ${system} has not asked you before`)
+      expect(screen.getByText(FINE_NETWORK)).toBeTruthy()
+      expect(screen.getByText(NEEDS_TITLE)).toBeTruthy()
+      for (const n of Object.values(NEED_NAMES)) expect(screen.getByText(n)).toBeTruthy()
+      unmount()
     }
-    expect(screen.getByText(FINE_NETWORK)).toBeTruthy()
-    expect(screen.getByText(NEEDS_TITLE)).toBeTruthy()
-    for (const n of Object.values(NEED_NAMES)) expect(screen.getByText(n)).toBeTruthy()
   })
 })
 
@@ -122,7 +126,7 @@ describe('a yes is the Settings switch (QA-33)', () => {
     expect(invokeMock).not.toHaveBeenCalled()
   })
 
-  it('a yes calls setEnabled(true) once, with no settings change beside it, and while its answer is out the step waits naming the system and no prompt (amended after QA, D-41)', async () => {
+  it('a yes calls setEnabled(true) once, with no settings change beside it, and while its answer is out the step waits naming the system and no prompt and announces nothing, then announces only the result (amended after QA, D-41, D-43)', async () => {
     for (const ipad of [false, true]) {
       actions.setEnabled.mockClear()
       const after = alertsSnapshot({ enabled: true, fixedPlace: PLACE })
@@ -138,10 +142,13 @@ describe('a yes is the Settings switch (QA-33)', () => {
       const box = document.querySelector('.sr-setup-status')?.textContent ?? ''
       expect(box).toBe(`Waiting for ${ipad ? 'iPadOS' : 'iOS'} to answer. You can keep going; the answer is taken whenever it arrives.`)
       expect(box).not.toMatch(/prompt/i)
+      // The waiting state puts nothing in the polite region, so no waiting line
+      // can be left there once the answer is in (D-43).
+      expect(announce).not.toHaveBeenCalled()
       await act(async () => { answer() })
       expect(actions.setEnabled.mock.calls).toEqual([[true]])
       expect(otherActionCalls()).toBe(0)
-      expect(announce).toHaveBeenCalledWith(alertsOnAnnounce(false))
+      expect(announce.mock.calls).toEqual([[alertsOnAnnounce(false)]])
       unmount()
     }
   })

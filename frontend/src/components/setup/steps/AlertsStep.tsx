@@ -9,7 +9,7 @@ import { alertsActions, getAlertsState } from '../../../lib/alerts/alertsState'
 import type { SetupStepProps } from '../../../lib/setup/setupSteps'
 import { alertsNeeds, allNeedsMet } from '../../../lib/setup/alertsStepNeeds'
 import {
-  ALERTS_CHECKING, ALERTS_ITEMS, ALERTS_LEDE, ALERTS_ON_LEAD, alertsOnAnnounce, alertsOnRest, alertsWaiting,
+  ALERTS_CHECKING, ALERTS_LEDE, ALERTS_ON_LEAD, alertsItems, alertsOnAnnounce, alertsOnRest, alertsWaiting,
   FINE_CHECKING, FINE_NOT_YET, FINE_WILL_CHECK, NEED_LINES, NEED_NAMES, NEEDS_TITLE, NOTIFICATIONS_DENIED,
   TURN_ON_ALERTS, WHAT_A_YES_DOES, type NeedLine,
 } from '../../../lib/setup/alertsStepCopy'
@@ -46,6 +46,7 @@ export default function AlertsStep(p: SetupStepProps) {
   const met = allNeedsMet(needs)
   const on = snap?.settings.enabled === true
   const notificationsOff = snap?.permissions.notifications === 'denied'
+  const system = systemName(p.kind, p.ipad)
 
   const yes = () => {
     setAsking(true)
@@ -84,7 +85,7 @@ export default function AlertsStep(p: SetupStepProps) {
       </>
     )
   } else if (asking && !on) {
-    const w = alertsWaiting(systemName(p.kind, p.ipad))
+    const w = alertsWaiting(system)
     body = (
       <>
         <StatusBox tone="waiting" lead={w.lead}>{w.rest}</StatusBox>
@@ -105,7 +106,7 @@ export default function AlertsStep(p: SetupStepProps) {
       <>
         {notificationsOff && <StatusBox tone="off">{NOTIFICATIONS_DENIED}</StatusBox>}
         <BlockTitle>{WHAT_A_YES_DOES}</BlockTitle>
-        <ItemCard items={ALERTS_ITEMS} />
+        <ItemCard items={alertsItems(system)} />
         {needsList}
         <Actions>
           <SetupButton primary onClick={yes}>{TURN_ON_ALERTS}</SetupButton>

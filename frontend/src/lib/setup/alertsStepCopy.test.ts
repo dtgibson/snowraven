@@ -7,11 +7,11 @@
 
 import { describe, expect, it } from 'vitest'
 import * as copy from './alertsStepCopy'
-import { ALERTS_ITEMS, alertsOnAnnounce, alertsOnRest, NEED_LINES, NEED_NAMES, NOTIFICATIONS_DENIED } from './alertsStepCopy'
+import { alertsItems, alertsOnAnnounce, alertsOnRest, NEED_LINES, NEED_NAMES, NOTIFICATIONS_DENIED } from './alertsStepCopy'
 import { FINE_NETWORK, NOTIFICATIONS_DENIED as SECTION_NOTIFICATIONS_DENIED } from '../alerts/alertsCopy'
 
-function lead(l: string) {
-  const item = ALERTS_ITEMS.find(i => i.lead === l)
+function lead(l: string, system = 'iOS') {
+  const item = alertsItems(system).find(i => i.lead === l)
   if (!item) throw new Error(`no item led "${l}"`)
   return item.text
 }
@@ -46,7 +46,10 @@ describe('what the step borrows (delivery)', () => {
 
 describe('FR-41\'s points (content)', () => {
   it('the items carry each fact the requirement names', () => {
-    expect(lead('Notifications')).toMatch(/iOS asks .*notifications .*turn Alerts on/)
+    // True whether notifications were never asked, allowed or refused, and it
+    // names the system the step runs on (amended after QA, 2026-12-06, D-42).
+    expect(lead('Notifications')).toBe('If iOS has not asked you before, it asks whether SnowRaven may send notifications when you turn Alerts on. That prompt is the notification permission, and setup never asks for it any other way.')
+    expect(lead('Notifications', 'iPadOS')).toBe('If iPadOS has not asked you before, it asks whether SnowRaven may send notifications when you turn Alerts on. That prompt is the notification permission, and setup never asks for it any other way.')
     expect(lead('Its settings')).toMatch(/place, radius, cadence, and quiet hours .*Settings, under Alerts/)
     expect(lead('Turning it off')).toMatch(/at any time/)
     expect(Object.values(NEED_NAMES)).toEqual(['An eBird API key', 'Your eBird backup', 'A place to measure from'])
