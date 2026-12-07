@@ -21,7 +21,7 @@ Repo: https://github.com/dtgibson/snowraven.git
 Builds:
   - versionName: 1.0.84
     versionCode: 10000841
-    commit: d487ac66f486435d100d7d8f92780c2ae6000aae
+    commit: bb1f728365d76599cdb89574b58d06418828cbf0
     timeout: 10800
     sudo:
       - apt-get update
@@ -46,7 +46,7 @@ Builds:
 
   - versionName: 1.0.84
     versionCode: 10000842
-    commit: d487ac66f486435d100d7d8f92780c2ae6000aae
+    commit: bb1f728365d76599cdb89574b58d06418828cbf0
     timeout: 10800
     sudo:
       - apt-get update
@@ -71,7 +71,7 @@ Builds:
 
   - versionName: 1.0.84
     versionCode: 10000844
-    commit: d487ac66f486435d100d7d8f92780c2ae6000aae
+    commit: bb1f728365d76599cdb89574b58d06418828cbf0
     timeout: 10800
     sudo:
       - apt-get update
