@@ -148,6 +148,7 @@ const COPY = {
   stillWaiting: await constant(FLOW, 'LOCATION_STILL_WAITING'),
   systemWindows: await literal(FLOW, /case 'windows': return '([^']+)'/, 'the Windows system name'),
   systemAndroid: await literal(FLOW, /case 'android': return '([^']+)'/, 'the Android system name'),
+  systemIos: await literal(FLOW, /case 'ios': return ipad \? '[^']+' : '([^']+)'/, 'the iOS system name'),
   icloudOn: await constant(FLOW, 'ICLOUD_ON_LEAD'),
   earlierInSetup: await literal(FLOW, /on \$\{here\} (earlier in setup) to them/, 'the earlier-in-setup words'),
   notDownloaded: await literal('lib/icloud/icloudCopy.ts', /'in-icloud-not-downloaded': '([^']+)'/, 'the not-downloaded sync label'),
@@ -185,7 +186,7 @@ function NATIVE(p) {
   const log = []
   const unknown = []
   const held = {}
-  const mode = { icloud: p.icloud ?? 'available', location: p.location ?? 'grant', link: p.link ?? 'now' }
+  const mode = { icloud: p.icloud ?? 'available', location: p.location ?? 'grant', link: p.link ?? 'now', alertsEnable: p.alertsEnable ?? 'now' }
   const status = () => ({ state: 'available', deviceLabel: 'Harness device', platform: p.icloudPlatform ?? 'mac' })
   const fileStatus = { present: false, downloaded: false, downloading: false, byteLength: null, uploaded: false, uploading: false }
   const keyStatus = { present: false, downloaded: false, downloading: false, uploaded: false, uploading: false }
@@ -247,7 +248,10 @@ function NATIVE(p) {
       case 'icloud_push_items_cleared': return { failed: [] }
       case 'icloud_diagnostics': return {}
       case 'alerts_snapshot': return snapshot()
-      case 'alerts_set_enabled': alerts.settings.enabled = !!args.enabled; return snapshot()
+      case 'alerts_set_enabled': {
+        const set = () => { alerts.settings.enabled = !!args.enabled; return snapshot() }
+        return mode.alertsEnable === 'hold' ? hold('alerts_set_enabled').then(set) : set()
+      }
       case 'alerts_update_settings': return snapshot()
       case 'alerts_clear_inbox': return snapshot()
       case 'alerts_purge_inbox': return null
@@ -1340,7 +1344,7 @@ async function alertsStatesLeg(cfg, browser, base, pass) {
   const alerts = stepName('alerts')
   for (const viewport of SIZES) {
     const tag = `${cfg.id} ${cfg.engine} ${pass.id} states ${viewport.width}x${viewport.height} 200%`
-    const { ctx, page, errors, shape } = await openFlow(browser, base, cfg, { viewport, css: pass.css, scale: 2, native: { alertsModel: 'fixed' } })
+    const { ctx, page, errors, shape } = await openFlow(browser, base, cfg, { viewport, css: pass.css, scale: 2, native: { alertsModel: 'fixed', alertsEnable: 'hold' } })
     try {
       await walkTo(page, alerts)
       const needs = await stepText(page)
@@ -1348,7 +1352,18 @@ async function alertsStatesLeg(cfg, browser, base, pass) {
       check(1, `${tag}: the Alerts step lists all three needs as open`, missing.length === 0, missing.length ? `missing: ${missing.join(' | ')}` : '')
       await measureStep(cfg, page, `${tag} "${alerts}" with three needs`, shape)
       await pressNamed(page, COPY.turnOnAlerts)
-      check(1, `${tag}: Alerts reads as on after the yes`, await stepShows(page, COPY.alertsOn))
+      // While the notification answer is held, the step waits in the location
+      // step's words, naming iOS and no prompt (amended after QA, 2026-12-06):
+      // iOS answers without a prompt once notifications have been answered.
+      const lead = COPY.waitingLead.replace('${system}', COPY.systemIos)
+      const waiting = await stepShows(page, `${lead} ${COPY.waitingRest}`)
+      const box = await page.evaluate(() => document.querySelector('.sr-setup-step .sr-setup-status')?.textContent ?? '')
+      const held = await page.evaluate(() => window.__srNative.isHeld('alerts_set_enabled'))
+      await page.evaluate(() => window.__srNative.release('alerts_set_enabled'))
+      const on = await stepShows(page, COPY.alertsOn)
+      check(1, `${tag}: while its answer is held the Alerts step waits naming ${COPY.systemIos} and no prompt, and reads as on after it`,
+        waiting && held && box.includes(lead) && !/prompt/i.test(box) && on,
+        `waiting words ${waiting}, answer held ${held}, box "${box}", on ${on}`)
       await quiet(page)
       await measureStep(cfg, page, `${tag} "${alerts}" on`, shape)
       await walkTo(page, COPY.closing)

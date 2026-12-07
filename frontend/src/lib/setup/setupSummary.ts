@@ -21,7 +21,7 @@ export type ItemReading =
   | { state: 'in-place' }
   | { state: 'not-in-place' }
   /** words: a fixed string from icloudCopy.ts when iCloud is why; for
-   *  location, describeLocationError's sentence or the prompt-open words. */
+   *  location, describeLocationError's sentence or the still-waiting words. */
   | { state: 'not-known'; words?: string }
   /** words: the sync label Settings shows. `importing` marks a file import
    *  begun in this run and still running, which is also on its way and never

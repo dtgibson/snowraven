@@ -122,14 +122,28 @@ describe('a yes is the Settings switch (QA-33)', () => {
     expect(invokeMock).not.toHaveBeenCalled()
   })
 
-  it('a yes calls setEnabled(true) once, with no settings change beside it', async () => {
-    afterEnable = alertsSnapshot({ enabled: true, fixedPlace: PLACE })
-    const announce = vi.fn()
-    render(<AlertsStep {...stepProps({ kind: 'ios', status: alertsStatus(alertsSnapshot()), announce })} />)
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: TURN_ON_ALERTS })) })
-    expect(actions.setEnabled.mock.calls).toEqual([[true]])
-    expect(otherActionCalls()).toBe(0)
-    expect(announce).toHaveBeenCalledWith(alertsOnAnnounce(false))
+  it('a yes calls setEnabled(true) once, with no settings change beside it, and while its answer is out the step waits naming the system and no prompt (amended after QA, D-41)', async () => {
+    for (const ipad of [false, true]) {
+      actions.setEnabled.mockClear()
+      const after = alertsSnapshot({ enabled: true, fixedPlace: PLACE })
+      let answer: () => void = () => {}
+      actions.setEnabled.mockImplementationOnce(() => new Promise<void>(resolve => {
+        answer = () => { setAlertsState({ loaded: true, snapshot: after }); resolve() }
+      }))
+      const announce = vi.fn()
+      const { unmount } = render(<AlertsStep {...stepProps({ kind: 'ios', ipad, status: alertsStatus(alertsSnapshot()), announce })} />)
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: TURN_ON_ALERTS })) })
+      // iOS answers without a prompt once notifications have been answered
+      // before, so the waiting words name the system and no prompt.
+      const box = document.querySelector('.sr-setup-status')?.textContent ?? ''
+      expect(box).toBe(`Waiting for ${ipad ? 'iPadOS' : 'iOS'} to answer. You can keep going; the answer is taken whenever it arrives.`)
+      expect(box).not.toMatch(/prompt/i)
+      await act(async () => { answer() })
+      expect(actions.setEnabled.mock.calls).toEqual([[true]])
+      expect(otherActionCalls()).toBe(0)
+      expect(announce).toHaveBeenCalledWith(alertsOnAnnounce(false))
+      unmount()
+    }
   })
 })
 

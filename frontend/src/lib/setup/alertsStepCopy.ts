@@ -5,6 +5,7 @@
 // lib/alerts/alertsCopy.ts and not retyped (QA-32).
 
 import { FINE_NETWORK, NOTIFICATIONS_DENIED } from '../alerts/alertsCopy'
+import { locationWaiting } from './setupFlowCopy'
 
 export const ALERTS_LEDE = 'Tells you when eBird reports a species you have never recorded near a place you choose. Turning it on is also what asks for permission to send notifications.'
 
@@ -44,7 +45,14 @@ export const FINE_CHECKING = 'All three exist, so Alerts is checking.'
 
 export const TURN_ON_ALERTS = 'Turn on Alerts'
 
-export const ALERTS_WAITING = { lead: 'Waiting for your answer.', rest: 'iOS is asking about notifications in its own prompt.' }
+// The waiting state while the notification answer is out names the system
+// (systemName, iOS or iPadOS) and no prompt, in the location step's own words
+// (amended after QA, 2026-12-06, D-41): iOS answers without a prompt once
+// notifications have been answered before, so a sentence saying iOS is asking
+// would be untrue there for as long as the state lasts.
+export function alertsWaiting(system: string): { lead: string; rest: string } {
+  return locationWaiting(system)
+}
 export const ALERTS_CHECKING = {
   lead: 'Checking whether Alerts is on.',
   rest: 'This takes a moment after launch. You can wait, or keep going and turn it on later in Settings, under Alerts.',

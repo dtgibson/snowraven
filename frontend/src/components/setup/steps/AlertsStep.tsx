@@ -9,11 +9,11 @@ import { alertsActions, getAlertsState } from '../../../lib/alerts/alertsState'
 import type { SetupStepProps } from '../../../lib/setup/setupSteps'
 import { alertsNeeds, allNeedsMet } from '../../../lib/setup/alertsStepNeeds'
 import {
-  ALERTS_CHECKING, ALERTS_ITEMS, ALERTS_LEDE, ALERTS_ON_LEAD, ALERTS_WAITING, alertsOnAnnounce, alertsOnRest,
+  ALERTS_CHECKING, ALERTS_ITEMS, ALERTS_LEDE, ALERTS_ON_LEAD, alertsOnAnnounce, alertsOnRest, alertsWaiting,
   FINE_CHECKING, FINE_NOT_YET, FINE_WILL_CHECK, NEED_LINES, NEED_NAMES, NEEDS_TITLE, NOTIFICATIONS_DENIED,
   TURN_ON_ALERTS, WHAT_A_YES_DOES, type NeedLine,
 } from '../../../lib/setup/alertsStepCopy'
-import { asLead, CONTINUE, NOT_NOW } from '../../../lib/setup/setupFlowCopy'
+import { asLead, CONTINUE, NOT_NOW, systemName } from '../../../lib/setup/setupFlowCopy'
 import { readingTone, type ItemReading } from '../../../lib/setup/setupSummary'
 import { Actions, BlockTitle, ItemCard, SetupButton, StatusBox, SummaryRow } from './parts'
 
@@ -84,9 +84,10 @@ export default function AlertsStep(p: SetupStepProps) {
       </>
     )
   } else if (asking && !on) {
+    const w = alertsWaiting(systemName(p.kind, p.ipad))
     body = (
       <>
-        <StatusBox tone="waiting" lead={ALERTS_WAITING.lead}>{ALERTS_WAITING.rest}</StatusBox>
+        <StatusBox tone="waiting" lead={w.lead}>{w.rest}</StatusBox>
         <Actions><SetupButton primary arrow onClick={p.goForward}>{CONTINUE}</SetupButton></Actions>
       </>
     )
