@@ -346,6 +346,32 @@ describe('the file row (QA-38 to QA-42)', () => {
     expect(screen.getByText(FILE_SAVED_LEAD.ml)).toBeTruthy()
   })
 
+  // The round trip between the import saying "saved" and the files-epoch
+  // re-read: the step is already "a file is saved" (design-spec section 3).
+  // Found by verify-setup-flow.mjs at SR_VERIFY_SLOW_MS=300, where the row read
+  // Continue, then Not now beside the green box, then Continue again.
+  it('a saved import offers Continue alone at once, before the status re-read lands, and no "No file saved" pill', () => {
+    for (const slot of ['ebird', 'ml'] as const) {
+      const goForward = vi.fn()
+      const r = render(<FileStep slot={slot} p={stepProps({ goForward, status: setupStatus({ files: { ebird: null, ml: null } }), imports: { [slot]: { kind: 'saved' } } })} />)
+      expect(screen.getByText(FILE_SAVED_LEAD[slot])).toBeTruthy()
+      const actions = [...document.querySelectorAll('.sr-setup-actions button')].map(b => b.textContent?.trim())
+      expect(actions, slot).toEqual([CONTINUE])
+      expect(screen.queryByRole('button', { name: NOT_NOW })).toBeNull()
+      expect(screen.queryByText(NO_FILE_SAVED)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: CONTINUE }))
+      expect(goForward).toHaveBeenCalledTimes(1)
+      // The re-read landing changes nothing in the action row.
+      r.rerender(<FileStep slot={slot} p={stepProps({ goForward, status: setupStatus({ files: { ebird: slot === 'ebird' ? EBIRD : null, ml: slot === 'ml' ? ML : null } }), imports: { [slot]: { kind: 'saved' } } })} />)
+      expect([...document.querySelectorAll('.sr-setup-actions button')].map(b => b.textContent?.trim()), slot).toEqual([CONTINUE])
+      r.unmount()
+    }
+    // The control: nothing saved in this run and no file still offers the import and Not now.
+    render(<FileStep slot="ebird" p={stepProps({ status: setupStatus({ files: { ebird: null, ml: null } }) })} />)
+    expect(screen.getByRole('button', { name: NOT_NOW })).toBeTruthy()
+    expect(screen.getByText(NO_FILE_SAVED)).toBeTruthy()
+  })
+
   it('no control on the step is disabled for want of an essential (FR-75)', () => {
     for (const files of [{ ebird: null, ml: null }, { ebird: EBIRD, ml: ML }]) {
       for (const keys of [{ ebird: false, openweather: false }, { ebird: true, openweather: true }]) {

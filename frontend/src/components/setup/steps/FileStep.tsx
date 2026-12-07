@@ -34,6 +34,12 @@ export function FileStep({ slot, p }: { slot: DataFileSlot; p: SetupStepProps })
   const reading = fileReading(slot, status)
   const run = imports[slot]
   const running = run?.kind === 'running'
+  // The import has said it saved the file and the status re-read (on the files
+  // epoch) has not landed yet: for that round trip the step is already "a file
+  // is saved" (design-spec section 3), so it offers Continue alone and never a
+  // "No file saved" pill beside the green box. The name and date wait for the
+  // re-read, the one place they come from.
+  const justSaved = run?.kind === 'saved' && !info
   const item = slot === 'ebird' ? 'ebird-backup' : 'ml-export'
 
   const obtain = slot === 'ebird'
@@ -108,7 +114,7 @@ export function FileStep({ slot, p }: { slot: DataFileSlot; p: SetupStepProps })
             <Button type="button" className="sr-btn-quiet" onClick={pick} disabled={running} aria-busy={running || undefined}>
               {importLabel}
             </Button>
-          ) : status.files !== null && reading.state === 'not-in-place' && !running ? (
+          ) : status.files !== null && reading.state === 'not-in-place' && !running && !justSaved ? (
             <span className="sr-setup-pill">{NO_FILE_SAVED}</span>
           ) : null}
         </div>
@@ -127,7 +133,7 @@ export function FileStep({ slot, p }: { slot: DataFileSlot; p: SetupStepProps })
       {run?.kind === 'saved' && <StatusBox tone="ok" lead={FILE_SAVED_LEAD[slot]}>{FILE_SAVED_REST}</StatusBox>}
 
       <Actions>
-        {info ? (
+        {info || justSaved ? (
           <SetupButton primary arrow onClick={p.goForward}>{CONTINUE}</SetupButton>
         ) : (
           <>
