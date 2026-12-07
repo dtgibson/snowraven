@@ -33,9 +33,12 @@ STEP 1: IMPORT THE DEMO DATA
 
 1. In Safari, download both CSV files above (long-press each link, then
    Download Linked File). They land in the Files app.
-2. In SnowRaven's Settings, under Default Files, choose "Import file..." for
-   the eBird backup and pick snowraven-demo-ebird-backup.csv. Repeat for the
-   ML export with snowraven-demo-ml-export.csv.
+2. Open SnowRaven. A fresh install opens on setup. On its eBird backup step,
+   choose "Import file..." and pick snowraven-demo-ebird-backup.csv; on the
+   Macaulay Library export step, do the same with
+   snowraven-demo-ml-export.csv. Then choose "Skip setup", which keeps both
+   files. (If setup was skipped first, import the two files in SnowRaven's
+   Settings, under Default Files, with "Import file..." for each.)
 
 STEP 2: THE FULL EXPERIENCE, NO KEY NEEDED
 

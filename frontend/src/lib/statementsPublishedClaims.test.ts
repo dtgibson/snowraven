@@ -133,7 +133,7 @@ describe('H-P2 (Auditor I6): the iOS location prompt can first come from Current
 
   it('names the first request as the trigger, with its examples, in both files', () => {
     const s = sentenceWith(md, OPENER)
-    expect(s).toContain(`(for example when you tap "Use my location", use the "Current" lookup, or press "${PLAN_COPY.entryLabel}" with no place chosen) iOS shows the system location permission prompt`)
+    expect(s).toContain(`(for example when you tap "Use my location", use the "Current" lookup, press "${PLAN_COPY.entryLabel}" with no place chosen, or say yes to location in setup) iOS shows the system location permission prompt`)
     expect(md).not.toContain('the first time you tap "Use my location"')
     expect(sentenceWith(html, OPENER)).toBe(s)
     expect(html).toBe(md)
