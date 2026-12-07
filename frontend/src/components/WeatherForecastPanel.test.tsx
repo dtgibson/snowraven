@@ -57,7 +57,8 @@ vi.mock('../lib/location', () => ({
 }))
 
 // android-release FR-56: the predicate that hides the Current lookup under
-// location branch B. True by default (iOS, desktop, web); one test flips it.
+// location branch B. True by default (iOS, desktop, web, and Android under
+// branch A, in force since first-run-setup-flow); one test flips it.
 const showLocationControlsMock = vi.fn(() => true)
 vi.mock('../lib/platformGates', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/platformGates')>()),
@@ -111,7 +112,8 @@ afterEach(cleanup)
 describe('WeatherForecastPanel', () => {
   // android-release FR-56: under location branch B (Android) the Current lookup
   // is absent, so the card's sentence names only what Plan does there; with
-  // location controls shown (iOS, desktop, web) the sentence is unchanged.
+  // location controls shown (iOS, desktop, web, Android under branch A) the
+  // sentence is unchanged.
   it('the "Now, or any time ahead" sentence follows the location predicate', () => {
     const withCurrent = 'Skip the checklist: get weather and tide for where you are, or for a place and time you choose.'
     const planOnly = 'Skip the checklist: get weather and tide for a place and time you choose.'

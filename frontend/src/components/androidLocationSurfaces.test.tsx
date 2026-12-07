@@ -3,11 +3,11 @@
 // QA-92 (first-run-setup-flow schema.md sections 20.6 and 23.2): the five
 // location controls on Android, read through the REAL platform module and the
 // REAL predicate, with only the os plugin's probe ('android') and the branch
-// switch mocked. The branch is mocked to each value in turn and the committed
-// value is never read, so every row here is green on both sides of the flip
-// and lands with the code it tests. The "as committed" row (the constant is
-// 'A' and the predicate true with no mock) belongs to the flip commit, not
-// this file.
+// switch mocked. The branch is mocked to each value in turn, so every row but
+// the last is green on both sides of the flip and landed with the code it
+// tests. The last, "as committed" (the constant is 'A' and the predicate true
+// at it), landed with the flip commit and is the one row that reads the
+// committed value.
 //
 // The controls, each rendered through the smallest component that owns it:
 //   the Map Explorer's location button and its filters' Use my location
@@ -420,5 +420,19 @@ describe("the Map Explorer's link landing is reached only through the link contr
     branch.value = b
     expect(widgetsSupported()).toBe(false)
     expect(alertsSupported()).toBe(false)
+  })
+})
+
+// ── As committed (the Android location flip) ────────────────────────────────
+// The one row in this file that reads the real constant rather than the mock:
+// the shipped switch is 'A', and the predicate, read through the real platform
+// module at that value, shows the location controls on Android.
+describe('as committed', () => {
+  it("the shipped switch is 'A', and on Android the predicate is true at it", async () => {
+    const actual = await vi.importActual<typeof import('../lib/androidLocation')>('../lib/androidLocation')
+    expect(actual.ANDROID_LOCATION_BRANCH).toBe('A')
+    branch.value = actual.ANDROID_LOCATION_BRANCH
+    expect(isAndroid()).toBe(true)
+    expect(showLocationControls()).toBe(true)
   })
 })

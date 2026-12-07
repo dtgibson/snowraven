@@ -10,6 +10,11 @@
 // first, so a commented-out permission or pin can neither satisfy nor fail it,
 // and it runs on the Linux CI runner with no Android tooling.
 //
+// The manifest's permission set is pinned to ANDROID_LOCATION_BRANCH. Branch A
+// is in force since first-run-setup-flow (the user's decision of 2026-12-06):
+// INTERNET and the two foreground location permissions, never background
+// location (QA-96).
+//
 // What it cannot see: the MERGED manifest of a real build, which adds library
 // entries (androidx.core's signature-level DYNAMIC_RECEIVER_NOT_EXPORTED
 // permission, and the activity and receiver the linked libraries declare).
@@ -153,7 +158,7 @@ function expectedPermissions(branch: 'A' | 'B'): string[] {
 }
 
 describe('the manifest (FR-24, NFR-05, QA-24, QA-56)', () => {
-  it('declares exactly the permission set of the location branch in force (INTERNET only under B)', () => {
+  it('declares exactly the permission set of the location branch in force (branch A: INTERNET and the two foreground location permissions)', () => {
     expect(permissions(manifest)).toEqual(expectedPermissions(ANDROID_LOCATION_BRANCH))
   })
 
@@ -290,10 +295,10 @@ describe('MainActivity.kt: the native half of the inset and theme contracts (des
   const css = readRepo('frontend/src/globals.css')
   const theme = readRepo('frontend/src/lib/theme.ts')
 
-  it('installs both hooks in onWebViewCreate, after edge-to-edge', () => {
+  it('installs the three hooks in onWebViewCreate, after edge-to-edge', () => {
     expect(mainActivity).toMatch(/enableEdgeToEdge\(\)\s*\n\s*super\.onCreate/)
     const hook = kotlinBlock(mainActivity, 'override fun onWebViewCreate(webView: WebView)')
-    expect(kotlinStatements(hook)).toEqual(['installInsets(webView)', 'installThemeChannel(webView)'])
+    expect(kotlinStatements(hook)).toEqual(['installInsets(webView)', 'installThemeChannel(webView)', 'installLocationPrompt(webView)'])
   })
 
   // The token rows below cannot see a registration that is present but never
@@ -325,6 +330,9 @@ describe('MainActivity.kt: the native half of the inset and theme contracts (des
     const hook = kotlinBlock(mainActivity, 'override fun onWebViewCreate(webView: WebView)')
     expect(before(hook, /installInsets\(webView\)/)).not.toMatch(/\breturn\b/)
     expect(before(hook, /installThemeChannel\(webView\)/)).not.toMatch(/\breturn\b/)
+    expect(before(hook, /installLocationPrompt\(webView\)/)).not.toMatch(/\breturn\b/)
+    const prompt = kotlinBlock(mainActivity, 'private fun installLocationPrompt(webView: WebView)')
+    expect(before(prompt, /webView\.webChromeClient = LocationPromptClient\(wry, locationPrompt\)/)).not.toMatch(/\breturn\b/)
     const insets = kotlinBlock(mainActivity, 'private fun installInsets(webView: WebView)')
     expect(before(insets, /ViewCompat\.setOnApplyWindowInsetsListener\(webView\)/)).not.toMatch(/\breturn\b/)
     const channel = kotlinBlock(mainActivity, 'private fun installThemeChannel(webView: WebView)')
@@ -347,11 +355,203 @@ describe('MainActivity.kt: the native half of the inset and theme contracts (des
   })
 
   it('the theme channel: the name theme.ts posts to, the app origin only, light or dark only, main frame only', () => {
-    expect(mainActivity).toMatch(/addWebMessageListener\(\s*webView,\s*"srAndroid",\s*setOf\("http:\/\/tauri\.localhost"\)/)
+    // APP_ORIGIN's value is held to the config in the location rows below.
+    expect(mainActivity).toMatch(/addWebMessageListener\(\s*webView,\s*"srAndroid",\s*setOf\(APP_ORIGIN\)/)
     expect(theme).toContain('window.srAndroid?.postMessage(effective)')
     expect(mainActivity).toContain('if (!isMainFrame) return')
     expect(mainActivity).toContain('if (theme != "light" && theme != "dark") return')
     expect(mainActivity).toContain('WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)')
+  })
+})
+
+// ── The location question, answered once per press (first-run-setup-flow QA-99) ──
+// Android's permission prompt is an activity, so asking pauses MainActivity,
+// and WryActivity pauses the WebView with it; Chromium drops the page's pending
+// location request while the page is hidden and asks again when it is visible.
+// wry 0.55.1's handler answered each repeat by asking Android again, and one
+// refusal looped until Android killed the app. MainActivity puts a client in
+// front of wry's that hands every WebChromeClient call to wry's client except
+// the location question, which LocationPrompt answers. These rows pin that
+// shape; the behavior itself was measured on the emulator (decisions.md,
+// QA-99), and a change to these classes owes that measurement again.
+
+// Every public method of android.webkit.WebChromeClient at compileSdk 36, as
+// name and parameter count, read with `javap` from the SDK's android.jar. A
+// compileSdk that adds a method owes it here and in ForwardingChromeClient.
+const WEB_CHROME_CLIENT_METHODS = [
+  'getDefaultVideoPoster/0', 'getVideoLoadingProgressView/0', 'getVisitedHistory/1', 'onCloseWindow/1',
+  'onConsoleMessage/1', 'onConsoleMessage/3', 'onCreateWindow/4', 'onExceededDatabaseQuota/6',
+  'onGeolocationPermissionsHidePrompt/0', 'onGeolocationPermissionsShowPrompt/2', 'onHideCustomView/0',
+  'onJsAlert/4', 'onJsBeforeUnload/4', 'onJsConfirm/4', 'onJsPrompt/5', 'onJsTimeout/0',
+  'onPermissionRequest/1', 'onPermissionRequestCanceled/1', 'onProgressChanged/2', 'onReceivedIcon/2',
+  'onReceivedTitle/2', 'onReceivedTouchIconUrl/3', 'onRequestFocus/1', 'onShowCustomView/2', 'onShowCustomView/3',
+  'onShowFileChooser/3',
+].sort()
+
+const FORWARDING_HEADER = 'private open class ForwardingChromeClient(protected val inner: WebChromeClient) : WebChromeClient()'
+
+/** Each override of a class body as name/arity, its parameter names and its expression body. */
+function overrides(body: string): Array<{ key: string; name: string; params: string[]; expr: string }> {
+  const out: Array<{ key: string; name: string; params: string[]; expr: string }> = []
+  const re = /override fun (\w+)\(([^)]*)\)[^={]*(=|\{)/g
+  const starts = [...body.matchAll(re)]
+  starts.forEach((m, i) => {
+    const params = m[2]!.trim() === '' ? [] : m[2]!.split(',').map(p => p.trim().split(':')[0]!.trim())
+    const end = i + 1 < starts.length ? starts[i + 1]!.index : body.length
+    out.push({ key: `${m[1]}/${params.length}`, name: m[1]!, params, expr: body.slice(m.index + m[0].length, end).trim().replace(/\s+/g, ' ') })
+  })
+  return out
+}
+
+/** Every way ForwardingChromeClient fails to hand each WebChromeClient method to `inner` unchanged. */
+function forwardingProblems(src: string): string[] {
+  const out: string[] = []
+  const body = kotlinBlock(src, FORWARDING_HEADER)
+  const found = overrides(body)
+  const keys = found.map(o => o.key).sort()
+  for (const k of WEB_CHROME_CLIENT_METHODS) if (!keys.includes(k)) out.push(`${k} is not overridden`)
+  for (const k of keys) if (!WEB_CHROME_CLIENT_METHODS.includes(k)) out.push(`${k} is not a WebChromeClient method`)
+  for (const o of found) {
+    const getter = /^get(DefaultVideoPoster|VideoLoadingProgressView)$/.exec(o.name)
+    const want = getter ? `inner.${getter[1]![0]!.toLowerCase()}${getter[1]!.slice(1)}` : `inner.${o.name}(${o.params.join(', ')})`
+    if (o.expr !== want) out.push(`${o.key} does "${o.expr}", not "${want}"`)
+  }
+  return out
+}
+
+/** The branches of LocationPrompt.show, in order, as their conditions. */
+function showBranches(src: string): string[] {
+  const prompt = kotlinBlock(src, 'private class LocationPrompt(private val activity: Activity, private val ask: () -> Unit)')
+  const show = kotlinBlock(prompt, 'fun show(origin: String, callback: GeolocationPermissions.Callback)').replace(/\s+/g, ' ').trim()
+  return [...show.matchAll(/(?:^|\} )(if|else if|else) ?(\((?:[^()]|\([^()]*\)|\((?:[^()]|\([^()]*\))*\))*\))? ?\{/g)].map(m => `${m[1]}${m[2] ? ' ' + m[2] : ''}`)
+}
+
+/** The app-origin test the location client applies, whitespace-normalized. */
+function originCheck(src: string): string {
+  return kotlinBlock(src, 'private fun isAppOrigin(origin: String): Boolean').replace(/\s+/g, ' ').trim()
+}
+
+/** The bodies of LocationPrompt.show's branches, in order, each as its statements. */
+function showBodies(src: string): string[][] {
+  const prompt = kotlinBlock(src, 'private class LocationPrompt(private val activity: Activity, private val ask: () -> Unit)')
+  const show = kotlinBlock(prompt, 'fun show(origin: String, callback: GeolocationPermissions.Callback)')
+  const out: string[][] = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < show.length; i += 1) {
+    if (show[i] === '{' && depth++ === 0) start = i + 1
+    else if (show[i] === '}' && --depth === 0) out.push(kotlinStatements(show.slice(start, i)))
+  }
+  return out
+}
+
+describe('MainActivity.kt: the location question answered once per press (first-run-setup-flow QA-99)', () => {
+  it('ForwardingChromeClient hands every WebChromeClient method of compileSdk 36 to wry\'s client unchanged', () => {
+    expect(forwardingProblems(mainActivity)).toEqual([])
+    expect(gradlePins(gradle).compileSdk).toBe(36)
+  })
+
+  it('LocationPromptClient takes only the location question, and gives it to LocationPrompt', () => {
+    const client = kotlinBlock(mainActivity, 'private class LocationPromptClient(wry: WebChromeClient, private val prompt: LocationPrompt) : ForwardingChromeClient(wry)')
+    const found = overrides(client)
+    expect(found.map(o => o.key)).toEqual(['onGeolocationPermissionsShowPrompt/2'])
+    expect(found[0]!.expr).toBe('if (origin == null || callback == null) return if (isAppOrigin(origin)) prompt.show(origin, callback) else callback.invoke(origin, false, false) }')
+  })
+
+  it('only the app\'s own origin reaches LocationPrompt, and that origin follows the config (D-44)', () => {
+    // Tauri serves the Android app at http://tauri.localhost, or https with
+    // useHttpsScheme on the window lib.rs builds; the Android overlay sets nothing.
+    const conf = JSON.parse(readRepo('src-tauri/tauri.conf.json')) as { app: { windows: Array<{ useHttpsScheme?: boolean }> } }
+    const scheme = conf.app.windows[0]!.useHttpsScheme === true ? 'https' : 'http'
+    expect(JSON.stringify(androidConf)).not.toMatch(/useHttpsScheme|use-https-scheme/)
+    expect(mainActivity).toContain(`private const val APP_ORIGIN = "${scheme}://tauri.localhost"`)
+    // parsed, and scheme, host and port compared exactly (security F1): never a
+    // prefix or a substring, and nothing beyond an origin admitted
+    expect(mainActivity).toContain('private val APP_ORIGIN_URI: Uri = Uri.parse(APP_ORIGIN)')
+    expect(originCheck(mainActivity)).toBe(
+      'val asked = Uri.parse(origin) return asked.scheme == APP_ORIGIN_URI.scheme && asked.host == APP_ORIGIN_URI.host && asked.port == APP_ORIGIN_URI.port && ' +
+      'asked.userInfo == null && (asked.path.isNullOrEmpty() || asked.path == "/") && asked.query == null && asked.fragment == null',
+    )
+  })
+
+  it('no answer given to the WebView is retained, so every decision stays in this file (security F2)', () => {
+    const answers = [...mainActivity.matchAll(/callback\.invoke\(([^)]*)\)/g)].map(m => m[1]!.replace(/\s+/g, ' '))
+    expect(answers).toHaveLength(4)
+    expect(answers.filter(a => !a.endsWith(', false'))).toEqual([])
+  })
+
+  it('the install was read against the wry that Cargo.lock resolves (security F3)', () => {
+    const wry = [...readRepo('src-tauri/Cargo.lock').matchAll(/\[\[package\]\]\nname = "wry"\nversion = "([^"]+)"/g)].map(m => m[1])
+    const raw = readRepo(`${APP}/src/main/java/com/dtgibson/snowraven/MainActivity.kt`)
+    const named = /\/\/ wry (\d+\.\d+\.\d+) sets its own WebChromeClient after this hook returns/.exec(raw)?.[1]
+    expect(wry).toHaveLength(1)
+    expect(wry[0], `wry is ${wry[0]} in Cargo.lock and ${named} in MainActivity.kt's install comment. The location client goes in front of wry's only while wry sets its WebChromeClient before the posted install runs, and if it does not, wry's own handler answers with no error. Re-read the install order in the new wry's main_pipe.rs, re-run the emulator refusal and approximate paths from the setup flow's location step and the Map Explorer's button (release skill, Android section), then move the version in that comment.`).toBe(named)
+  })
+
+  it('the client goes in front of wry\'s after wry sets it, once, and Android is asked through a launcher registered in onCreate', () => {
+    const install = kotlinStatements(kotlinBlock(mainActivity, 'private fun installLocationPrompt(webView: WebView)'))
+    expect(install).toEqual(['webView.post { webView.webChromeClient?.let { wry -> if (wry !is LocationPromptClient) webView.webChromeClient = LocationPromptClient(wry, locationPrompt) } }'])
+    const create = kotlinStatements(kotlinBlock(mainActivity, 'override fun onCreate(savedInstanceState: Bundle?)'))
+    expect(create).toEqual([
+      'enableEdgeToEdge()',
+      'super.onCreate(savedInstanceState)',
+      'locationAsk = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { locationPrompt.answered() }',
+    ])
+    expect(mainActivity).toContain('private val locationPrompt = LocationPrompt(this) { locationAsk.launch(LOCATION_PERMISSIONS) }')
+    expect(mainActivity).toContain('private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)')
+    expect(kotlinStatements(kotlinBlock(mainActivity, 'override fun onResume()'))).toEqual(['super.onResume()', 'locationPrompt.resumed()'])
+  })
+
+  it('LocationPrompt: granted first (the approximate permission is enough), then a request in flight, then a refusal waiting, and Android asked only last', () => {
+    expect(showBranches(mainActivity)).toEqual([
+      'if (granted())',
+      'else if (asking)',
+      'else if (refusalWaiting && (resumedAfterAnswer < 0 || SystemClock.uptimeMillis() - resumedAfterAnswer <= REASK_WINDOW_MS))',
+      'else',
+    ])
+    const prompt = kotlinBlock(mainActivity, 'private class LocationPrompt(private val activity: Activity, private val ask: () -> Unit)')
+    expect([...prompt.matchAll(/\bask\(\)/g)]).toHaveLength(1)
+    // What each branch tells the page (test-report attempt 2, finding 7): a grant
+    // is never retained by the WebView, a waiting refusal is a no, and only the
+    // last branch asks Android.
+    expect(showBodies(mainActivity)).toEqual([
+      ['callback.invoke(origin, true, false)'],
+      ['waiting.add(origin to callback)'],
+      ['refusalWaiting = false', 'callback.invoke(origin, false, false)'],
+      ['refusalWaiting = false', 'asking = true', 'waiting.add(origin to callback)', 'ask()'],
+    ])
+    expect(prompt.replace(/\s+/g, ' ')).toContain('ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED')
+    expect(kotlinStatements(kotlinBlock(prompt, 'fun answered()'))).toEqual([
+      'asking = false',
+      'val allow = granted()',
+      'for ((origin, callback) in waiting) callback.invoke(origin, allow, false)',
+      'waiting.clear()',
+      'refusalWaiting = !allow',
+      'resumedAfterAnswer = -1L',
+    ])
+    // The window starts at the first resume after a refusal, and a later resume does not restart it.
+    expect(kotlinStatements(kotlinBlock(prompt, 'fun resumed()'))).toEqual(['if (refusalWaiting && resumedAfterAnswer < 0) resumedAfterAnswer = SystemClock.uptimeMillis()'])
+    const windowMs = Number(/private const val REASK_WINDOW_MS = ([\d_]+)L/.exec(mainActivity)?.[1]?.replace(/_/g, ''))
+    expect(windowMs).toBeGreaterThanOrEqual(100)
+    expect(windowMs).toBeLessThanOrEqual(5_000)
+  })
+
+  it('guard-the-guard: a dropped, an added or a changed forward is caught, and so is Android asked before the in-flight check', () => {
+    const dropped = mainActivity.replace(/\n\s*override fun onShowFileChooser\([^)]*\): Boolean =\s*\n\s*inner\.onShowFileChooser\([^)]*\)/, '')
+    expect(dropped).not.toBe(mainActivity)
+    expect(forwardingProblems(dropped)).toEqual(['onShowFileChooser/3 is not overridden'])
+    const changed = mainActivity.replace('= inner.onConsoleMessage(consoleMessage)', '= true')
+    expect(changed).not.toBe(mainActivity)
+    expect(forwardingProblems(changed)).toEqual(['onConsoleMessage/1 does "true", not "inner.onConsoleMessage(consoleMessage)"'])
+    const added = mainActivity.replace('  override fun onHideCustomView() = inner.onHideCustomView()', '  override fun onHideCustomView() = inner.onHideCustomView()\n  override fun onSomethingNew(view: WebView?) = inner.onHideCustomView()')
+    expect(forwardingProblems(added)).toEqual(['onSomethingNew/1 is not a WebChromeClient method', 'onSomethingNew/1 does "inner.onHideCustomView()", not "inner.onSomethingNew(view)"'])
+    const swapped = mainActivity.replace('    } else if (asking) {', '    } else if (true) {\n      ask()\n    } else if (asking) {')
+    expect(swapped).not.toBe(mainActivity)
+    expect(showBranches(swapped)).not.toEqual(showBranches(mainActivity))
+    // a prefix test in place of the parsed comparison (security F1)
+    const prefix = mainActivity.replace(/(private fun isAppOrigin\(origin: String\): Boolean \{)[\s\S]*?\n\}/, '$1\n  return origin.startsWith(APP_ORIGIN)\n}')
+    expect(prefix).not.toBe(mainActivity)
+    expect(originCheck(prefix)).toBe('return origin.startsWith(APP_ORIGIN)')
   })
 })
 
@@ -666,6 +866,23 @@ describe('the pins reject the shapes a regeneration or a slip would produce', ()
 
   it('the branch-A permission set differs from branch B, so a manifest left on the wrong set goes red', () => {
     expect(expectedPermissions('A')).not.toEqual(expectedPermissions('B'))
+  })
+
+  it('QA-96: on fixtures, A without the two, B with them, and a background permission are each not the set', () => {
+    const LOCATION_TAG = /\s*<uses-permission android:name="android\.permission\.ACCESS_(?:COARSE|FINE)_LOCATION" \/>/g
+    const bShape = manifest.replace(LOCATION_TAG, '')
+    const aShape = bShape.replace('<application', '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <application')
+    // The two shapes are built from the committed manifest, whichever it holds.
+    expect(permissions(aShape)).toEqual(expectedPermissions('A'))
+    expect(permissions(bShape)).toEqual(expectedPermissions('B'))
+    // Branch A with the two absent, and branch B with them present, are each red.
+    expect(permissions(bShape)).not.toEqual(expectedPermissions('A'))
+    expect(permissions(aShape)).not.toEqual(expectedPermissions('B'))
+    // A background location permission is in neither set.
+    const background = aShape.replace('<application', '<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />\n    <application')
+    expect(permissions(background)).toContain('android.permission.ACCESS_BACKGROUND_LOCATION')
+    expect(permissions(background)).not.toEqual(expectedPermissions('A'))
+    expect(permissions(background)).not.toEqual(expectedPermissions('B'))
   })
 
   it('the startup-provider pin fails closed on a manifest without the removal (the HEAD shape before M2)', () => {

@@ -3,14 +3,19 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- The permission set follows the location branch (android-release schema
          3.4 and 4.6; frontend/src/lib/androidLocation.ts), and
-         androidProjectPins.test.ts pins it to ANDROID_LOCATION_BRANCH. Branch B
-         (in force): INTERNET only, for the provider requests the user asks for.
-         With the geolocation plugin out of the Android build, nothing merges a
-         location permission in. Branch A would add ACCESS_COARSE_LOCATION and
-         ACCESS_FINE_LOCATION here, explicitly, because wry's chrome client
-         requests both at runtime and Android refuses an undeclared one. Never
-         background location, storage, media, camera or notifications. -->
+         androidProjectPins.test.ts pins it to ANDROID_LOCATION_BRANCH. Branch A
+         (in force since first-run-setup-flow, the user's decision of
+         2026-12-06): INTERNET, for the provider requests the user asks for, and
+         ACCESS_COARSE_LOCATION and ACCESS_FINE_LOCATION, declared here
+         explicitly because the app's location prompt (MainActivity.kt)
+         requests both at runtime when the page asks for a position and
+         Android refuses an undeclared one.
+         The geolocation plugin stays out of the Android build, so nothing else
+         merges a location permission in. Branch B would declare INTERNET only.
+         Never background location, storage, media, camera or notifications. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <application
         android:icon="@mipmap/ic_launcher"

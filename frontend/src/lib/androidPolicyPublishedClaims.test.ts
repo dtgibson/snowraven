@@ -7,9 +7,13 @@
 // against the file in the build that makes it true.
 //
 // What the rows hold:
-//   - "requests no location permission": the Android manifest's permission set
-//     names no location permission, and the geolocation plugin is registered
-//     only under the iOS cfg.
+//   - "requests no background location permission" (first-run-setup-flow P8,
+//     the paragraph that replaced "requests no location permission" when the
+//     Android app gained location): the manifest's location permissions are
+//     exactly the two foreground ones and never background location, the
+//     paragraph reads the same in both files, and the geolocation plugin is
+//     still registered only under the iOS cfg. The two permissions and this
+//     paragraph enter in one commit (QA-103).
 //   - "turns off the WebView's Safe Browsing and usage statistics": both
 //     application-level meta-data entries are in the manifest.
 //   - "no Google services, no Firebase": the app module's Gradle dependencies
@@ -34,6 +38,7 @@ function plainHtml(html: string): string {
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&rarr;/g, '\u2192')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -81,6 +86,30 @@ function appLevelMetaData(xml: string): Array<Record<string, string>> {
 
 const stripLineComments = (src: string) => src.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')
 
+const ANDROID_OPENER = 'On Android, the first time you use a location control'
+const FOREGROUND_LOCATION = ['android.permission.ACCESS_COARSE_LOCATION', 'android.permission.ACCESS_FINE_LOCATION']
+const LOCATION_TAG = /\s*<uses-permission android:name="android\.permission\.ACCESS_(?:COARSE|FINE)_LOCATION" \/>/g
+
+/** The Android paragraph, the last of "Your Location": from its opening words to the section's end. */
+function androidParagraph(sectionText: string): string {
+  const at = sectionText.indexOf(ANDROID_OPENER)
+  return at < 0 ? '' : sectionText.slice(at)
+}
+
+/** Every reason the Android paragraph's permission claim is false of `xml` (QA-103). Pure, so fixtures drive it. */
+function androidLocationProblems(sectionText: string, xml: string): string[] {
+  const out: string[] = []
+  if (sentenceWith(sectionText, 'requests no background location permission') === undefined) {
+    out.push('the paragraph does not say "requests no background location permission"')
+  }
+  if (sectionText.includes('requests no location permission')) out.push('the paragraph still says "requests no location permission"')
+  const loc = xmlTags(stripXmlComments(xml), 'uses-permission').map(a => a['android:name']!).filter(p => /LOCATION/i.test(p)).sort()
+  if (JSON.stringify(loc) !== JSON.stringify(FOREGROUND_LOCATION)) {
+    out.push(`the manifest's location permissions are ${loc.join(', ') || 'none'}, not exactly the two foreground ones`)
+  }
+  return out
+}
+
 describe('the privacy policy\'s Android sentences hold against the build', () => {
   const android = section('Android App', 'android-app')
   const location = section('Your Location', 'your-location')
@@ -91,17 +120,24 @@ describe('the privacy policy\'s Android sentences hold against the build', () =>
     expect(android.html).toBe(android.md)
   })
 
-  it('"requests no location permission": the manifest names no location permission, and geolocation is iOS-only', () => {
-    bothSay(location, 'requests no location permission')
-    const perms = xmlTags(stripXmlComments(manifest), 'uses-permission').map(a => a['android:name']!)
-    expect(perms.length).toBeGreaterThan(0)
-    expect(perms.filter(p => /LOCATION/i.test(p))).toEqual([])
+  it('"requests no background location permission": exactly the two foreground location permissions, one paragraph in both files, geolocation still iOS-only', () => {
+    bothSay(location, 'requests no background location permission')
+    expect(androidLocationProblems(location.md, manifest)).toEqual([])
+    expect(androidLocationProblems(location.html, manifest)).toEqual([])
+    const md = androidParagraph(location.md)
+    expect(md.length).toBeGreaterThan(300)
+    expect(androidParagraph(location.html)).toBe(md)
     // The plugin's only registration is on the iOS-only builder line.
     const code = stripLineComments(libRs)
     const regs = [...code.matchAll(/tauri_plugin_geolocation::init\(\)/g)]
     expect(regs).toHaveLength(1)
     const before = code.slice(0, regs[0]!.index)
     expect(before.slice(before.lastIndexOf('#[cfg(')).startsWith('#[cfg(target_os = "ios")]')).toBe(true)
+    // The fourth sentence: the app module adds no location library and nothing from Play services.
+    bothSay(location, 'The app itself contains no location library and no Google Play services code')
+    const deps = [...stripLineComments(gradle).matchAll(/(?:implementation|api|runtimeOnly)\("([^"]+)"\)/g)].map(m => m[1]!)
+    expect(deps.length).toBeGreaterThan(0)
+    expect(deps.filter(d => /^com\.google\.android\.gms|location/i.test(d))).toEqual([])
   })
 
   it('"turns off the WebView\'s Safe Browsing and usage statistics": both switches are application-level meta-data', () => {
@@ -128,6 +164,8 @@ describe('the privacy policy\'s Android sentences hold against the build', () =>
 })
 
 describe('guard-the-guard', () => {
+  const location = section('Your Location', 'your-location')
+
   it('a sentence missing from one file is caught, not passed', () => {
     const sec = { md: 'SnowRaven turns off the WebView\'s Safe Browsing and usage statistics.', html: 'Something else.' }
     expect(sentenceWith(sec.md, 'turns off the WebView')).toBeDefined()
@@ -135,11 +173,33 @@ describe('guard-the-guard', () => {
   })
 
   it('a location permission in the manifest would be counted, a commented one would not', () => {
-    const extra = manifest.replace('<application', '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <application')
-    const commented = manifest.replace('<application', '<!-- <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" /> -->\n    <application')
+    // Built on the manifest with its location tags taken out, so the counts hold under either branch.
+    const base = manifest.replace(LOCATION_TAG, '')
+    const extra = base.replace('<application', '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <application')
+    const commented = base.replace('<application', '<!-- <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" /> -->\n    <application')
     const loc = (xml: string) => xmlTags(stripXmlComments(xml), 'uses-permission').filter(a => /LOCATION/.test(a['android:name']!))
     expect(loc(extra)).toHaveLength(1)
     expect(loc(commented)).toHaveLength(0)
+  })
+
+  it('QA-103: on fixtures, the old paragraph beside the two permissions and the new one beside none are each caught', () => {
+    const bShape = manifest.replace(LOCATION_TAG, '')
+    const aShape = bShape.replace('<application', '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <application')
+    const oldParagraph = 'On Android, SnowRaven never asks for your location and requests no location permission. The Android app has none of the location controls described above.'
+    // The new paragraph with the two permissions is the one green pairing.
+    expect(androidLocationProblems(location.md, aShape)).toEqual([])
+    expect(androidLocationProblems(oldParagraph, aShape).length).toBeGreaterThan(0)
+    expect(androidLocationProblems(location.md, bShape)).toEqual([expect.stringContaining('not exactly the two foreground ones')])
+    const background = aShape.replace('<application', '<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />\n    <application')
+    expect(androidLocationProblems(location.md, background).length).toBeGreaterThan(0)
+    const commented = bShape.replace('<application', '<!-- <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" /> -->\n    <application')
+    expect(androidLocationProblems(location.md, commented).length).toBeGreaterThan(0)
+  })
+
+  it('a paragraph that differs between the files, or is missing, is caught', () => {
+    const md = androidParagraph(location.md)
+    expect(androidParagraph(location.md.replace('only this time', 'just this once'))).not.toBe(md)
+    expect(androidParagraph('Your Location without an Android paragraph.')).toBe('')
   })
 
   it('a Play services dependency would be caught', () => {

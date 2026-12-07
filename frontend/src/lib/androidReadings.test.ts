@@ -120,23 +120,31 @@ describe('FR-11, one row per call site, on Android', () => {
     expect(maxUploadBytes('ml')).toBe(MAX_UPLOAD_BYTES)
   })
 
-  // Branch B, the shipped switch (lib/androidLocation.ts): the honest generic
-  // 'unavailable', reached WITHOUT invoking the desktop-only get_location
-  // command and without the geolocation plugin, which is iOS-only. Branch A's
-  // reading is pinned in location.android.test.ts with the switch mocked.
-  it('location.getCurrentLocation: rejects unavailable and invokes nothing (branch B)', async () => {
-    await expect(getCurrentLocation()).rejects.toEqual({ code: 'unavailable', platform: 'tauri' })
-    expect(invokeMock).not.toHaveBeenCalled()
-    expect(geo.checkPermissions).not.toHaveBeenCalled()
-    expect(geo.requestPermissions).not.toHaveBeenCalled()
-    expect(geo.getCurrentPosition).not.toHaveBeenCalled()
+  // Branch A, the shipped switch since first-run-setup-flow
+  // (lib/androidLocation.ts): the Android System WebView's own geolocation,
+  // asked once, WITHOUT invoking the desktop-only get_location command and
+  // without the geolocation plugin, which is iOS-only. Branch B's reading is
+  // pinned in location.android.test.ts with the switch mocked.
+  it('location.getCurrentLocation: asks the WebView once and invokes nothing (branch A)', async () => {
+    const getCurrentPosition = vi.fn((ok: PositionCallback) => ok({ coords: { latitude: 12.5, longitude: -45.25 } } as GeolocationPosition))
+    Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true })
+    try {
+      await expect(getCurrentLocation()).resolves.toEqual({ lat: 12.5, lng: -45.25 })
+      expect(getCurrentPosition).toHaveBeenCalledTimes(1)
+      expect(invokeMock).not.toHaveBeenCalled()
+      expect(geo.checkPermissions).not.toHaveBeenCalled()
+      expect(geo.requestPermissions).not.toHaveBeenCalled()
+      expect(geo.getCurrentPosition).not.toHaveBeenCalled()
+    } finally {
+      delete (navigator as unknown as Record<string, unknown>).geolocation
+    }
   })
 
   // first-run-setup-flow S-7: the location step follows showLocationControls,
-  // so on Android under the committed branch B there is no step; the
+  // so on Android under the committed branch A the step is there; the
   // capability read is the same answer it gives any WebView.
-  it('platformGates.showSetupLocationStep: false under branch B; browserCanAskForLocation a capability read', () => {
-    expect(showSetupLocationStep()).toBe(false)
+  it('platformGates.showSetupLocationStep: true under branch A; browserCanAskForLocation a capability read', () => {
+    expect(showSetupLocationStep()).toBe(true)
     expect(browserCanAskForLocation()).toBe(window.isSecureContext === true && 'geolocation' in navigator)
   })
 

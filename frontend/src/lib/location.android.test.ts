@@ -2,7 +2,9 @@
 // Android location, both branches (android-release schema 4.6 and 5.3, FR-17,
 // FR-18, FR-55, FR-56). The real platform module runs with the os plugin's
 // platform() probe reporting 'android'; only the branch switch is mocked, each
-// way, so the two readings are pinned against the same code that ships.
+// way, so the two readings are pinned against the same code that ships. Branch
+// A is the one in force since first-run-setup-flow; the last row is the one
+// that reads the real constant.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('@tauri-apps/plugin-os', () => ({ platform: vi.fn(() => 'android') }))
@@ -40,7 +42,7 @@ function expectNoNativeCall() {
   Object.values(geoPlugin).forEach(f => expect(f).not.toHaveBeenCalled())
 }
 
-describe('branch B (the default): every location control absent, unavailable to any caller', () => {
+describe('branch B (the other arm, mocked): every location control absent, unavailable to any caller', () => {
   it('showLocationControls() is false', () => {
     expect(showLocationControls()).toBe(false)
   })
@@ -132,5 +134,14 @@ describe('the setup flow\'s location step on Android', () => {
   it('the refused sentence is the Android one, and no other platform\'s', () => {
     expect(describeLocationError(refusedLocationError())).toMatch(/Settings → Apps → SnowRaven → Permissions → Location/)
     expect(describeLocationError(refusedLocationError())).not.toMatch(/Privacy & Security|Windows Settings|System Settings|browser/)
+  })
+})
+
+// As committed (first-run-setup-flow, the flip commit): the one row in this
+// file that reads the real constant rather than the mock above.
+describe('as committed', () => {
+  it('the shipped switch is branch A', async () => {
+    const actual = await vi.importActual<typeof import('./androidLocation')>('./androidLocation')
+    expect(actual.ANDROID_LOCATION_BRANCH).toBe('A')
   })
 })

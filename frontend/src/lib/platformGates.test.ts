@@ -133,13 +133,14 @@ describe('Android readings of the four gates (android-release FR-11)', () => {
 })
 
 // android-release FR-56: showLocationControls() is false only for Android under
-// location branch B (the shipped constant; location.android.test.ts mocks the
-// switch both ways against the real platform module).
+// location branch B. The shipped constant is branch A since first-run-setup-flow,
+// so Android reads true here; location.android.test.ts mocks the switch both
+// ways against the real platform module and keeps branch B's reading.
 describe('showLocationControls (FR-56)', () => {
-  it('is false on Android under branch B', () => {
+  it('is true on Android as committed (branch A)', () => {
     vi.mocked(isTauri).mockReturnValue(true)
     vi.mocked(isAndroid).mockReturnValue(true)
-    expect(showLocationControls()).toBe(false)
+    expect(showLocationControls()).toBe(true)
   })
 
   it('is true on iOS, desktop and web', () => {
@@ -239,7 +240,7 @@ describe('showSetupLocationStep and browserCanAskForLocation (first-run-setup-fl
     ['Mac app', 'mac', true],
     ['Windows app', 'windows', true],
     ['iPhone and iPad apps', 'ios', true],
-    ['Android app (committed branch B)', 'android', false],
+    ['Android app (committed branch A)', 'android', true],
   ] as const)('%s: %s', (_label, c, expected) => {
     platform(c)
     // An app's step does not depend on the page's own context.

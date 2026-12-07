@@ -181,10 +181,11 @@ async function getCurrentLocationIOS(): Promise<Location> {
   }
 }
 
-// Android, branch A: the Android System WebView's own geolocation, served by
-// wry's RustWebChromeClient (onGeolocationPermissionsShowPrompt requests the two
-// manifest permissions and grants the callback) and answered by the platform
-// LocationManager through Chromium's LocationProviderAndroid (schema 4.6). No
+// Android, branch A: the Android System WebView's own geolocation. Its
+// permission question goes to MainActivity.kt's LocationPrompt, which requests
+// the two manifest permissions once per press and answers the callback (wry's
+// own handler looped on a refusal, QA-99), and the position comes from the
+// platform LocationManager through Chromium's LocationProviderAndroid (schema 4.6). No
 // plugin, no native command, nothing of Google's. enableHighAccuracy is true on
 // purpose: a WebView carrying Chromium's approximate-geolocation feature refuses
 // a low-accuracy request from an app that holds the precise permission, and with
