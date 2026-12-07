@@ -2,6 +2,30 @@
 
 All notable changes to SnowRaven are documented here.
 
+## [1.0.84] - 2026-12-07
+
+### Added
+- **A setup guide on first launch.** The first time SnowRaven opens with no files or keys saved, setup opens in place of the Welcome screen. It walks through your eBird backup, your Macaulay Library export, an eBird API key, and an OpenWeather API key, each with how to get it, and marks the two SnowRaven needs (the eBird backup and the eBird API key) as Needed and the rest as Optional. It then offers what exists on your device, one step each: location, Alerts on iPhone and iPad, and iCloud Sync on the Mac, iPhone, and iPad. Every step can be passed with Not now, the two needed ones included, and nothing is asked of your device unless you say yes on that step. **Skip setup** closes it from any step and keeps whatever you have already done, and it never opens by itself again. An install that already has files or keys, or that dismissed the Welcome screen in an earlier version, does not see it.
+- **Run setup again, in Settings.** A new last section of Settings, Setup, opens the same guide from its first step. Each step shows what is already in place, and nothing there turns anything off or removes anything.
+- **Location on Android.** The Android app gains the location controls the other apps have: the map's location button, Use my location in the map's filters and in Settings' Default Location, My location on Targets, and Current on the Weather tab. Android asks in its own prompt the first time, and SnowRaven uses the permission only while the app is in use. Setup's location step appears on Android with it.
+
+### Changed
+- Help's Getting Started lists the four setup items in setup's order, and its OpenWeather passage says to set the daily call limit to 1,000 in your OpenWeather account, the free allowance, so you are never charged.
+- Help's iCloud Sync passage says what "most recently uploaded" compares: the time a file was added to SnowRaven by hand on one of your devices.
+
+### Fixed
+- On the web version, an API key the server refused to save was reported as saved. Settings now shows its failure line, and setup's key step shows one and stays on the step.
+- An install whose saved files could not be read at launch was shown the first-run screen as if it had none. A failed read of the files or the keys now leaves it closed.
+- At large text sizes in Chromium, which the Windows and Android apps use, the top of the first-run screen could sit above the window with no way to scroll to it. Every setup step scrolls from its top.
+
+### Internal
+- Settings and setup share one data-file import (`frontend/src/lib/dataFileImport.ts`) and one key save (`frontend/src/lib/apiKeySave.ts`), each held to its one module by `importSingleSource.test.ts`. The launch decision is one pure function (`frontend/src/lib/setup/setupLaunch.ts`) over the earlier version's `welcomeSeen` marker and the launch reads.
+- The setup flow has a real-engine browser check, `website/tools/verify/verify-setup-flow.mjs`, in a shard and a GitHub job of its own (`setup-flow`); the other checks clear the flow through `dismissSetup`.
+- On Android, `ANDROID_LOCATION_BRANCH` is `'A'`, the manifest declares `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`, and a client in `MainActivity.kt` answers the WebView's location question for the app's own origin only. No dependency, plugin, or capability is added, and `androidProjectPins.test.ts` holds the wry version that client's install was read against.
+- On the Mac, a read-only `location_authorization` command is registered and stays uncalled while `MAC_LOCATION_READ` is false, so the Mac's location step reads nothing on arrival, as on Windows.
+- Published copy the user approved: the privacy policy and its page (setup's location step, Alerts and iCloud Sync turned on in setup, and the Android location paragraph), with a new effective date; the App Store review notes; and the first picture of the F-Droid phone and tablet sets.
+- The F-Droid changelog for this release is three identical files (`10000841.txt`, `10000842.txt`, `10000844.txt`), pinned word for word by `setupGuideWhatsNew1084PublishedClaims.test.ts`, and the in-repo F-Droid recipe names 1.0.84.
+
 ## [1.0.83] - 2026-12-02
 
 On the App Store, 1.0.83 is the release that carries 1.0.79, 1.0.80, 1.0.81, and 1.0.82, none of which reached iPhone or iPad on its own (the entries below name an earlier release for that role, before each was overtaken), so iPhone and iPad go from 1.0.78 to this release with everything listed under those four, Show the rest of the tree included.
