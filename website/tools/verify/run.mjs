@@ -68,6 +68,7 @@ const ORDER = [
   'verify-family-tree.mjs',
   'verify-hotspot-reports.mjs',
   'verify-all-white-pigeon.mjs',
+  'verify-setup-flow.mjs',
 ]
 
 // EVERY HARNESS GETS THE DIST, including the one that ignores it. A second
@@ -173,6 +174,16 @@ const BUDGET_MS = {
   // face), so 480 s is 4.2x, the 4x-or-more the other budgeted harnesses carry
   // for a shared runner.
   'verify-all-white-pigeon.mjs': 480_000,
+  // The first-run setup flow (first-run-setup-flow schema 16 and 20.3): web,
+  // plain HTTP, Mac, iPhone, Windows and Android configurations, each walked by
+  // its headings at two phone sizes with 200% text once per face (and the web
+  // and Windows walks again with each step answered), plus focus, Tab,
+  // live-region, request and late-iCloud legs, in both engines. MEASURED on
+  // the dev Mac through this runner at SR_VERIFY_SLOW_MS=300: 248 s with Inter
+  // served and SF both drawn, 184 s in SF alone (170 s at full speed), so
+  // 1,200 s is four times the larger reading rounded up to 300 s, the margin
+  // the other budgeted harnesses carry for a shared runner.
+  'verify-setup-flow.mjs': 1_200_000,
 }
 const rawTimeout = Number(process.env.SR_VERIFY_TIMEOUT_MS)
 const OVERRIDE_MS = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : null
@@ -249,6 +260,10 @@ const budgetFor = unit => OVERRIDE_MS ?? unit.budgetMs ?? BUDGET_MS[unit.harness
 // with Chromium's other legs it would have made that shard, already the
 // longest, the run's length; so Chromium's shard names legs 1 to 17 where it
 // named none, and one more job runs leg 18 in Chromium and then WebKit.
+//
+// THE SETUP FLOW HAS A SHARD OF ITS OWN (first-run-setup-flow schema 16), so
+// its rehearsal (`--shard=setup-flow`, SR_VERIFY_SLOW_MS=300, both faces) runs
+// it alone, and so `rest`'s bound does not move with it.
 const FT = 'verify-family-tree.mjs'
 const SHARDS = [
   { name: 'family-tree-chromium-legs-1-17', units: [{ harness: FT, args: ['--engine=chromium', '--legs=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17'], budgetMs: 3_600_000 }] },
@@ -256,6 +271,7 @@ const SHARDS = [
   { name: 'family-tree-webkit-legs-12-17', units: [{ harness: FT, args: ['--engine=webkit', '--legs=12,13,14,15,16,17'], budgetMs: 2_400_000 }] },
   { name: 'family-tree-leg-18', units: [{ harness: FT, args: ['--legs=18'], budgetMs: 2_700_000 }] },
   { name: 'hotspot-reports-pigeon', units: [{ harness: 'verify-hotspot-reports.mjs' }, { harness: 'verify-all-white-pigeon.mjs' }] },
+  { name: 'setup-flow', units: [{ harness: 'verify-setup-flow.mjs' }] },
   { name: 'rest', rest: true },
 ]
 

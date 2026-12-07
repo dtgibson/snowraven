@@ -122,6 +122,7 @@ jobs:
   #   family-tree-webkit-legs-12-17   2,400 s + 600 s = 50 min
   #   family-tree-leg-18              2,700 s + 600 s = 55 min
   #   hotspot-reports-pigeon          1,800 s + 480 s + 600 s = 48 min, 50
+  #   setup-flow                      1,200 s + 600 s = 30 min
   #   rest                            six at 180 s and two at 600 s, 2,280 s,
   #                                   + 600 s = 48 min, 50
   # Recompute a row when a harness is added or a budget changes; the test
@@ -159,6 +160,8 @@ jobs:
             timeout: 55
           - shard: hotspot-reports-pigeon
             timeout: 50
+          - shard: setup-flow
+            timeout: 30
           - shard: rest
             timeout: 50
     timeout-minutes: ${{ matrix.timeout }}
