@@ -178,12 +178,15 @@ const BUDGET_MS = {
   // plain HTTP, Mac, iPhone, Windows and Android configurations, each walked by
   // its headings at two phone sizes with 200% text once per face (and the web
   // and Windows walks again with each step answered), plus focus, Tab,
-  // live-region, request and late-iCloud legs, in both engines. MEASURED on
-  // the dev Mac through this runner at SR_VERIFY_SLOW_MS=300: 248 s with Inter
-  // served and SF both drawn, 184 s in SF alone (170 s at full speed), so
-  // 1,200 s is four times the larger reading rounded up to 300 s, the margin
-  // the other budgeted harnesses carry for a shared runner.
-  'verify-setup-flow.mjs': 1_200_000,
+  // live-region, request and late-iCloud legs, in both engines. QA added the
+  // states walks (Windows, Mac, iPhone, once per face), plain HTTP in WebKit,
+  // the Documentation and Search layers and the launch leg. MEASURED on the
+  // dev Mac through this runner at SR_VERIFY_SLOW_MS=300 with Inter served and
+  // SF both drawn: 376 s (368 s at full speed; 252 s and 244 s before those
+  // legs), with an Android emulator running beside it, so 1,800 s is four
+  // times the larger reading rounded up to 300 s, the margin the other
+  // budgeted harnesses carry for a shared runner.
+  'verify-setup-flow.mjs': 1_800_000,
 }
 const rawTimeout = Number(process.env.SR_VERIFY_TIMEOUT_MS)
 const OVERRIDE_MS = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : null

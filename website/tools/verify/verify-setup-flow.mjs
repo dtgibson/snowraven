@@ -51,10 +51,30 @@
 //   7. THE LATE iCloud ANSWER (schema 16, QA-80), Mac: the line and the
 //      detour action arrive with the heading node unchanged.
 //
+// THE STATES A COMPONENT TEST ALONE HAD DRAWN (decisions.md D-32) are walked
+// here at both sizes and 200% text, in each face, and counted in legs 1 and 2:
+// on Windows the location step waiting on a held answer, the closing step
+// with that prompt still open, and the step once the answer arrives; on the
+// Mac an imported file, a saved key, the location yes, the iCloud step at its
+// tallest before the yes and after it, a file step whose sync state is the
+// longest label a record can give, and the closing step with rows in place,
+// not in place and arriving; on the iPhone the Alerts step with all three of
+// its needs open, Alerts on, and a closing step whose location row was never
+// asked. Leg 3 also opens Documentation and Search above the flow, on the web
+// in both engines and on the Mac, and reads where focus goes and returns.
+// Plain HTTP runs in WebKit too, the host answered from the loopback server
+// inside the browser's routes.
+//
+//   8. LAUNCH (QA-02 to QA-07): on the web in both engines, with the marker,
+//      a key, a file, a file-status read answered with an error or a key read
+//      that rejects, the flow's panel is in the document in no commit from
+//      the page's first script until the launch frame releases the page; with
+//      nothing saved the same observer sees it open. A keys route answering
+//      an error status is recorded, not checked (schema.md S-4).
+//
 // NOT MEASURED HERE: the Android location step (only while the branch reads
-// 'A'); plain HTTP in WebKit (no host mapping); the Mac's location yes; a file
-// step with a sync state in place of the iCloud line; Documentation and Search
-// taking and returning focus.
+// 'A', where the answered walk and the states walk both take it); the
+// iPhone's own location prompt, which is the system's.
 //
 // THE FACE (testing.md, v1.0.75 and v1.0.77): leg 1 names the face it drew;
 // asked for the stack's first face (CI, SR_VERIFY_FACE_DIR, --face=first), a
@@ -124,6 +144,16 @@ const COPY = {
   documentation: await constant('lib/setup/setupShellCopy.ts', 'DOCUMENTATION'),
   skip: await constant('lib/setup/setupShellCopy.ts', 'SKIP_SETUP'),
   searchName: await literal('lib/paletteCopy.ts', /inputLabel: '([^']+)'/, 'the Search input label'),
+  waitingLead: await literal(FLOW, /function locationWaiting[\s\S]*?lead: '([^']+)'/, 'the waiting lead'),
+  promptOpen: await constant('lib/setup/setupSummary.ts', 'LOCATION_PROMPT_OPEN'),
+  icloudOn: await constant(FLOW, 'ICLOUD_ON_LEAD'),
+  earlierInSetup: await literal(FLOW, /on \$\{here\} (earlier in setup) to them/, 'the earlier-in-setup words'),
+  notDownloaded: await literal('lib/icloud/icloudCopy.ts', /'in-icloud-not-downloaded': '([^']+)'/, 'the not-downloaded sync label'),
+  turnOnAlerts: await constant('lib/setup/alertsStepCopy.ts', 'TURN_ON_ALERTS'),
+  alertsOn: await constant('lib/setup/alertsStepCopy.ts', 'ALERTS_ON_LEAD'),
+  needKey: await literal('lib/setup/alertsStepCopy.ts', /keyMissing: \{ lead: '[^']*', rest: '([^']+)'/, 'the missing key need'),
+  needBackup: await literal('lib/setup/alertsStepCopy.ts', /backupMissing: \{ lead: '[^']*', rest: '([^']+)'/, 'the missing backup need'),
+  needPlace: await literal('lib/setup/alertsStepCopy.ts', /placeNotChosen: \{ lead: '[^']*', rest: '([^']+)'/, 'the place need'),
 }
 const ANDROID_BRANCH = await literal('lib/androidLocation.ts', /ANDROID_LOCATION_BRANCH\s*:\s*[^=]+=\s*'([AB])'/, 'ANDROID_LOCATION_BRANCH')
 
@@ -158,10 +188,18 @@ function NATIVE(p) {
   const fileStatus = { present: false, downloaded: false, downloading: false, byteLength: null, uploaded: false, uploading: false }
   const keyStatus = { present: false, downloaded: false, downloading: false, uploaded: false, uploading: false }
   const alerts = {
-    settings: { enabled: false, cadence: 'hourly', quietHours: { on: false, startMin: 1320, endMin: 420 }, model: 'my-location', fixedPlace: null, radiusMi: 25 },
+    settings: { enabled: false, cadence: 'hourly', quietHours: { on: false, startMin: 1320, endMin: 420 }, model: p.alertsModel ?? 'my-location', fixedPlace: null, radiusMi: 25 },
     state: { lastCheck: null, backgroundRefresh: 'available' }, inbox: [], blocked: null,
     permissions: { notifications: 'not-determined', location: 'not-determined' }, defaultLocation: null,
   }
+  // A file another device put in iCloud just now and this one has not
+  // downloaded, for each slot `p.inICloud` names: every field made up, in the
+  // shape the record reader accepts, and newer than anything imported here.
+  const elsewhere = slot => JSON.stringify({
+    version: 1, slot, state: 'file', filename: slot === 'ml' ? 'ML_export.csv' : 'MyEBirdData.csv', uploadedAt: new Date().toISOString(),
+    origin: { deviceId: '0123456789abcdef0123456789abcdef', label: 'Harness phone', platform: 'iphone' }, byteLength: 2048, sha256: 'ab'.repeat(32),
+  })
+  const elsewhereStatus = { present: true, downloaded: false, downloading: false, byteLength: 2048, uploaded: true, uploading: false }
   const snapshot = () => JSON.stringify({ ...alerts, now: new Date().toISOString() })
   const hold = name => new Promise((resolve, reject) => { held[name] = { resolve, reject } })
   const emit = (event, payload) => {
@@ -197,7 +235,7 @@ function NATIVE(p) {
       case 'plugin:app|version': return '0.0.0'
       case 'plugin:updater|check': return null
       case 'icloud_status': return mode.icloud === 'hold' ? hold('icloud_status').then(status) : status()
-      case 'icloud_read_record': return { record: null, file: fileStatus }
+      case 'icloud_read_record': return args && (p.inICloud ?? []).includes(args.slot) ? { record: elsewhere(args.slot), file: elsewhereStatus } : { record: null, file: fileStatus }
       case 'icloud_read_keys': return { record: null, status: keyStatus }
       case 'icloud_list_items': return { items: [], truncated: false }
       case 'icloud_watch': case 'icloud_start_download': case 'icloud_pull': case 'icloud_push_cleared': case 'icloud_start_download_item': case 'icloud_pull_item': return null
@@ -275,6 +313,7 @@ const CONFIGS = [
   { id: 'web', engine: 'chromium', total: 7 },
   { id: 'web', engine: 'webkit', total: 7 },
   { id: 'web-http', engine: 'chromium', total: 6, plain: true },
+  { id: 'web-http', engine: 'webkit', total: 6, plain: true },
   { id: 'mac', engine: 'webkit', total: 8, native: { os: 'macos', icloudPlatform: 'mac' } },
   { id: 'iphone', engine: 'webkit', total: 9, native: { os: 'ios', icloudPlatform: 'iphone' }, insets: IOS_INSETS },
   { id: 'windows', engine: 'chromium', total: 7, native: { os: 'windows' } },
@@ -323,6 +362,8 @@ async function answerBackend(route, be, path, method, req) {
   const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
   const missing = () => route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' })
   let m
+  if (be.abort === path && method === 'GET') return route.abort()
+  if (be.fail === path && method === 'GET') return json({ detail: 'forced by the harness' }, 500)
   if (path === '/settings/keys' && method === 'GET') return json(be.keys)
   if ((m = /^\/settings\/keys\/(ebird|openweather)$/.exec(path))) {
     if (method === 'POST') {
@@ -354,7 +395,7 @@ async function answerBackend(route, be, path, method, req) {
 }
 
 /** Installs the routes on a context: the backend in the browser, other hosts refused, same-origin CSS optionally rewritten. */
-async function installRoutes(ctx, base, be, { rewriteCss = null } = {}) {
+async function installRoutes(ctx, base, be, { rewriteCss = null, fetchFrom = null } = {}) {
   const origin = new URL(base).origin
   await ctx.route('**/*', async route => {
     const req = route.request()
@@ -370,10 +411,15 @@ async function installRoutes(ctx, base, be, { rewriteCss = null } = {}) {
       if (EBIRD_BACKED.some(p => path === p || path.startsWith(p + '/'))) { be.ebirdBacked.push(`${method} ${entry.path}`); totals.ebirdBacked++ }
       return answerBackend(route, be, path, method, req)
     }
+    // A host no resolver maps (plain HTTP in WebKit) is answered from the
+    // loopback server here, so the page keeps its own origin and nothing asks
+    // a resolver for the name.
+    const upstream = fetchFrom ? { url: new URL(url.pathname + url.search, fetchFrom).href } : {}
     if (rewriteCss && path.endsWith('.css')) {
-      const res = await route.fetch()
+      const res = await route.fetch(upstream)
       return route.fulfill({ response: res, body: rewriteCss(await res.text()) })
     }
+    if (fetchFrom) return route.fulfill({ response: await route.fetch(upstream) })
     return route.continue()
   })
 }
@@ -386,6 +432,7 @@ async function installRoutes(ctx, base, be, { rewriteCss = null } = {}) {
 const POINT = { latitude: 7.1357, longitude: -31.2468 }
 const carriesPoint = text => text.includes('7.135') || text.includes('31.246')
 const HARNESS_PAGES = {
+  '/__harness/key': '<!doctype html><title>key control</title><input id="a" aria-label="a"><script>window.__keys = []; addEventListener("keydown", e => window.__keys.push(e.key + (e.ctrlKey ? "+ctrl" : "")))</script>',
   '/__harness/tab': '<!doctype html><title>tab control</title><input id="a" aria-label="a"><button id="b" tabindex="0">b</button>',
   '/__harness/geo': `<!doctype html><title>geolocation control</title><script>
     window.__geo = new Promise(r => {
@@ -446,7 +493,7 @@ const BREAK_REQUESTS = `document.addEventListener('click', e => { if (e.target.c
 // -- Measurement --------------------------------------------------------------------
 
 const failures = []
-const LEG_NAMES = ['layout', 'insets', 'focus', 'tab and targets', 'live regions', 'requests', 'late iCloud answer']
+const LEG_NAMES = ['layout', 'insets', 'focus', 'tab and targets', 'live regions', 'requests', 'late iCloud answer', 'launch']
 const legMeasured = LEG_NAMES.map(() => 0), legFailures = LEG_NAMES.map(() => 0)
 const EXPECTED = LEG_NAMES.map(() => 0)
 function check(leg, name, ok, detail = '') {
@@ -682,7 +729,7 @@ async function openFlow(browser, base, cfg, { viewport, css = '', script = '', s
   totals.contexts++
   const shape = shapeFor(cfg, viewport.width)
   const origin = cfg.plain ? base.replace('127.0.0.1', 'plain.test') : base
-  await installRoutes(ctx, origin, be, { rewriteCss: shape.rewriteCss ?? null })
+  await installRoutes(ctx, origin, be, { rewriteCss: shape.rewriteCss ?? null, fetchFrom: cfg.plain && cfg.engine === 'webkit' ? base : null })
   if (cfg.native) await ctx.addInitScript(NATIVE, { ...cfg.native, ...native })
   const scripts = [MODE === 'broken' ? BREAK_FOCUS + ';' + BREAK_REQUESTS : '', script].filter(Boolean)
   if (scripts.length) await ctx.addInitScript({ content: scripts.join(';\n') })
@@ -709,8 +756,9 @@ const STEP_CHECKS = 6
 // form the configuration can reach here: on the web an imported eBird backup,
 // a refused Macaulay file, a typed key, the location refusal (the longest web
 // refusal sentence) and the closing step with rows in mixed states; on
-// Windows the location refusal with its Settings path.
-const answerable = cfg => (cfg.id === 'web' && !cfg.plain) || cfg.id === 'windows'
+// Windows the location refusal with its Settings path, and on Android,
+// while the location branch reads 'A', the refusal of the WebView's own request.
+const answerable = cfg => (cfg.id === 'web' && !cfg.plain) || cfg.id === 'windows' || (cfg.id === 'android' && ANDROID_BRANCH === 'A')
 /** Answers the step showing, if the answered walk answers it; returns whether the answered state arrived, or null. */
 async function answerStep(cfg, page, h) {
   let reached
@@ -739,6 +787,7 @@ async function layoutLeg(cfg, browser, base, pass, { answered = false } = {}) {
       viewport, css: pass.css, scale: 2,
       ...(answered && cfg.id === 'web' ? { script: GEO_COUNTER, contextOptions: { geolocation: POINT, permissions: [] } } : {}),
       ...(answered && cfg.id === 'windows' ? { native: { location: 'refuse' } } : {}),
+      ...(answered && cfg.id === 'android' ? { contextOptions: { geolocation: POINT, permissions: [] } } : {}),
     })
     try {
       await appliedCheck(cfg, page, tag, shape)
@@ -1155,13 +1204,260 @@ async function lateICloudLeg(cfg, browser, base) {
 }
 const LATE = { 7: 3 }
 
+// -- Legs 1 and 2 again: the states a component test alone had drawn (D-32) -----------
+// Each walk answers what its state needs through the scripted native layer,
+// waits for the state's own words, and hands the step to leg 1's measurement
+// (and leg 2's, where the configuration has insets) at 200% text.
+
+/** Holds the WebView's own position request until the harness answers it (Android, branch 'A'). */
+const HOLD_GEO = `(() => {
+  const g = navigator.geolocation
+  if (!g) return
+  let held = null
+  g.getCurrentPosition = ok => { held = ok }
+  window.__srGeoHeld = () => held !== null
+  window.__srGeoAnswer = () => {
+    if (!held) return false
+    const ok = held; held = null
+    ok({ coords: { latitude: 7.1357, longitude: -31.2468, accuracy: 10, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() })
+    return true
+  }
+})()`
+const stepShows = (page, text, timeout = 20_000) =>
+  page.waitForFunction(t => (document.querySelector('.sr-setup-step')?.textContent ?? '').includes(t), text, { timeout }).then(() => true, () => false)
+async function quiet(page) {
+  await page.waitForFunction(() => { const d = document.querySelector('[role="dialog"].sr-setup-panel'); return !!d && d.getAnimations({ subtree: true }).every(a => a.playState !== 'running') })
+  await settle(page)
+}
+/** Presses Back until the heading reads `target`. */
+async function backTo(page, target) {
+  let h = await heading(page)
+  for (let guard = 0; guard < 14 && h !== target; guard++) {
+    await page.locator('.sr-setup-back').click()
+    h = await arrived(page, h)
+  }
+  return h === target
+}
+const stepText = page => page.evaluate(() => document.querySelector('.sr-setup-step')?.textContent ?? '')
+
+/** Windows, and Android while its branch reads 'A': the step waiting, the closing step with the prompt open, the step answered. */
+async function locationStatesLeg(cfg, browser, base, pass) {
+  const android = cfg.id === 'android'
+  const loc = stepName('location')
+  for (const viewport of SIZES) {
+    const tag = `${cfg.id} ${cfg.engine} ${pass.id} states ${viewport.width}x${viewport.height} 200%`
+    const { ctx, page, errors, shape } = await openFlow(browser, base, cfg, {
+      viewport, css: pass.css, scale: 2,
+      ...(android ? { script: HOLD_GEO, contextOptions: { geolocation: POINT, permissions: ['geolocation'] } } : { native: { location: 'hold' } }),
+    })
+    try {
+      await walkTo(page, loc)
+      await pressNamed(page, COPY.allowLocation)
+      const waiting = await stepShows(page, COPY.waitingLead)
+      const held = await page.evaluate(a => a ? window.__srGeoHeld() : window.__srNative.isHeld('get_location'), android)
+      check(1, `${tag}: the location step waits while its answer is held`, waiting && held, `waiting words ${waiting}, answer held ${held}`)
+      await quiet(page)
+      await measureStep(cfg, page, `${tag} "${loc}" waiting`, shape)
+      await walkTo(page, COPY.closing)
+      const open = (await stepText(page)).includes(COPY.promptOpen)
+      check(1, `${tag}: the closing step's location row says the prompt is still open`, open)
+      await measureStep(cfg, page, `${tag} "${COPY.closing}" with the prompt open`, shape)
+      await backTo(page, loc)
+      await page.evaluate(a => a ? window.__srGeoAnswer() : window.__srNative.release('get_location', 'resolve', { lat: 40.0, lng: -75.0 }), android)
+      const on = await stepShows(page, android ? COPY.allowed : COPY.allowedWindows)
+      check(1, `${tag}: the allowed state arrives once the held answer is given`, on)
+      await quiet(page)
+      await measureStep(cfg, page, `${tag} "${loc}" allowed`, shape)
+      check(1, `${tag}: no page error`, errors.length === 0, errors.join(' | '))
+    } finally { await ctx.close() }
+  }
+}
+const LOC_STATES = cfg => ({ 1: SIZES.length * (4 + 3 * STEP_CHECKS), ...(cfg.insets ? { 2: SIZES.length * 3 * 3 } : {}) })
+
+/** The Mac: a file, a key and the location yes, the iCloud step before and after its yes, the file steps' sync lines, and the closing step. */
+async function macStatesLeg(cfg, browser, base, pass) {
+  const names = { ebird: stepName('ebird-backup'), ml: stepName('ml-export'), key: stepName('ebird-key'), loc: stepName('location'), ic: stepName('icloud') }
+  for (const viewport of SIZES) {
+    const tag = `${cfg.id} ${cfg.engine} ${pass.id} states ${viewport.width}x${viewport.height} 200%`
+    const { ctx, page, errors, shape } = await openFlow(browser, base, cfg, { viewport, css: pass.css, scale: 2, native: { inICloud: ['ebird', 'ml'] } })
+    try {
+      await walkTo(page, names.ebird)
+      await page.locator('.sr-setup-step input[type="file"]').setInputFiles({ name: 'MyEBirdData.csv', mimeType: 'text/csv', buffer: Buffer.from((await demo()).ebirdCsv) })
+      check(1, `${tag}: the imported eBird backup reads as saved`, await waitRegion(page, STATUS, COPY.ebirdSaved))
+      await quiet(page)
+      await measureStep(cfg, page, `${tag} "${names.ebird}" saved`, shape)
+      await walkTo(page, names.key)
+      await page.locator('.sr-setup-step .sr-setup-input').fill(KEYS.ebird)
+      await (await forwardControl(page, [COPY.saveAndContinue])).click()
+      const afterKey = await arrived(page, names.key)
+      check(1, `${tag}: saving the key moves to the next step`, afterKey === stepName('openweather-key'), `"${afterKey}"`)
+      await walkTo(page, names.loc)
+      await pressNamed(page, COPY.allowLocation)
+      check(1, `${tag}: the Mac's location yes reads as allowed`, await stepShows(page, COPY.allowed))
+      await quiet(page)
+      await measureStep(cfg, page, `${tag} "${names.loc}" allowed`, shape)
+      await walkTo(page, names.ic)
+      const before = await stepText(page)
+      check(1, `${tag}: the iCloud step names the file and the key this run put here`, before.split(COPY.earlierInSetup).length - 1 === 2, `${before.split(COPY.earlierInSetup).length - 1} sentences`)
+      await measureStep(cfg, page, `${tag} "${names.ic}" before the yes`, shape)
+      await pressNamed(page, COPY.turnOnICloud)
+      check(1, `${tag}: iCloud Sync reads as on after the yes`, await stepShows(page, COPY.icloudOn))
+      await quiet(page)
+      await measureStep(cfg, page, `${tag} "${names.ic}" on`, shape)
+      await backTo(page, names.ml)
+      const lineShows = sel => page.waitForFunction(([q, t]) => (document.querySelector(q)?.textContent ?? '').includes(t), [sel, COPY.notDownloaded], { timeout: 60_000 }).then(() => true, () => false)
+      const label = await lineShows('.sr-setup-step .sr-setup-file-line')
+      check(1, `${tag}: with no file here, the Macaulay step shows the longest sync label in place of the iCloud line`, label && await page.locator('.sr-setup-wayout').count() === 0, `"${await page.locator('.sr-setup-step .sr-setup-file-line').allTextContents()}"`)
+      await quiet(page)
+      await measureStep(cfg, page, `${tag} "${names.ml}" with its sync state`, shape)
+      await backTo(page, names.ebird)
+      const line = await lineShows('.sr-setup-step .sr-setup-sync')
+      check(1, `${tag}: beside its saved file, the eBird step shows the longest sync label and where the newer copy came from`, line, `"${await page.locator('.sr-setup-step .sr-setup-sync').allTextContents()}"`)
+      await quiet(page)
+      await measureStep(cfg, page, `${tag} "${names.ebird}" with its sync state`, shape)
+      await walkTo(page, COPY.closing)
+      const rows = await stepText(page)
+      check(1, `${tag}: the closing step carries the arriving file's sync label`, rows.includes(COPY.notDownloaded))
+      await measureStep(cfg, page, `${tag} "${COPY.closing}" with rows in place, not in place and arriving`, shape)
+      check(1, `${tag}: no page error`, errors.length === 0, errors.join(' | '))
+    } finally { await ctx.close() }
+  }
+}
+const MAC_STATES = { 1: SIZES.length * (9 + 7 * STEP_CHECKS) }
+
+/** The iPhone: the Alerts step with all three needs open, Alerts on, and the closing step. */
+async function alertsStatesLeg(cfg, browser, base, pass) {
+  const alerts = stepName('alerts')
+  for (const viewport of SIZES) {
+    const tag = `${cfg.id} ${cfg.engine} ${pass.id} states ${viewport.width}x${viewport.height} 200%`
+    const { ctx, page, errors, shape } = await openFlow(browser, base, cfg, { viewport, css: pass.css, scale: 2, native: { alertsModel: 'fixed' } })
+    try {
+      await walkTo(page, alerts)
+      const needs = await stepText(page)
+      const missing = [COPY.needKey, COPY.needBackup, COPY.needPlace].filter(t => !needs.includes(t))
+      check(1, `${tag}: the Alerts step lists all three needs as open`, missing.length === 0, missing.length ? `missing: ${missing.join(' | ')}` : '')
+      await measureStep(cfg, page, `${tag} "${alerts}" with three needs`, shape)
+      await pressNamed(page, COPY.turnOnAlerts)
+      check(1, `${tag}: Alerts reads as on after the yes`, await stepShows(page, COPY.alertsOn))
+      await quiet(page)
+      await measureStep(cfg, page, `${tag} "${alerts}" on`, shape)
+      await walkTo(page, COPY.closing)
+      await measureStep(cfg, page, `${tag} "${COPY.closing}" with location never asked`, shape)
+      check(1, `${tag}: no page error`, errors.length === 0, errors.join(' | '))
+    } finally { await ctx.close() }
+  }
+}
+const ALERTS_STATES = { 1: SIZES.length * (3 + 3 * STEP_CHECKS), 2: SIZES.length * 3 * 3 }
+
+// -- Leg 3 again: Documentation and Search above the flow (FR-18, FR-20, NFR-03) -------
+
+async function layersLeg(cfg, browser, base) {
+  const tag = `${cfg.id} ${cfg.engine} layers`
+  const { ctx, page, errors } = await openFlow(browser, base, cfg, { viewport: { width: 1280, height: 800 } })
+  try {
+    const ctl = await controlPage(ctx, base, '/__harness/key')
+    await ctl.locator('#a').focus()
+    await ctl.keyboard.press('Control+k')
+    await ctl.keyboard.press('Escape')
+    const keys = await ctl.evaluate(() => window.__keys)
+    check(3, `${tag}: the harness's own page receives the Search shortcut and Escape`, keys.includes('k+ctrl') && keys.includes('Escape'), keys.join(', '))
+    await ctl.close()
+    await page.bringToFront()
+    const step = stepName('ebird-backup')
+    await walkTo(page, step)
+    const flowStill = async () => (await setupDialog(page).isVisible()) && (await heading(page)) === step
+    const help = page.locator('[role="dialog"].sr-help-panel')
+    await page.locator('.sr-setup-doc').click()
+    const helpOpen = await help.waitFor({ state: 'visible', timeout: 15_000 }).then(() => true, () => false)
+    const inHelp = await page.waitForFunction(() => !!document.activeElement?.closest?.('.sr-help-panel'), null, { timeout: 10_000 }).then(() => true, () => false)
+    check(3, `${tag}: Documentation opens above the flow and takes focus`, helpOpen && inHelp, `open ${helpOpen}, focus inside ${inHelp}`)
+    await page.keyboard.press('Escape')
+    const helpGone = await help.waitFor({ state: 'detached', timeout: 10_000 }).then(() => true, () => false)
+    check(3, `${tag}: one Escape closes Documentation only, the flow still on "${step}"`, helpGone && await flowStill())
+    const onOpener = await page.waitForFunction(() => document.activeElement?.classList?.contains('sr-setup-doc') === true, null, { timeout: 10_000 }).then(() => true, () => false)
+    check(3, `${tag}: focus is back on the control that opened Documentation`, onOpener, onOpener ? '' : `focus on ${(await page.evaluate(FOCUSED)).what}`)
+    await page.keyboard.press('Control+k')
+    const search = page.getByRole('combobox', { name: COPY.searchName })
+    const searchOpen = await search.waitFor({ state: 'visible', timeout: 15_000 }).then(() => true, () => false)
+    const inSearch = await page.waitForFunction(() => document.activeElement?.getAttribute?.('role') === 'combobox', null, { timeout: 10_000 }).then(() => true, () => false)
+    check(3, `${tag}: Search opens above the flow and its input takes focus`, searchOpen && inSearch, `open ${searchOpen}, focus in its input ${inSearch}`)
+    await page.keyboard.press('Escape')
+    const searchGone = await search.waitFor({ state: 'detached', timeout: 10_000 }).then(() => true, () => false)
+    check(3, `${tag}: one Escape closes Search only, the flow still on "${step}"`, searchGone && await flowStill())
+    const inFlow = await page.waitForFunction(() => { const a = document.activeElement; return !!a && a !== document.body && !!a.closest('[role="dialog"].sr-setup-panel') }, null, { timeout: 10_000 }).then(() => true, () => false)
+    check(3, `${tag}: focus is back inside the flow on a live control`, inFlow, `focus on ${(await page.evaluate(FOCUSED)).what}`)
+    check(3, `${tag}: no page error`, errors.length === 0, errors.join(' | '))
+  } finally { await ctx.close() }
+}
+const LAYERS = { 3: 8 }
+
+// -- Leg 8: a launch that should not open the flow never draws it (QA-02 to QA-07) -----
+// Read in the page: an observer installed before the app's first script
+// counts every commit in which the flow's panel is in the document, from then
+// until the launch frame has released the page. The first-run row is the
+// control: the same observer sees the flow where it belongs.
+
+const WATCH_SETUP = `(() => {
+  window.__setupSeen = 0
+  new MutationObserver(() => { if (document.querySelector('.sr-setup-panel')) window.__setupSeen++ }).observe(document, { subtree: true, childList: true })
+})()`
+const BREAK_LAUNCH = `document.addEventListener('DOMContentLoaded', () => { const d = document.createElement('div'); d.className = 'sr-setup-panel'; document.body.appendChild(d); requestAnimationFrame(() => d.remove()) })`
+
+async function launchLeg(cfg, browser, base) {
+  const { ebirdCsv } = await demo()
+  const CASES = [
+    ['nothing saved (the control)', () => {}, true],
+    ['the marker', be => { be.settings.welcomeSeen = true }, false],
+    ['an eBird key and nothing else', be => { be.keys.ebird = KEYS.ebird }, false],
+    ['an eBird backup and nothing else', be => { be.files.ebird = { filename: 'MyEBirdData.csv', uploadedAt: '2026-01-01T00:00:00.000Z' }; be.bodies.ebird = ebirdCsv }, false],
+    ['the file-status read answered with an error', be => { be.fail = '/settings/files' }, false],
+    ['the key read rejecting', be => { be.abort = '/settings/keys' }, false],
+    // Not a check: schema.md's written non-action S-4. The web seam reads an
+    // error status from the keys route as no key, so this launch can open the
+    // flow; the line records what it did.
+    ['the key read answered with an error status (S-4, recorded only)', be => { be.fail = '/settings/keys' }, null],
+  ]
+  for (const [name, set, opens] of CASES) {
+    const tag = `${cfg.id} ${cfg.engine} launch with ${name}`
+    const be = makeBackend()
+    set(be)
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    totals.contexts++
+    await installRoutes(ctx, base, be)
+    await ctx.addInitScript({ content: WATCH_SETUP + (MODE === 'broken' ? ';\n' + BREAK_LAUNCH : '') })
+    const page = await ctx.newPage()
+    try {
+      await page.goto(base, { waitUntil: 'domcontentloaded' })
+      const released = await page.waitForFunction(() => { const r = document.getElementById('root'); return !!r && r.childElementCount > 0 && !r.hasAttribute('inert') }, null, { timeout: 30_000 }).then(() => true, () => false)
+      if (opens) await setupDialog(page).waitFor({ state: 'visible', timeout: 20_000 }).catch(() => {})
+      if (opens === null) await setupDialog(page).waitFor({ state: 'visible', timeout: 3_000 }).catch(() => {})
+      await settle(page)
+      const seen = await page.evaluate(() => window.__setupSeen)
+      const now = await page.locator('.sr-setup-panel').count()
+      const asked = ['/settings/keys', '/settings/files', '/settings/welcomeSeen'].filter(q => be.log.some(e => e.method === 'GET' && e.path === q))
+      const detail = `launch released ${released}; ${seen} commits with the flow in the document, ${now} there now; launch reads asked: ${asked.join(', ')}`
+      if (opens === null) console.log(`MEASURE ${tag}: the flow ${now === 1 ? 'opened' : 'stayed closed'}; ${detail}`)
+      else if (opens) check(8, `${tag}: the observer sees the flow open`, released && seen > 0 && now === 1, detail)
+      else check(8, `${tag}: the flow is never in the document, from the first script until the launch has settled`, released && seen === 0 && now === 0 && asked.length === 3, detail)
+    } finally { await ctx.close() }
+  }
+}
+const LAUNCH = { 8: 6 }
+
 /** The legs beyond the walks, by configuration: [function, { leg: checks }]. */
 function extraLegs(cfg) {
   if (cfg.plain) return []
-  if (cfg.id === 'web') return [[tabLeg, { 4: TAB_CHECKS(cfg) }], [fullWalkLeg, FULL_WALK], [refusedGeoLeg, REFUSED]]
+  if (cfg.id === 'web') return [[tabLeg, { 4: TAB_CHECKS(cfg) }], [fullWalkLeg, FULL_WALK], [refusedGeoLeg, REFUSED], [layersLeg, LAYERS], [launchLeg, LAUNCH]]
   if (cfg.id === 'windows') return [[windowsLocationLeg, WIN_LOCATION]]
-  if (cfg.id === 'mac') return [[tabLeg, { 4: TAB_CHECKS(cfg) }], [detourLeg, DETOUR], [lateICloudLeg, LATE]]
+  if (cfg.id === 'mac') return [[tabLeg, { 4: TAB_CHECKS(cfg) }], [detourLeg, DETOUR], [lateICloudLeg, LATE], [layersLeg, LAYERS]]
   if (cfg.id === 'iphone') return [[detourLeg, DETOUR]]
+  return []
+}
+/** The states walks, run once in each face: [function, { leg: checks }]. */
+function stateLegs(cfg) {
+  if (cfg.id === 'windows' || (cfg.id === 'android' && ANDROID_BRANCH === 'A')) return [[locationStatesLeg, LOC_STATES(cfg)]]
+  if (cfg.id === 'mac') return [[macStatesLeg, MAC_STATES]]
+  if (cfg.id === 'iphone') return [[alertsStatesLeg, ALERTS_STATES]]
   return []
 }
 
@@ -1192,8 +1488,9 @@ try {
         const passes = has && FALLBACK_SHIPPED ? [FIRST, FALLBACK] : [FIRST]
         passCount += passes.length
         // Plain HTTP: a host mapped to the loopback address, which no engine
-        // treats as a secure context (WebKit has no such mapping here).
-        const b = cfg.plain ? await chromium.launch({ args: ['--host-resolver-rules=MAP plain.test 127.0.0.1'] }) : browser
+        // treats as a secure context. WebKit has no such mapping, so there the
+        // context's routes answer the host from the loopback server.
+        const b = cfg.plain && engine === 'chromium' ? await chromium.launch({ args: ['--host-resolver-rules=MAP plain.test 127.0.0.1'] }) : browser
         try {
           if (b !== browser) await slowCheck(`${engine} (plain HTTP)`, { browser: b, url: base.replace('127.0.0.1', 'plain.test') })
           for (const pass of passes) {
@@ -1204,6 +1501,10 @@ try {
             if (answerable(cfg)) {
               EXPECTED[0] += SIZES.length * (cfg.total * STEP_CHECKS + 5 + faceChecks)
               await layoutLeg(cfg, b, base, pass, { answered: true })
+            }
+            for (const [fn, counts] of stateLegs(cfg)) {
+              for (const [leg, n] of Object.entries(counts)) EXPECTED[leg - 1] += n
+              await fn(cfg, b, base, pass)
             }
           }
           EXPECTED[2] += 1 + (cfg.total - 1) + 3
