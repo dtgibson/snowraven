@@ -124,10 +124,11 @@ describe('the location row (QA-84)', () => {
     expect(rowLine(row)).toBe(lineText(ROW.locationNotAsked))
   })
 
-  it('a prompt still open reads as not answered yet, never off', () => {
+  it('an answer still pending reads as still waiting, never off, and names no prompt (amended after QA, D-36)', () => {
     render(<ClosingStep {...stepProps({ steps: stepsWith(MAC), status: setupStatus({ locationPending: true }) })} />)
     const row = rowsOf(EXTRAS_TITLE).find(r => rowName(r) === ITEM_NAMES.location)!
     expect(rowLine(row)).toBe(lineText(ROW.locationPrompt))
+    expect(rowLine(row)).toBe('Still waiting for an answer.')
     expect(row.getAttribute('data-state')).toBe('unsettled')
   })
 })

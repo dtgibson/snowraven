@@ -6,6 +6,7 @@
 // retyped here.
 
 import type { SetupPlatformKind } from '../platformGates'
+import { MAC_LOCATION_READ } from '../macLocationRead'
 import type { SetupItemId, SetupMode, SetupStepId } from './setupSteps'
 
 // ── The two marks (FR-72, FR-73) ──
@@ -185,7 +186,12 @@ export function locationLede(kind: SetupPlatformKind): string {
 export function locationAskItem(kind: SetupPlatformKind, ipad: boolean): { lead: string; text: string } {
   switch (kind) {
     case 'mac':
-      return { lead: 'The question comes from macOS', text: 'macOS shows its own prompt, and you answer there. Saying yes here only raises that prompt.' }
+      // With the read on, the yes is offered only while macOS has not asked, so
+      // it raises the prompt. With it off (decision D-07), the step cannot tell,
+      // and on a Mac that already answered the yes raises none.
+      return MAC_LOCATION_READ
+        ? { lead: 'The question comes from macOS', text: 'macOS shows its own prompt, and you answer there. Saying yes here only raises that prompt.' }
+        : { lead: 'The question comes from macOS', text: 'If macOS has not asked you before, it shows its own prompt, and you answer there. Saying yes here asks macOS whether SnowRaven may use location.' }
     case 'ios': {
       const os = ipad ? 'iPadOS' : 'iOS'
       return { lead: `The question comes from ${os}`, text: `${os} shows its own prompt, and you answer there. SnowRaven asks for While Using the App only, never Always.` }
@@ -215,11 +221,17 @@ export function locationLaterItem(kind: SetupPlatformKind, ipad: boolean): { lea
   }
 }
 export const ALLOW_LOCATION = 'Allow location'
-export function locationWaiting(system: string): { lead: string; rest: string } {
-  const who = system === 'your browser' ? 'Your browser' : system
-  return { lead: 'Waiting for your answer.', rest: `${who} is asking in its own prompt. You can keep going; the answer is taken whenever you give it.` }
+// The waiting state names the platform and no prompt (amended after QA,
+// 2026-12-06): Windows, and a platform that answers from its own setting, may
+// show none, so a sentence saying the system is asking would be untrue there
+// for as long as the state lasts. The lead is also the announcement.
+export const LOCATION_WAITING_REST = 'You can keep going; the answer is taken whenever it arrives.'
+export function locationWaitingLead(system: string): string {
+  return `Waiting for ${system} to answer.`
 }
-export const LOCATION_WAITING_ANNOUNCE = 'Waiting for your answer in the system prompt.'
+export function locationWaiting(system: string): { lead: string; rest: string } {
+  return { lead: locationWaitingLead(system), rest: LOCATION_WAITING_REST }
+}
 export function locationAllowedLead(kind: SetupPlatformKind, already: boolean): string {
   if (already) return 'Location is already allowed for SnowRaven.'
   return kind === 'windows' ? 'Location is on.' : 'Location is allowed.'
@@ -352,6 +364,9 @@ export function asLead(words: string): string {
   return /[.…]$/.test(words) ? words : `${words}.`
 }
 
+/** The location reading's words while its answer is pending, and the closing row's line then (no prompt named). */
+export const LOCATION_STILL_WAITING = 'Still waiting for an answer.'
+
 /** One closing row's line: a bold first clause and the rest. */
 export type RowLine = { lead: string; rest: string }
 export const ROW = {
@@ -366,7 +381,7 @@ export const ROW = {
   unknownWithWords: (words: string, section: string): RowLine => ({ lead: 'Not known.', rest: `${words} Settings, under ${section}, shows it.` }),
   locationAllowed: (kind: SetupPlatformKind): RowLine => ({ lead: kind === 'windows' ? 'On.' : 'Allowed.', rest: '' }),
   locationOff: (sentence: string): RowLine => ({ lead: 'Off for SnowRaven.', rest: sentence }),
-  locationPrompt: { lead: 'Not answered yet.', rest: 'The prompt is still open.' },
+  locationPrompt: { lead: LOCATION_STILL_WAITING, rest: '' },
   locationFailed: (sentence: string): RowLine => ({ lead: 'Not known.', rest: sentence }),
   locationNotAsked: { lead: 'Not asked.', rest: 'Any location control asks when you press it, such as Use my location in Settings, under Default Location.' },
   locationNotAskedRun: (system: string): RowLine => ({

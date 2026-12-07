@@ -339,11 +339,21 @@ describe('the platform specifics', () => {
     expect(statusText()).toBe(`${locationAllowedLead('mac', false)} ${LOCATION_NO_POSITION}`)
   })
 
-  it('on the Mac with its read not yet measured, the request\'s own answer stands', async () => {
+  it('on the Mac with its read not yet measured, the step does not promise a prompt and the request\'s own answer stands', async () => {
     const c = CONFIGS.find(x => x.kind === 'mac')!
     c.setup()
     macRead.value = false
     const h = harness(c)
+    // It cannot tell whether macOS has asked, so the ask sentence is true either
+    // way (first-run-setup-flow D-37); with the read on it keeps its first form.
+    const card = () => h.view.container.textContent ?? ''
+    expect(card()).toContain('If macOS has not asked you before, it shows its own prompt, and you answer there. Saying yes here asks macOS whether SnowRaven may use location.')
+    expect(card()).not.toContain('only raises that prompt')
+    macRead.value = true
+    h.show(null)
+    expect(card()).toContain('macOS shows its own prompt, and you answer there. Saying yes here only raises that prompt.')
+    macRead.value = false
+    h.show(null)
     const outcome = await yes(c, 'granted-after-failed-fix', h)
     expect(outcome).toEqual({ failed: { code: 'unavailable', platform: 'tauri' } })
     expect(invokeMock.mock.calls.map(x => x[0])).toEqual(['get_location'])
@@ -388,6 +398,8 @@ describe('no read on Android (S-29)', () => {
         const t = document.body.textContent ?? ''
         expect(t, JSON.stringify(run)).not.toMatch(/widget/i)
         expect(t, JSON.stringify(run)).not.toMatch(/\bAlerts\b/)
+        // The waiting state names the platform and no prompt (D-36).
+        if (pending && run === null) expect(document.querySelector('.sr-setup-status')?.textContent).toBe('Waiting for Android to answer. You can keep going; the answer is taken whenever it arrives.')
         unmount()
       }
     }

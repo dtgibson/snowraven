@@ -15,6 +15,7 @@ import type { LocationPermission, LocationPermissionOutcome } from '../location'
 import { describeLocationError } from '../location'
 import type { FilesStatus, KeySlot } from '../storage'
 import { isEssential, type SetupItemId } from './setupSteps'
+import { LOCATION_STILL_WAITING } from './setupFlowCopy'
 
 export type ItemReading =
   | { state: 'in-place' }
@@ -52,8 +53,6 @@ export interface SetupStatus {
   importing: Readonly<Partial<Record<DataFileSlot, true>>>
 }
 
-/** The prompt-open words for the location reading's first row. */
-export const LOCATION_PROMPT_OPEN = 'The prompt is still open.'
 /** The import words for a file import still running. */
 export const STILL_IMPORTING = 'Still importing'
 
@@ -96,7 +95,7 @@ export function locationReading(
   runAnswer: LocationPermissionOutcome | null,
   pending: boolean,
 ): ItemReading {
-  if (pending) return { state: 'not-known', words: LOCATION_PROMPT_OPEN }
+  if (pending) return { state: 'not-known', words: LOCATION_STILL_WAITING }
   if (read === 'granted' || runAnswer === 'granted') return { state: 'in-place' }
   if (read === 'refused' || runAnswer === 'refused') return { state: 'not-in-place' }
   if (runAnswer && typeof runAnswer === 'object') {

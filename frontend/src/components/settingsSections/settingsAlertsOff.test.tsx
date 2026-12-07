@@ -43,7 +43,10 @@
 // each platform the only difference is that section appended as the panel's
 // last child, everything before it byte-identical; the sentence names "this
 // device" on Windows, "this Mac" on the Mac, and on web/Pi (jsdom is not a
-// secure context, so no step asks) takes its no-permissions form.
+// secure context, so no step asks) takes its no-permissions form. That form
+// was then edited in the web entry alone, for one word, after QA (2026-12-06):
+// "your two data files and your API keys" in place of "your two data files,
+// your API keys".
 //
 // On these three platforms the gate is false, so the section and its lazy
 // chunk are never reached; the section's own iOS rendering is covered by

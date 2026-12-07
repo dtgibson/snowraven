@@ -9,6 +9,6 @@
 // asked, and the closing row says setup did not ask in this run). Flip to true
 // in the same commit that records the measurement in
 // pipeline/first-run-setup-flow/decisions.md, with the macOS version it was
-// read on. Read by lib/location.ts alone; location.permission.test.ts mocks
-// both values.
+// read on. Read by lib/location.ts and by the Mac's ask sentence in
+// lib/setup/setupFlowCopy.ts; location.permission.test.ts mocks both values.
 export const MAC_LOCATION_READ: boolean = false

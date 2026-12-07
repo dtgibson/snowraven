@@ -12,10 +12,11 @@ import { BUTTONS, CHECK_FAILED_SUFFIX, KEY_STATE_LABELS, STATE_LABELS } from '..
 import { describeLocationError, type LocationError, type LocationPermission, type LocationPermissionOutcome } from '../location'
 import {
   detourActionShown, essentialsStatement, fileLineShown, fileReading, icloudSyncOfferable, itemReading, keyLineShown,
-  keyReading, keySyncOfferable, keySyncYesOperable, LOCATION_PROMPT_OPEN, locationReading, readingTone, STILL_IMPORTING,
+  keyReading, keySyncOfferable, keySyncYesOperable, locationReading, readingTone, STILL_IMPORTING,
   type ItemReading, type SetupStatus,
 } from './setupSummary'
 import type { SetupItemId } from './setupSteps'
+import { LOCATION_STILL_WAITING } from './setupFlowCopy'
 import { fileMeta, icsState, setupStatus } from '../../test/setupStepHarness'
 
 const SLOT_STATES: SlotState[] = ['up-to-date', 'uploading', 'downloading', 'in-icloud-not-downloaded', 'waiting-to-upload', 'unavailable', 'off', 'error']
@@ -255,7 +256,7 @@ describe('locationReading over the full product of its three inputs (QA-98)', ()
         for (const pending of BOOLS) {
           n++
           let expected: ItemReading
-          if (pending) expected = { state: 'not-known', words: LOCATION_PROMPT_OPEN }
+          if (pending) expected = { state: 'not-known', words: LOCATION_STILL_WAITING }
           else if (read === 'granted' || run === 'granted') expected = { state: 'in-place' }
           else if (read === 'refused' || run === 'refused') expected = { state: 'not-in-place' }
           else if (run !== null && typeof run === 'object') expected = { state: 'not-known', words: describeLocationError(run.failed) }

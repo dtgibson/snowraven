@@ -54,7 +54,7 @@
 // THE STATES A COMPONENT TEST ALONE HAD DRAWN (decisions.md D-32) are walked
 // here at both sizes and 200% text, in each face, and counted in legs 1 and 2:
 // on Windows the location step waiting on a held answer, the closing step
-// with that prompt still open, and the step once the answer arrives; on the
+// still waiting for that answer, and the step once the answer arrives; on the
 // Mac an imported file, a saved key, the location yes, the iCloud step at its
 // tallest before the yes and after it, a file step whose sync state is the
 // longest label a record can give, and the closing step with rows in place,
@@ -129,7 +129,6 @@ const COPY = {
   turnOnICloud: await constant(FLOW, 'TURN_ON_ICLOUD'),
   allowLocation: await constant(FLOW, 'ALLOW_LOCATION'),
   offLead: await constant(FLOW, 'LOCATION_OFF_LEAD'),
-  waitingAnnounce: await constant(FLOW, 'LOCATION_WAITING_ANNOUNCE'),
   begin: await literal(FLOW, /'rerun' \? 'Begin' : '([^']+)'/, 'the begin label'),
   finish: await literal(FLOW, /'rerun' \? 'Back to Settings' : '([^']+)'/, 'the finish label'),
   closing: await literal(FLOW, /id === 'closing'\) return '([^']+)'/, 'the closing heading'),
@@ -144,8 +143,11 @@ const COPY = {
   documentation: await constant('lib/setup/setupShellCopy.ts', 'DOCUMENTATION'),
   skip: await constant('lib/setup/setupShellCopy.ts', 'SKIP_SETUP'),
   searchName: await literal('lib/paletteCopy.ts', /inputLabel: '([^']+)'/, 'the Search input label'),
-  waitingLead: await literal(FLOW, /function locationWaiting[\s\S]*?lead: '([^']+)'/, 'the waiting lead'),
-  promptOpen: await constant('lib/setup/setupSummary.ts', 'LOCATION_PROMPT_OPEN'),
+  waitingLead: await literal(FLOW, /return `(Waiting for \$\{system\} to answer\.)`/, 'the waiting lead'),
+  waitingRest: await constant(FLOW, 'LOCATION_WAITING_REST'),
+  stillWaiting: await constant(FLOW, 'LOCATION_STILL_WAITING'),
+  systemWindows: await literal(FLOW, /case 'windows': return '([^']+)'/, 'the Windows system name'),
+  systemAndroid: await literal(FLOW, /case 'android': return '([^']+)'/, 'the Android system name'),
   icloudOn: await constant(FLOW, 'ICLOUD_ON_LEAD'),
   earlierInSetup: await literal(FLOW, /on \$\{here\} (earlier in setup) to them/, 'the earlier-in-setup words'),
   notDownloaded: await literal('lib/icloud/icloudCopy.ts', /'in-icloud-not-downloaded': '([^']+)'/, 'the not-downloaded sync label'),
@@ -1240,7 +1242,7 @@ async function backTo(page, target) {
 }
 const stepText = page => page.evaluate(() => document.querySelector('.sr-setup-step')?.textContent ?? '')
 
-/** Windows, and Android while its branch reads 'A': the step waiting, the closing step with the prompt open, the step answered. */
+/** Windows, and Android while its branch reads 'A': the step waiting, the closing step still waiting, the step answered. */
 async function locationStatesLeg(cfg, browser, base, pass) {
   const android = cfg.id === 'android'
   const loc = stepName('location')
@@ -1253,15 +1255,23 @@ async function locationStatesLeg(cfg, browser, base, pass) {
     try {
       await walkTo(page, loc)
       await pressNamed(page, COPY.allowLocation)
-      const waiting = await stepShows(page, COPY.waitingLead)
+      // The waiting state names the platform and no prompt (amended after QA,
+      // 2026-12-06), and its lead is the polite announcement.
+      const lead = COPY.waitingLead.replace('${system}', android ? COPY.systemAndroid : COPY.systemWindows)
+      const waiting = await stepShows(page, `${lead} ${COPY.waitingRest}`)
+      const announced = await waitRegion(page, STATUS, lead)
+      const box = await page.evaluate(() => document.querySelector('.sr-setup-step .sr-setup-status')?.textContent ?? '')
       const held = await page.evaluate(a => a ? window.__srGeoHeld() : window.__srNative.isHeld('get_location'), android)
-      check(1, `${tag}: the location step waits while its answer is held`, waiting && held, `waiting words ${waiting}, answer held ${held}`)
+      check(1, `${tag}: the location step waits while its answer is held, names ${android ? COPY.systemAndroid : COPY.systemWindows} and no prompt, and announces its lead`,
+        waiting && announced && held && box.includes(lead) && !/prompt/i.test(box),
+        `waiting words ${waiting}, announced ${announced}, answer held ${held}, box "${box}"`)
       await quiet(page)
       await measureStep(cfg, page, `${tag} "${loc}" waiting`, shape)
       await walkTo(page, COPY.closing)
-      const open = (await stepText(page)).includes(COPY.promptOpen)
-      check(1, `${tag}: the closing step's location row says the prompt is still open`, open)
-      await measureStep(cfg, page, `${tag} "${COPY.closing}" with the prompt open`, shape)
+      const rows = await page.evaluate(t => [...document.querySelectorAll('.sr-setup-step .sr-setup-sum li')].map(li => li.textContent ?? '').filter(x => x.includes(t)), COPY.stillWaiting)
+      check(1, `${tag}: the closing step's location row says it is still waiting for an answer, and names no prompt`,
+        rows.length === 1 && !/prompt/i.test(rows[0]), JSON.stringify(rows))
+      await measureStep(cfg, page, `${tag} "${COPY.closing}" still waiting`, shape)
       await backTo(page, loc)
       await page.evaluate(a => a ? window.__srGeoAnswer() : window.__srNative.release('get_location', 'resolve', { lat: 40.0, lng: -75.0 }), android)
       const on = await stepShows(page, android ? COPY.allowed : COPY.allowedWindows)

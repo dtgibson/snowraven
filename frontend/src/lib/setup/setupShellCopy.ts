@@ -29,5 +29,5 @@ export const RUN_SETUP_AGAIN_ID = 'sr-run-setup-again'
 export function setupSectionText(anyStepAsks: boolean, here: string): string {
   return anyStepAsks
     ? `Walk through setup again: your two data files, your API keys, and the permissions and opt-ins on ${here}. It shows what is already in place and removes nothing.`
-    : 'Walk through setup again: your two data files, your API keys. It shows what is already in place and removes nothing.'
+    : 'Walk through setup again: your two data files and your API keys. It shows what is already in place and removes nothing.'
 }

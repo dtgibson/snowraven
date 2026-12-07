@@ -34,9 +34,9 @@ import {
 import { itemReading, type SetupStatus } from '../../lib/setup/setupSummary'
 import { detourLabels, navigate, NO_DETOUR, type DetourState, type NavAction } from '../../lib/setup/setupDetour'
 import {
-  BACK, CONTINUE, FILE_SAVED_LEAD, importingAnnounce, LOCATION_OFF_LEAD, LOCATION_WAITING_ANNOUNCE,
+  BACK, CONTINUE, FILE_SAVED_LEAD, importingAnnounce, LOCATION_OFF_LEAD, locationWaitingLead,
   locationAllowedLead, NEEDED_LOWER, nextBackToText, nextLineText, nextPassOverText, positionText,
-  RAIL_FOOT, RAIL_IN_PLACE, RAIL_OPENED_EARLIER, RAIL_RETURN_HERE, railTitle, STEP_NAMES, stepHeading,
+  RAIL_FOOT, RAIL_IN_PLACE, RAIL_OPENED_EARLIER, RAIL_RETURN_HERE, railTitle, STEP_NAMES, stepHeading, systemName,
 } from '../../lib/setup/setupFlowCopy'
 import { KEY_SAVED_ANNOUNCE } from '../../lib/setup/apiKeysStepCopy'
 import { LOAD_FAILED_TEXT } from '../../lib/setup/setupShellCopy'
@@ -192,9 +192,10 @@ export default function SetupFlowBody({ mode, onFinish, onClosingMounted }: Setu
     return result
   }, [announce])
 
+  const ipad = reads.ics.platform === 'ipad'
   const locationAsked = useCallback(() => {
     setLocationPending(true)
-    announce(LOCATION_WAITING_ANNOUNCE)
+    announce(locationWaitingLead(systemName(kind, ipad)))
     let settled = false
     return (outcome: LocationPermissionOutcome) => {
       if (settled || !live.current) return
@@ -206,11 +207,10 @@ export default function SetupFlowBody({ mode, onFinish, onClosingMounted }: Setu
       else if (outcome === 'refused') announce(`${LOCATION_OFF_LEAD} ${describeLocationError(refusedLocationError())}`, true)
       else announce(describeLocationError(outcome.failed), true)
     }
-  }, [announce, kind])
+  }, [announce, kind, ipad])
 
   const labels = detourLabels(nav, status, steps, index)
   const here = isTauri() ? hereWord(reads.ics.platform) : SERVER_HERE
-  const ipad = reads.ics.platform === 'ipad'
 
   const nextLine = labels.nextIndex === null ? null : (
     <p className={'sr-setup-next' + (labels.returnTo !== null ? ' is-detour' : '')}>
