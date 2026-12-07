@@ -53,14 +53,19 @@
 //
 // THE STATES A COMPONENT TEST ALONE HAD DRAWN (decisions.md D-32) are walked
 // here at both sizes and 200% text, in each face, and counted in legs 1 and 2:
-// on Windows the location step waiting on a held answer, the closing step
-// still waiting for that answer, and the step once the answer arrives; on the
-// Mac an imported file, a saved key, the location yes, the iCloud step at its
-// tallest before the yes and after it, a file step whose sync state is the
-// longest label a record can give, and the closing step with rows in place,
-// not in place and arriving; on the iPhone the Alerts step with all three of
-// its needs open, Alerts on, and a closing step whose location row was never
-// asked. Leg 3 also opens Documentation and Search above the flow, on the web
+// on Windows, on the web in both engines and on the iPhone, the location step
+// waiting on a held answer (its line and its announcement naming the system
+// and no prompt), the closing step still waiting for that answer, and the
+// step once the answer arrives; on the Mac the ask sentence its step shows
+// while the read is off, an imported file, a saved key, the location yes, the
+// iCloud step at its tallest before the yes and after it, a file step whose
+// sync state is the longest label a record can give, and the closing step
+// with rows in place, not in place and arriving; on the iPhone the Alerts
+// step with all three of its needs open, waiting on a held answer, on, and a
+// closing step whose location row was never asked, and the same walk as an
+// iPad for the name its waiting state gives the system; on plain HTTP in
+// both engines, Settings' Setup sentence, the one place that version's own
+// words are drawn outside the flow. Leg 3 also opens Documentation and Search above the flow, on the web
 // in both engines and on the Mac, and reads where focus goes and returns.
 // Plain HTTP runs in WebKit too, the host answered from the loopback server
 // inside the browser's routes.
@@ -149,6 +154,12 @@ const COPY = {
   systemWindows: await literal(FLOW, /case 'windows': return '([^']+)'/, 'the Windows system name'),
   systemAndroid: await literal(FLOW, /case 'android': return '([^']+)'/, 'the Android system name'),
   systemIos: await literal(FLOW, /case 'ios': return ipad \? '[^']+' : '([^']+)'/, 'the iOS system name'),
+  systemIpados: await literal(FLOW, /case 'ios': return ipad \? '([^']+)'/, 'the iPadOS system name'),
+  systemMac: await literal(FLOW, /case 'mac': return '([^']+)'/, 'the Mac system name'),
+  systemBrowser: await literal(FLOW, /default: return '([^']+)'/, 'the browser system name'),
+  macAskReadOff: await literal(FLOW, /: \{ lead: 'The question comes from macOS', text: '([^']+)' \}/, 'the Mac ask sentence with its read off'),
+  macReadOn: (await literal('lib/macLocationRead.ts', /export const MAC_LOCATION_READ\s*(?::\s*boolean\s*)?=\s*(true|false)/, 'MAC_LOCATION_READ')) === 'true',
+  settingsPlain: await literal('lib/setup/setupShellCopy.ts', /:\s*'(Walk through setup again: [^']+)'/, 'the Settings sentence where no step asks'),
   icloudOn: await constant(FLOW, 'ICLOUD_ON_LEAD'),
   earlierInSetup: await literal(FLOW, /on \$\{here\} (earlier in setup) to them/, 'the earlier-in-setup words'),
   notDownloaded: await literal('lib/icloud/icloudCopy.ts', /'in-icloud-not-downloaded': '([^']+)'/, 'the not-downloaded sync label'),
@@ -260,7 +271,9 @@ function NATIVE(p) {
         if (mode.location === 'refuse') throw 'permission-denied'
         return { lat: 40.0, lng: -75.0 }
       case 'plugin:geolocation|check_permissions': return { location: 'prompt', coarseLocation: 'prompt' }
-      case 'plugin:geolocation|request_permissions': return { location: 'granted', coarseLocation: 'granted' }
+      case 'plugin:geolocation|request_permissions':
+        if (mode.location === 'hold') return hold('plugin:geolocation|request_permissions')
+        return { location: 'granted', coarseLocation: 'granted' }
       case 'get_timezone': return 'America/New_York'
       // The cold widget-link read the iPhone app awaits before it lifts the
       // launch frame. 'after-heading' answers it only once the setup flow's
@@ -730,7 +743,26 @@ const INSETS = ({ inset }) => {
 
 // -- Opening a context --------------------------------------------------------------
 
+// A BROWSER PER CONFIGURATION, AND A COUNT OF ITS CONTEXTS. Measured on the dev
+// Mac with Playwright's WebKit 2336: one WebKit browser stops navigating at its
+// 64th context, closed ones included (a loop of newContext, goto and close
+// against this server timed out at context 64 twice, with and without a
+// route). The run went past that when the states walks were added, and showed
+// it as a 30 s page.goto timeout far from its cause. So each configuration
+// launches a browser of its own, and a browser asked for more contexts than
+// CONTEXTS_PER_BROWSER fails here by name.
+const CONTEXTS_PER_BROWSER = 48
+const contextsIn = new WeakMap()
+let mostContexts = 0
+function countContext(browser) {
+  const n = (contextsIn.get(browser) ?? 0) + 1
+  contextsIn.set(browser, n)
+  mostContexts = Math.max(mostContexts, n)
+  if (n > CONTEXTS_PER_BROWSER) throw new Error(`one browser was asked for context ${n}; WebKit stops navigating at its 64th, so split this configuration's legs across browsers (CONTEXTS_PER_BROWSER ${CONTEXTS_PER_BROWSER})`)
+}
+
 async function openFlow(browser, base, cfg, { viewport, css = '', script = '', scale = 1, be = makeBackend(), contextOptions = {}, native = {} } = {}) {
+  countContext(browser)
   const ctx = await browser.newContext({ viewport, hasTouch: viewport.width <= 640, ...contextOptions })
   totals.contexts++
   const shape = shapeFor(cfg, viewport.width)
@@ -1229,6 +1261,27 @@ const HOLD_GEO = `(() => {
     return true
   }
 })()`
+/** The same for the web version: the permission reads as not yet asked until the held request is answered. */
+const HOLD_GEO_WEB = `(() => {
+  const g = navigator.geolocation
+  if (!g) return
+  let held = null, answered = false
+  g.getCurrentPosition = ok => { held = ok }
+  const perms = navigator.permissions
+  if (perms && perms.query) {
+    const real = perms.query.bind(perms)
+    perms.query = d => d && d.name === 'geolocation'
+      ? Promise.resolve({ state: answered ? 'granted' : 'prompt', name: 'geolocation', onchange: null, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true } })
+      : real(d)
+  }
+  window.__srGeoHeld = () => held !== null
+  window.__srGeoAnswer = () => {
+    if (!held) return false
+    const ok = held; held = null; answered = true
+    ok({ coords: { latitude: 7.1357, longitude: -31.2468, accuracy: 10, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() })
+    return true
+  }
+})()`
 const stepShows = (page, text, timeout = 20_000) =>
   page.waitForFunction(t => (document.querySelector('.sr-setup-step')?.textContent ?? '').includes(t), text, { timeout }).then(() => true, () => false)
 async function quiet(page) {
@@ -1246,27 +1299,36 @@ async function backTo(page, target) {
 }
 const stepText = page => page.evaluate(() => document.querySelector('.sr-setup-step')?.textContent ?? '')
 
-/** Windows, and Android while its branch reads 'A': the step waiting, the closing step still waiting, the step answered. */
+/** How each configuration's location answer is held, what it is released with, and the name its waiting state gives the system. */
+function waitingShape(cfg) {
+  if (cfg.id === 'android') return { page: true, system: COPY.systemAndroid, open: { script: HOLD_GEO, contextOptions: { geolocation: POINT, permissions: ['geolocation'] } } }
+  if (cfg.id === 'web') return { page: true, system: COPY.systemBrowser, open: { script: HOLD_GEO_WEB, contextOptions: { geolocation: POINT, permissions: ['geolocation'] } } }
+  if (cfg.id === 'iphone') return { cmd: 'plugin:geolocation|request_permissions', answer: { location: 'granted', coarseLocation: 'granted' }, system: COPY.systemIos, open: { native: { location: 'hold' } } }
+  return { cmd: 'get_location', answer: { lat: 40.0, lng: -75.0 }, system: cfg.id === 'mac' ? COPY.systemMac : COPY.systemWindows, open: { native: { location: 'hold' } } }
+}
+
+/** The web version in both engines, Windows, the iPhone, and Android while its branch reads 'A': the step waiting, the closing step still waiting, the step answered. */
 async function locationStatesLeg(cfg, browser, base, pass) {
   const android = cfg.id === 'android'
+  const w = waitingShape(cfg)
   const loc = stepName('location')
   for (const viewport of SIZES) {
     const tag = `${cfg.id} ${cfg.engine} ${pass.id} states ${viewport.width}x${viewport.height} 200%`
     const { ctx, page, errors, shape } = await openFlow(browser, base, cfg, {
       viewport, css: pass.css, scale: 2,
-      ...(android ? { script: HOLD_GEO, contextOptions: { geolocation: POINT, permissions: ['geolocation'] } } : { native: { location: 'hold' } }),
+      ...w.open,
     })
     try {
       await walkTo(page, loc)
       await pressNamed(page, COPY.allowLocation)
       // The waiting state names the platform and no prompt (amended after QA,
       // 2026-12-06), and its lead is the polite announcement.
-      const lead = COPY.waitingLead.replace('${system}', android ? COPY.systemAndroid : COPY.systemWindows)
+      const lead = COPY.waitingLead.replace('${system}', w.system)
       const waiting = await stepShows(page, `${lead} ${COPY.waitingRest}`)
       const announced = await waitRegion(page, STATUS, lead)
       const box = await page.evaluate(() => document.querySelector('.sr-setup-step .sr-setup-status')?.textContent ?? '')
-      const held = await page.evaluate(a => a ? window.__srGeoHeld() : window.__srNative.isHeld('get_location'), android)
-      check(1, `${tag}: the location step waits while its answer is held, names ${android ? COPY.systemAndroid : COPY.systemWindows} and no prompt, and announces its lead`,
+      const held = await page.evaluate(c => c ? window.__srNative.isHeld(c) : window.__srGeoHeld(), w.cmd ?? null)
+      check(1, `${tag}: the location step waits while its answer is held, names ${w.system} and no prompt, and announces its lead`,
         waiting && announced && held && box.includes(lead) && !/prompt/i.test(box),
         `waiting words ${waiting}, announced ${announced}, answer held ${held}, box "${box}"`)
       await quiet(page)
@@ -1277,8 +1339,8 @@ async function locationStatesLeg(cfg, browser, base, pass) {
         rows.length === 1 && !/prompt/i.test(rows[0]), JSON.stringify(rows))
       await measureStep(cfg, page, `${tag} "${COPY.closing}" still waiting`, shape)
       await backTo(page, loc)
-      await page.evaluate(a => a ? window.__srGeoAnswer() : window.__srNative.release('get_location', 'resolve', { lat: 40.0, lng: -75.0 }), android)
-      const on = await stepShows(page, android ? COPY.allowed : COPY.allowedWindows)
+      await page.evaluate(([c, v]) => c ? window.__srNative.release(c, 'resolve', v) : window.__srGeoAnswer(), [w.cmd ?? null, w.answer ?? null])
+      const on = await stepShows(page, cfg.id === 'windows' ? COPY.allowedWindows : COPY.allowed)
       check(1, `${tag}: the allowed state arrives once the held answer is given`, on)
       await quiet(page)
       await measureStep(cfg, page, `${tag} "${loc}" allowed`, shape)
@@ -1306,6 +1368,12 @@ async function macStatesLeg(cfg, browser, base, pass) {
       const afterKey = await arrived(page, names.key)
       check(1, `${tag}: saving the key moves to the next step`, afterKey === stepName('openweather-key'), `"${afterKey}"`)
       await walkTo(page, names.loc)
+      // With the Mac's read off (decisions.md D-07, D-37) the step cannot tell
+      // a Mac that was never asked from one that was, so its ask sentence
+      // promises no prompt. With the read on this row has nothing to hold.
+      const ask = await page.evaluate(() => [...document.querySelectorAll('.sr-setup-step .sr-setup-item-text')].map(n => n.textContent ?? ''))
+      check(1, `${tag}: with the Mac's read off the ask sentence promises no prompt`,
+        COPY.macReadOn || (ask.includes(COPY.macAskReadOff) && /^If macOS has not asked you before/.test(COPY.macAskReadOff)), JSON.stringify(ask[0] ?? ''))
       await pressNamed(page, COPY.allowLocation)
       check(1, `${tag}: the Mac's location yes reads as allowed`, await stepShows(page, COPY.allowed))
       await quiet(page)
@@ -1337,11 +1405,12 @@ async function macStatesLeg(cfg, browser, base, pass) {
     } finally { await ctx.close() }
   }
 }
-const MAC_STATES = { 1: SIZES.length * (9 + 7 * STEP_CHECKS) }
+const MAC_STATES = { 1: SIZES.length * (10 + 7 * STEP_CHECKS) }
 
-/** The iPhone: the Alerts step with all three needs open, Alerts on, and the closing step. */
+/** The iPhone, and the iPad for its system name: the Alerts step with all three needs open, waiting, on, and the closing step. */
 async function alertsStatesLeg(cfg, browser, base, pass) {
   const alerts = stepName('alerts')
+  const system = cfg.id === 'ipad' ? COPY.systemIpados : COPY.systemIos
   for (const viewport of SIZES) {
     const tag = `${cfg.id} ${cfg.engine} ${pass.id} states ${viewport.width}x${viewport.height} 200%`
     const { ctx, page, errors, shape } = await openFlow(browser, base, cfg, { viewport, css: pass.css, scale: 2, native: { alertsModel: 'fixed', alertsEnable: 'hold' } })
@@ -1355,13 +1424,15 @@ async function alertsStatesLeg(cfg, browser, base, pass) {
       // While the notification answer is held, the step waits in the location
       // step's words, naming iOS and no prompt (amended after QA, 2026-12-06):
       // iOS answers without a prompt once notifications have been answered.
-      const lead = COPY.waitingLead.replace('${system}', COPY.systemIos)
+      const lead = COPY.waitingLead.replace('${system}', system)
       const waiting = await stepShows(page, `${lead} ${COPY.waitingRest}`)
       const box = await page.evaluate(() => document.querySelector('.sr-setup-step .sr-setup-status')?.textContent ?? '')
       const held = await page.evaluate(() => window.__srNative.isHeld('alerts_set_enabled'))
+      await quiet(page)
+      await measureStep(cfg, page, `${tag} "${alerts}" waiting`, shape)
       await page.evaluate(() => window.__srNative.release('alerts_set_enabled'))
       const on = await stepShows(page, COPY.alertsOn)
-      check(1, `${tag}: while its answer is held the Alerts step waits naming ${COPY.systemIos} and no prompt, and reads as on after it`,
+      check(1, `${tag}: while its answer is held the Alerts step waits naming ${system} and no prompt, and reads as on after it`,
         waiting && held && box.includes(lead) && !/prompt/i.test(box) && on,
         `waiting words ${waiting}, answer held ${held}, box "${box}", on ${on}`)
       await quiet(page)
@@ -1372,7 +1443,51 @@ async function alertsStatesLeg(cfg, browser, base, pass) {
     } finally { await ctx.close() }
   }
 }
-const ALERTS_STATES = { 1: SIZES.length * (3 + 3 * STEP_CHECKS), 2: SIZES.length * 3 * 3 }
+const ALERTS_STATES = { 1: SIZES.length * (3 + 4 * STEP_CHECKS), 2: SIZES.length * 4 * 3 }
+
+/** Settings' Setup sentence where no step asks (the web version on plain HTTP), at each size with 200% text. */
+async function settingsSentenceLeg(cfg, browser, base, pass) {
+  const { ctx, page, errors } = await openFlow(browser, base, cfg, { viewport: { width: 1280, height: 800 }, css: pass.css })
+  try {
+    await page.locator('.sr-setup-skip').click()
+    await setupDialog(page).waitFor({ state: 'detached', timeout: 10_000 })
+    await selectTab(page, 'Settings')
+    await page.locator('#sr-run-setup-again').waitFor({ state: 'attached', timeout: 20_000 })
+    await setScale(page, 2)
+    for (const viewport of SIZES) {
+      const tag = `${cfg.id} ${cfg.engine} ${pass.id} Settings ${viewport.width}x${viewport.height} 200%`
+      await page.setViewportSize(viewport)
+      await settle(page)
+      const m = await page.evaluate(() => {
+        const btn = document.getElementById('sr-run-setup-again')
+        const card = btn?.closest('.sr-setup-settings-card')
+        const p = card?.querySelector('.sr-setup-settings-text')
+        if (!btn || !card || !p) return null
+        btn.scrollIntoView({ block: 'center' })
+        const vw = document.documentElement.clientWidth
+        const box = n => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }
+        const range = document.createRange(); range.selectNodeContents(p)
+        const ink = [...range.getClientRects()].filter(r => r.width > 0)
+        const c = box(card)
+        return {
+          text: p.textContent ?? '', vw, font: parseFloat(getComputedStyle(p).fontSize), lines: new Set(ink.map(r => Math.round(r.top))).size,
+          inkOut: ink.filter(r => r.left < c.left - 0.5 || r.right > c.right + 0.5 || r.left < -0.5 || r.right > vw + 0.5).length,
+          clipped: p.scrollWidth > p.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1 || card.scrollWidth > card.clientWidth + 1,
+          card: c, button: box(btn), buttonClipped: btn.scrollWidth > btn.clientWidth + 1,
+          pageSideways: document.documentElement.scrollWidth - vw,
+        }
+      })
+      check(1, `${tag}: the Setup section's sentence is the one for a version where no step asks`, !!m && m.text === COPY.settingsPlain, m ? `"${m.text}"` : 'no Setup section')
+      check(1, `${tag}: the sentence's ink inside its card and the screen, nothing clipped`,
+        !!m && m.inkOut === 0 && !m.clipped && m.card.left >= -0.5 && m.card.right <= m.vw + 0.5,
+        m ? `${m.lines} lines at ${m.font}px, card ${Math.round(m.card.left)} to ${Math.round(m.card.right)} of ${m.vw}, ${m.inkOut} ink boxes outside, clipped ${m.clipped}, page sideways ${m.pageSideways}` : '')
+      check(1, `${tag}: the control that opens setup again is inside the screen with its label whole`,
+        !!m && m.button.left >= -0.5 && m.button.right <= m.vw + 0.5 && !m.buttonClipped, m ? `button ${Math.round(m.button.left)} to ${Math.round(m.button.right)} of ${m.vw}` : '')
+    }
+    check(1, `${cfg.id} ${cfg.engine} ${pass.id} Settings: no page error`, errors.length === 0, errors.join(' | '))
+  } finally { await ctx.close() }
+}
+const SETTINGS_SENTENCE = { 1: SIZES.length * 3 + 1 }
 
 // -- Leg 3 again: Documentation and Search above the flow (FR-18, FR-20, NFR-03) -------
 
@@ -1446,6 +1561,7 @@ async function launchLeg(cfg, browser, base) {
     const tag = `${cfg.id} ${cfg.engine} launch with ${name}`
     const be = makeBackend()
     set(be)
+    countContext(browser)
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
     totals.contexts++
     await installRoutes(ctx, base, be)
@@ -1480,9 +1596,15 @@ function extraLegs(cfg) {
 }
 /** The states walks, run once in each face: [function, { leg: checks }]. */
 function stateLegs(cfg) {
-  if (cfg.id === 'windows' || (cfg.id === 'android' && ANDROID_BRANCH === 'A')) return [[locationStatesLeg, LOC_STATES(cfg)]]
+  if (cfg.plain) return [[settingsSentenceLeg, SETTINGS_SENTENCE]]
+  if (cfg.id === 'web' || cfg.id === 'windows' || (cfg.id === 'android' && ANDROID_BRANCH === 'A')) return [[locationStatesLeg, LOC_STATES(cfg)]]
   if (cfg.id === 'mac') return [[macStatesLeg, MAC_STATES]]
-  if (cfg.id === 'iphone') return [[alertsStatesLeg, ALERTS_STATES]]
+  if (cfg.id === 'iphone') {
+    // The iPad differs from the iPhone in the name its waiting states give the
+    // system, read from the sync state's platform; nothing else here is its own.
+    const ipad = { ...cfg, id: 'ipad', native: { ...cfg.native, icloudPlatform: 'ipad' } }
+    return [[alertsStatesLeg, ALERTS_STATES], [locationStatesLeg, LOC_STATES(cfg)], [alertsStatesLeg, ALERTS_STATES, ipad]]
+  }
   return []
 }
 
@@ -1515,9 +1637,10 @@ try {
         // Plain HTTP: a host mapped to the loopback address, which no engine
         // treats as a secure context. WebKit has no such mapping, so there the
         // context's routes answer the host from the loopback server.
-        const b = cfg.plain && engine === 'chromium' ? await chromium.launch({ args: ['--host-resolver-rules=MAP plain.test 127.0.0.1'] }) : browser
+        const mapped = cfg.plain && engine === 'chromium'
+        const b = await type.launch(mapped ? { args: ['--host-resolver-rules=MAP plain.test 127.0.0.1'] } : {})
         try {
-          if (b !== browser) await slowCheck(`${engine} (plain HTTP)`, { browser: b, url: base.replace('127.0.0.1', 'plain.test') })
+          if (mapped) await slowCheck(`${engine} (plain HTTP)`, { browser: b, url: base.replace('127.0.0.1', 'plain.test') })
           for (const pass of passes) {
             const faceChecks = (pass.id === 'first' && ASK_FIRST) || pass.id === 'fallback' ? 1 : 0
             EXPECTED[0] += SIZES.length * (cfg.total * STEP_CHECKS + 4 + faceChecks)
@@ -1528,9 +1651,9 @@ try {
               if (cfg.insets) EXPECTED[1] += SIZES.length * (cfg.total * 3 + 1)
               await layoutLeg(cfg, b, base, pass, { answered: true })
             }
-            for (const [fn, counts] of stateLegs(cfg)) {
+            for (const [fn, counts, variant] of stateLegs(cfg)) {
               for (const [leg, n] of Object.entries(counts)) EXPECTED[leg - 1] += n
-              await fn(cfg, b, base, pass)
+              await fn(variant ?? cfg, b, base, pass)
             }
           }
           EXPECTED[2] += 1 + (cfg.total - 1) + 3
@@ -1541,7 +1664,7 @@ try {
             for (const [leg, n] of Object.entries(counts)) EXPECTED[leg - 1] += n
             await fn(cfg, b, base)
           }
-        } finally { if (b !== browser) await b.close() }
+        } finally { await b.close() }
       }
     } finally { await browser.close() }
   }
@@ -1555,6 +1678,7 @@ for (let i = 0; i < LEG_NAMES.length; i++) {
   if (legMeasured[i] !== EXPECTED[i]) failures.push(`leg ${i + 1} measured ${legMeasured[i]} of ${EXPECTED[i]}`)
 }
 console.log(`MEASURE faces: ${passCount} configuration-face passes`)
+console.log(`MEASURE browsers: one per configuration; the most contexts any one opened was ${mostContexts}, of ${CONTEXTS_PER_BROWSER} allowed`)
 console.log(`MEASURE requests: ${totals.backend} backend requests answered in the browser over ${totals.contexts} contexts, ${totals.ebirdBacked} of them to eBird-backed routes (answered 404, nothing forwarded); ${totals.refused} to other hosts refused in the browser`)
 if (MODE === 'fixed') {
   console.log(`${legMeasured.reduce((a, b) => a + b, 0)} checks in ${seconds} s; ${failures.length ? `FAILED: ${failures.length}` : 'all green'}`)
