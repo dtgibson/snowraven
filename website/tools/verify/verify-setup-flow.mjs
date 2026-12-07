@@ -1500,6 +1500,7 @@ try {
             await layoutLeg(cfg, b, base, pass)
             if (answerable(cfg)) {
               EXPECTED[0] += SIZES.length * (cfg.total * STEP_CHECKS + 5 + faceChecks)
+              if (cfg.insets) EXPECTED[1] += SIZES.length * (cfg.total * 3 + 1)
               await layoutLeg(cfg, b, base, pass, { answered: true })
             }
             for (const [fn, counts] of stateLegs(cfg)) {
