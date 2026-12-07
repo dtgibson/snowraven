@@ -37,8 +37,7 @@ STEP 1: IMPORT THE DEMO DATA
    choose "Import file..." and pick snowraven-demo-ebird-backup.csv; on the
    Macaulay Library export step, do the same with
    snowraven-demo-ml-export.csv. Then choose "Skip setup", which keeps both
-   files. (If setup was skipped first, import the two files in SnowRaven's
-   Settings, under Default Files, with "Import file..." for each.)
+   files.
 
 STEP 2: THE FULL EXPERIENCE, NO KEY NEEDED
 
