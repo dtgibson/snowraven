@@ -67,11 +67,21 @@ async function run(engine, launcher, url) {
   await slowCheck(engine, { browser, url })
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
   const page = await context.newPage()
+  // The launch decision (first-run-setup-flow S-2, FR-04) opens the setup flow
+  // only when the key and file reads ANSWER with nothing: a 404 on the file
+  // status is unknown, never empty, and keeps the flow closed (a key or setting
+  // 404 already reads as none). So the file status answers as an empty install
+  // until the flow is dismissed below, and the route is then removed, so Search
+  // meets the 404 again and its species half is measured in the state the
+  // header describes.
+  const emptyFiles = route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ebird: null, ml: null }) })
+  await page.route('**/settings/files', emptyFiles)
   await page.goto(url, { waitUntil: 'networkidle' })
   await page.waitForSelector('.sr-nav-search', { timeout: 10000 })
 
-  // With no backend every key and file read comes back empty, so this is a COLD
-  // START and the first-run setup flow is up. Dismissing it with Escape does
+  // With no backend every key read comes back empty and the file status is
+  // answered empty above, so this is a COLD START and the first-run setup flow
+  // is up. Dismissing it with Escape does
   // two jobs: it clears an unrelated overlay out of the way, and it is FR-50 in
   // a real engine -- with the palette CLOSED, Escape still reaches the shipped
   // layer that was listening for it before this feature existed.
@@ -86,6 +96,7 @@ async function run(engine, launcher, url) {
   const setupLayer = setupDialog(page)
   const appeared = await setupLayer.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)
   if (appeared) await dismissSetup(setupLayer)
+  await page.unroute('**/settings/files', emptyFiles)
   record(engine, 'Escape still dismisses a shipped overlay while the palette is closed (FR-50)', appeared,
     appeared ? '' : 'the setup flow never appeared on a cold start')
 
