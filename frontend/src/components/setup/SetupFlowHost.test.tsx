@@ -20,7 +20,7 @@
 // is pinned: a press already handled (defaultPrevented) does not close it.
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ComponentType } from 'react'
 
 const os = vi.hoisted(() => ({ name: 'macos' as string }))
@@ -50,10 +50,11 @@ vi.mock('./SetupFlowBody', async (importOriginal) => {
 })
 
 import {
-  applyConfig, currentStepId, FLOW_CONFIGS, installStorage, passingControl, press, renderFlow,
+  applyConfig, configNamed, currentStepId, FLOW_CONFIGS, headingNode, installStorage, passingControl, press, renderFlow,
   resetFlowWorld, skipControl, spyAlertsActions, spyICloudActions, waitForStep, walkToClosing,
 } from '../../test/setupFlowHarness'
-import { LOAD_FAILED_HEADING, LOADING_SETUP, SKIP_SETUP, TRY_AGAIN } from '../../lib/setup/setupShellCopy'
+import { SetupFlowHost } from './SetupFlowHost'
+import { LOAD_FAILED_HEADING, LOADING_SETUP, SETUP_DIALOG_NAME, SKIP_SETUP, TRY_AGAIN } from '../../lib/setup/setupShellCopy'
 import { readSetupLaunch } from '../../lib/setup/setupLaunch'
 import { stepsFor } from '../../lib/setup/setupSteps'
 
@@ -231,6 +232,93 @@ describe('QA-12: Escape', () => {
     expect(flow.isOpen()).toBe(false)
     await waitFor(() => expect(fake.markerWrites()).toHaveLength(1))
     expect(fake.writesButMarker()).toEqual([])
+  })
+})
+
+// QA-56's open half on iPhone and iPad: the launch frame keeps #root inert
+// until App releases it, which there waits for the widget-link read, so the
+// flow can mount and focus its heading while focus() does nothing. jsdom does
+// not refuse focus inside an inert subtree, so the engine's refusal is put in
+// by hand: focus() is a no-op on an element with an inert ancestor. The
+// real-engine leg is verify-setup-flow.mjs's iPhone focus check, which answers
+// the link read only after the heading is drawn.
+describe('focus on open when the launch frame releases the page late', () => {
+  function engineRefusesFocusInInert() {
+    const realFocus = HTMLElement.prototype.focus
+    return vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, opts?: FocusOptions) {
+      if (this.closest('[inert]')) return
+      realFocus.call(this, opts)
+    })
+  }
+  function heldFrame(): HTMLElement {
+    const frame = document.createElement('div')
+    frame.setAttribute('inert', '')
+    document.body.appendChild(frame)
+    return frame
+  }
+
+  it('focus does not take while the page is held, and lands on the heading the moment it is released', async () => {
+    applyConfig(configNamed('iPhone and iPad'), os)
+    installStorage()
+    spyICloudActions()
+    spyAlertsActions()
+    const focus = engineRefusesFocusInInert()
+    const frame = heldFrame()
+    try {
+      render(<SetupFlowHost mode="first-run" onClose={vi.fn()} onOpenHelp={vi.fn()} />, { container: frame })
+      await waitForStep('welcome')
+      // The control: the emulated refusal is in force, so the body's own
+      // heading focus and the host's both left focus on the body.
+      expect(focus).toHaveBeenCalled()
+      expect(document.activeElement).toBe(document.body)
+      act(() => { frame.removeAttribute('inert') })
+      await waitFor(() => expect(document.activeElement).toBe(headingNode()))
+      expect(headingNode()!.tagName).toBe('H1')
+      // Escape is still armed once focus is inside.
+      expect(screen.getByRole('dialog', { name: SETUP_DIALOG_NAME })).toBeTruthy()
+    } finally {
+      cleanup()
+      frame.remove()
+    }
+  })
+
+  it('a release while the body is still loading lands on the loading line', async () => {
+    applyConfig(configNamed('iPhone and iPad'), os)
+    installStorage()
+    body.mode = 'pending'
+    engineRefusesFocusInInert()
+    const frame = heldFrame()
+    try {
+      render(<SetupFlowHost mode="first-run" onClose={vi.fn()} onOpenHelp={vi.fn()} />, { container: frame })
+      expect(await screen.findByText(LOADING_SETUP)).toBeTruthy()
+      expect(document.activeElement).toBe(document.body)
+      act(() => { frame.removeAttribute('inert') })
+      await waitFor(() => expect(document.activeElement?.id).toBe('sr-setup-h'))
+      expect(document.activeElement?.textContent).toContain(LOADING_SETUP)
+    } finally {
+      cleanup()
+      frame.remove()
+    }
+  })
+
+  it('a flow closed before the release leaves no watcher behind: the release focuses nothing', async () => {
+    applyConfig(configNamed('iPhone and iPad'), os)
+    installStorage()
+    const focus = engineRefusesFocusInInert()
+    const frame = heldFrame()
+    try {
+      const r = render(<SetupFlowHost mode="first-run" onClose={vi.fn()} onOpenHelp={vi.fn()} />, { container: frame })
+      await waitForStep('welcome')
+      r.unmount()
+      focus.mockClear()
+      act(() => { frame.removeAttribute('inert') })
+      await act(async () => { await Promise.resolve() })
+      expect(focus).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(document.body)
+    } finally {
+      cleanup()
+      frame.remove()
+    }
   })
 })
 

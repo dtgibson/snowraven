@@ -56,16 +56,40 @@ export function SetupFlowHost({ mode, onClose, onOpenHelp }: SetupFlowHostProps)
   // dialog" therefore implies "Escape is armed", which the shared harness
   // helper relies on. A body that loaded at once has already focused its
   // heading from a layout effect, which this leaves alone.
+  //
+  // The launch frame keeps #root inert until App releases it (index.html), and
+  // on iPhone and iPad that waits for the widget-link read, so the flow can
+  // mount, and its body focus its heading, while focus() inside the subtree
+  // does nothing. So while an inert ancestor holds the dialog, its release is
+  // watched and the heading is focused again the moment it lifts, unless
+  // focus already reached the dialog (verify-setup-flow.mjs, the iPhone leg).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !e.defaultPrevented) onCloseRef.current()
     }
     document.addEventListener('keydown', onKey)
     const root = rootRef.current
-    if (root && !root.contains(document.activeElement)) {
-      root.querySelector<HTMLElement>('#sr-setup-h')?.focus()
+    const focusHeading = () => {
+      if (root && !root.contains(document.activeElement)) {
+        root.querySelector<HTMLElement>('#sr-setup-h')?.focus()
+      }
     }
-    return () => document.removeEventListener('keydown', onKey)
+    focusHeading()
+    const held = root?.parentElement?.closest<HTMLElement>('[inert]') ?? null
+    let watch: MutationObserver | null = null
+    if (held) {
+      watch = new MutationObserver(() => {
+        if (held.hasAttribute('inert')) return
+        watch?.disconnect()
+        watch = null
+        focusHeading()
+      })
+      watch.observe(held, { attributes: true, attributeFilter: ['inert'] })
+    }
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      watch?.disconnect()
+    }
   }, [])
 
   const retry = useCallback(() => {
