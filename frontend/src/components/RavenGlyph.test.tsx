@@ -9,7 +9,10 @@ import { render, cleanup } from '@testing-library/react'
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { RavenGlyph } from './RavenGlyph'
-import { WelcomeScreen } from './WelcomeScreen'
+import { SetupFlowHost } from './setup/SetupFlowHost'
+
+// The flow's body is lazy and draws no raven; the band is the host's own.
+vi.mock('./setup/SetupFlowBody', () => ({ default: () => null }))
 
 afterEach(cleanup)
 
@@ -70,14 +73,15 @@ describe('RavenGlyph component', () => {
 })
 
 describe('render sites', () => {
-  it('WelcomeScreen renders the raven at 34, aria-hidden (the site that gains it)', () => {
+  it('the setup flow band renders the raven, aria-hidden, sized by its own class (the site that replaced Welcome)', () => {
     const { container } = render(
-      <WelcomeScreen onGetStarted={vi.fn()} onOpenHelp={vi.fn()} onDismiss={vi.fn()} />,
+      <SetupFlowHost mode="first-run" onClose={vi.fn()} onOpenHelp={vi.fn()} />,
     )
     const ravens = ravenSvgs(container)
     expect(ravens.length).toBe(1)
-    expect(ravens[0].getAttribute('width')).toBe('34')
-    expect(ravens[0].getAttribute('height')).toBe('34')
+    expect(ravens[0].getAttribute('width')).toBe('22')
+    expect(ravens[0].getAttribute('height')).toBe('22')
+    expect(ravens[0].getAttribute('class')).toBe('sr-setup-raven')
     expect(ravens[0].getAttribute('aria-hidden')).toBe('true')
     // Non-vacuity for the viewBox filter: the other lucide icons are still
     // mounted beside it, so the filter is discriminating among real svgs.
@@ -91,9 +95,9 @@ describe('render sites', () => {
     const app = readFileSync(resolve(SRC, 'App.tsx'), 'utf8')
     expect(app).toMatch(/import \{ RavenGlyph \} from '\.\/components\/RavenGlyph'/)
     expect(app).toMatch(/<RavenGlyph size=\{compactChrome\(\) \? 20 : 30\}/)
-    const welcome = readFileSync(resolve(SRC, 'components/WelcomeScreen.tsx'), 'utf8')
-    expect(welcome).toMatch(/import \{ RavenGlyph \} from '\.\/RavenGlyph'/)
-    expect(welcome).toMatch(/<RavenGlyph size=\{34\}/)
+    const host = readFileSync(resolve(SRC, 'components/setup/SetupFlowHost.tsx'), 'utf8')
+    expect(host).toMatch(/import \{ RavenGlyph \} from '\.\.\/RavenGlyph'/)
+    expect(host).toMatch(/<RavenGlyph size=\{22\} className="sr-setup-raven" style=\{\{ color: 'var\(--sr-accent\)' \}\}/)
   })
 })
 
@@ -150,7 +154,7 @@ describe('no lucide Bird import remains anywhere under src', () => {
     // imports — both former Bird sites still import their other lucide icons.
     const norm = importers.map((f) => f.replace(/\\/g, '/'))
     expect(norm.some((f) => f.endsWith('/App.tsx'))).toBe(true)
-    expect(norm.some((f) => f.endsWith('/components/WelcomeScreen.tsx'))).toBe(true)
+    expect(norm.some((f) => f.endsWith('/components/setup/SetupFlowHost.tsx'))).toBe(true)
     expect(importers.length).toBeGreaterThan(10)
   })
 })

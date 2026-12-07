@@ -72,7 +72,7 @@ function renderSettings() {
   setSetting.mockResolvedValue(undefined)
   return render(
     <Settings
-      onOpenHelp={vi.fn()}
+      onOpenHelp={vi.fn()} onRunSetup={vi.fn()}
       textScale={1}
       onTextScaleChange={vi.fn()}
       tabOrder={[...DEFAULT_TAB_ORDER]}

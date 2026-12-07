@@ -80,6 +80,21 @@ export function showSetupLocationStep(): boolean {
   return showLocationControls() && (isTauri() || browserCanAskForLocation());
 }
 
+// first-run-setup-flow (design-spec.md "Content Notes"): the setup flow names
+// who is asking, macOS, iOS, Windows, Android or "your browser", and words a
+// few sentences per platform (the location step's first item and its refused
+// paragraph). One reading, in this module, so the flow's components read a
+// named answer and never a raw platform probe. iPhone and iPad share 'ios';
+// which of the two is known only from the iCloud store, as Settings knows it.
+export type SetupPlatformKind = 'mac' | 'ios' | 'windows' | 'android' | 'web'
+export function setupPlatformKind(): SetupPlatformKind {
+  if (!isTauri()) return 'web';
+  if (isIOS()) return 'ios';
+  if (isAndroid()) return 'android';
+  if (isMacOS()) return 'mac';
+  return 'windows';
+}
+
 // android-release security M1: on Android, wry 0.55.1 injects every Tauri
 // initialization script into EVERY frame (`addDocumentStartJavaScript(...,
 // setOf("*"))`, ignoring `for_main_frame_only`), exposes the `ipc` bridge

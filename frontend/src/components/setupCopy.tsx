@@ -50,6 +50,14 @@ export const ML_EXPORT_STEPS: ReactNode[] = [
 // constants, and `components/honestLoadFailures.test.tsx` is where that is
 // asserted surface by surface.
 
+/** Where each array's OBTAINING lines stop (first-run-setup-flow schema.md
+ *  section 7, FR-46, FR-47). The lines after it send the reader to Settings or
+ *  speak of "this tab", which the setup flow must not say; the flow renders
+ *  only the lines before it. The panels keep rendering the whole array,
+ *  unchanged (setupPanelsGolden.test.tsx). */
+export const EBIRD_BACKUP_OBTAIN_LINES = 2
+export const ML_EXPORT_OBTAIN_LINES = 3
+
 /** A stored eBird backup that could not be read or parsed. */
 export const EBIRD_BACKUP_LOAD_ERROR =
   "Couldn't load your eBird backup. Re-upload MyEBirdData.csv in Settings → Default Files → eBird Backup."

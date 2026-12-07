@@ -114,7 +114,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
-import { dismissWelcome } from './dismissWelcome.mjs'
+import { dismissSetup, setupDialog } from './dismissWelcome.mjs'
 import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
 // SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
@@ -524,8 +524,8 @@ async function run(browserType, label, base, leg) {
   page.setDefaultTimeout(20000)
   await page.goto(base)
 
-  const welcome = page.getByRole('dialog', { name: 'Welcome to SnowRaven' })
-  if (await welcome.count()) await dismissWelcome(welcome)
+  const setupLayer = setupDialog(page)
+  if (await setupLayer.count()) await dismissSetup(setupLayer)
 
   // At 320px the nav is the bottom bar and Named Birds sits behind More, whose
   // accessible name is "More destinations" (verify-named-birds-header.mjs).

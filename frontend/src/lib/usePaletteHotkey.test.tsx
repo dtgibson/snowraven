@@ -147,7 +147,7 @@ describe('the chord (FR-01 to FR-03, QA-01, QA-02, QA-45)', () => {
 describe('Escape is consumed while open and delivered while closed', () => {
   /** Stands in for every other Escape layer in the app: SharePopup's capture-phase
    *  dismiss, the Map Explorer's two bubble handlers, the More sheet, ModalDialog,
-   *  HelpDocs, the Calendar day popup, WelcomeScreen and the rail tooltip. */
+   *  HelpDocs, the Calendar day popup, the setup flow and the rail tooltip. */
   function withProbe(phase: 'capture' | 'bubble') {
     const seen: string[] = []
     const probe = (e: Event) => seen.push((e as KeyboardEvent).key)

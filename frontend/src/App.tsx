@@ -35,8 +35,10 @@ import { LifeList } from './components/LifeList'
 import { BreedingCodeList } from './components/BreedingCodeList'
 import { NamedBirds } from './components/NamedBirds'
 import { Settings } from './components/Settings'
-import { WelcomeScreen } from './components/WelcomeScreen'
+import { SetupFlowHost } from './components/setup/SetupFlowHost'
+import type { SetupMode } from './lib/setup/setupSteps'
 import { markSetupSeen, readSetupLaunch } from './lib/setup/setupLaunch'
+import { RUN_SETUP_AGAIN_ID } from './lib/setup/setupShellCopy'
 import { TabNav, type NavItem } from './components/TabNav'
 import { TAB_ICONS } from './lib/tabIcons'
 import { useIsPhone } from './lib/useIsPhone'
@@ -259,15 +261,18 @@ export default function App() {
   const [mountedTabs, setMountedTabs] = useState<Set<Tab>>(() =>
     DEFERRED_TABS.includes(activeTab) ? new Set([activeTab]) : new Set()
   )
-  // First-run welcome: null = undetermined, true = cold start (no keys, no files,
-  // not previously dismissed). welcomeDismissed hides it for the rest of the session.
+  // The launch decision (first-run-setup-flow schema.md section 2): null =
+  // undetermined, true = the setup flow opens (no keys, no files, no marker).
   const [coldStart, setColdStart] = useState<boolean | null>(null)
   // The static launch frame covers only the existing first-destination choices.
   // Web layout is synchronous; native layout and a cold widget URL can resolve
   // alongside first-run detection without waiting for any tab's own data.
   const [layoutSettled, setLayoutSettled] = useState(() => !isTauri())
   const [initialLinkSettled, setInitialLinkSettled] = useState(() => !widgetsSupported())
-  const [welcomeDismissed, setWelcomeDismissed] = useState(false)
+  // The setup flow, when it shows: a first run from the launch decision, or a
+  // re-run from Settings' Run setup again (FR-61). In memory only.
+  const [setupMode, setSetupMode] = useState<SetupMode | null>(null)
+  const setupClosedFrom = useRef<SetupMode | null>(null)
   // In-app Text Size (rem multiplier on the root). Initial value is read sync from
   // localStorage (web flash-free); desktop hydrates the durable value after mount.
   const [textScale, setTextScaleState] = useState<TextScale>(readStoredScale)
@@ -465,7 +470,7 @@ export default function App() {
   }, [])
 
   // A cold iOS widget URL must be taken before the first shell is exposed.
-  // Start this alongside the layout and welcome reads, not behind the old
+  // Start this alongside the layout and setup-launch reads, not behind the old
   // after-paint timer. The hand-over writer remains deferred below.
   useEffect(() => {
     if (!widgetsSupported()) return
@@ -540,21 +545,32 @@ export default function App() {
   useEffect(() => {
     let cancelled = false
     void readSetupLaunch().then(
-      decision => { if (!cancelled) setColdStart(decision === 'open') },
+      decision => {
+        if (cancelled) return
+        setColdStart(decision === 'open')
+        if (decision === 'open') setSetupMode(m => m ?? 'first-run')
+      },
       () => { if (!cancelled) setColdStart(false) },
     )
     return () => { cancelled = true }
   }, [])
 
-  const dismissWelcome = useCallback(() => {
-    setWelcomeDismissed(true)
+  // Every exit (Skip setup, Escape, the closing step's control) closes the
+  // flow and writes the marker; a re-run never clears it. Focus then goes to
+  // the start of the main content after a first run, or back to Run setup
+  // again after a re-run, never to the body (NFR-03).
+  const closeSetup = useCallback(() => {
+    setSetupMode(m => { setupClosedFrom.current = m; return null })
     void markSetupSeen()
   }, [])
-
-  const handleWelcomeGetStarted = useCallback(() => {
-    dismissWelcome()
-    setActiveTab('settings')
-  }, [dismissWelcome])
+  useEffect(() => {
+    if (setupMode !== null || setupClosedFrom.current === null) return
+    const from = setupClosedFrom.current
+    setupClosedFrom.current = null
+    if (from === 'rerun') document.getElementById(RUN_SETUP_AGAIN_ID)?.focus()
+    else mainRef.current?.focus()
+  }, [setupMode])
+  const openSetupRerun = useCallback(() => setSetupMode('rerun'), [])
 
   // Apply the saved text scale app-wide on load, regardless of the open tab. The
   // index.html script covers web pre-paint; this also hydrates the durable value
@@ -1762,6 +1778,7 @@ export default function App() {
             onFilesSaved={handleFilesSaved}
             onDateFormatChange={handleDateFormatChange}
             onOpenHelp={() => setHelpOpen(true)}
+            onRunSetup={openSetupRerun}
             textScale={textScale}
             onTextScaleChange={handleTextScale}
             tabOrder={tabLayout.order}
@@ -1848,7 +1865,7 @@ export default function App() {
       )}
 
       {/* THE COMMAND PALETTE, a sibling of .sr-shell at the App root -- the same
-          position as WelcomeScreen and HelpDocs. `chromeInert` is applied to
+          position as the setup flow and HelpDocs. `chromeInert` is applied to
           exactly three boxes (the non-phone <TabNav> root, the phone <header>
           and the footer <p>), so the palette sits outside all three BY
           CONSTRUCTION and stays fully operable over a fullscreen Map Explorer
@@ -1866,11 +1883,11 @@ export default function App() {
         </Suspense>
       )}
 
-      {coldStart === true && !welcomeDismissed && (
-        <WelcomeScreen
-          onGetStarted={handleWelcomeGetStarted}
+      {setupMode !== null && (
+        <SetupFlowHost
+          mode={setupMode}
+          onClose={closeSetup}
           onOpenHelp={() => setHelpOpen(true)}
-          onDismiss={dismissWelcome}
         />
       )}
 

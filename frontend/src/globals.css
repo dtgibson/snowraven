@@ -2466,47 +2466,237 @@ h1, h2, h3, h4, h5, h6 {
   max-height: calc(100vh - 52px - var(--sr-inset-top, 0px));
 }
 
-/* Welcome screen (the first-run takeover in WelcomeScreen.tsx). The same lift as
-   the Help panel above, for the same reason, plus its padding: the root used to
-   set position:fixed, inset:0, z-index 1200 AND padding 32px 24px inline, and an
-   inline style is specificity 1,0,0, so no class rule could inset it. On the
-   iPhone Duo's outer screen (inset 84 pt on the right inside the app) the card
-   ran 60 pt into the camera column. The base values are byte-identical to the
-   old inline ones, so desktop, web and every device with zero insets render as
-   before. The background, colors, flex column and overflow stay inline.
+/* The setup flow (first-run-setup-flow design-spec.md and schema.md section 10;
+   SetupFlowHost.tsx, SetupFlowBody.tsx and components/setup/steps/). It replaced
+   the Welcome screen, whose .sr-welcome-panel lift and twins it inherits in
+   shape: positioning and padding live here, never inline, so the platform rules
+   below can reach them.
 
-   Revisited at this third overlay, as the Help panel's note asks, and still its
-   own rule: the two panels pad the bare inset, while this one anchors each side
-   to its shipped literal (calc(24px + inset), as the Alerts inbox root does at
-   641px and up), so the three would share no declaration.
+   Insets (NFR-08): the top inset lands on the band, the bottom inset on the end
+   of the scroller's content, the side insets on both, each side anchored to its
+   shipped literal. GATED on .sr-ios-app, never a bare env() (index.html ships
+   viewport-fit=cover to browsers too), with .sr-android-app twins reading the
+   injected variables. Unlike the Welcome panel these pad the bottom: the step's
+   controls end the scroller's content, which a home indicator would cover. */
+.sr-setup-panel {
+  position: fixed; inset: 0; z-index: 1200; display: flex; flex-direction: column;
+  background: var(--sr-bg); color: var(--sr-text);
+  container-type: inline-size; container-name: sr-setup;
+}
+/* The band: the host draws it, outside everything lazy. It never scrolls. */
+.sr-setup-band {
+  flex: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--sr-border); background: var(--sr-bg);
+}
+/* The brand gives way before the two controls do, whatever the face, text size
+   or inset: it takes only the room the controls leave, and a mark that does not
+   fit wraps to a second line this box does not show. The empty first item is
+   what lets the glyph itself wrap. Nothing here depends on a measured width. */
+.sr-setup-brand { flex: 1 1 0; min-width: 0; height: 2rem; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; }
+.sr-setup-brand::before { content: ''; width: 0; height: 2rem; }
+.sr-setup-raven { flex: none; width: clamp(22px, 1.375rem, 32px); height: clamp(22px, 1.375rem, 32px); }
+.sr-setup-wordmark { margin-left: 8px; line-height: 2rem; white-space: nowrap; font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.02em; color: var(--sr-text); }
+.sr-setup-wordmark span { color: var(--sr-accent); }
+.sr-setup-band-actions { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
+.sr-setup-doc {
+  appearance: none; border: 0; background: none; color: var(--sr-accent); cursor: pointer; border-radius: 6px;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 2rem; padding: 0.3rem 0.5rem; font-size: 0.8125rem; font-weight: 500;
+  transition: background-color 0.12s ease-out;
+}
+.sr-setup-skip { font-size: 0.8125rem; border-color: var(--sr-border-medium); }
 
-   GATED on .sr-ios-app, never a bare env(): index.html ships viewport-fit=cover
-   to browsers too, so env() is non-zero in iOS Safari on the web build. The top
-   is padded as well, the family's shape (the body rule, the Help panel): the
-   root is its own scroller with the card centered, and at 200% text WebKit lets
-   the column scroll up to rest at this padding, so without the top inset the
-   logo row would rest 32px from the top edge, inside the status bar. On an
-   iPhone held upright at the default text size it moves the centered card down
-   by half the top inset, still inside the screen (measured in WebKit,
-   pipeline/duo-welcome-and-audit-fixes/decisions.md). Bottom is omitted, as in
-   the body rule and the Help panel: nothing is pinned to the bottom edge, and
-   the 32px bottom padding already clears the home indicator. */
-.sr-welcome-panel {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  padding: 32px 24px;
+/* The scroller: the only scrolling box. Start-aligned on purpose; a short step
+   is centered by the layout's auto block margins, which collapse to zero when
+   the step is taller than the window, so the top is always reachable (NFR-02;
+   setupSurface.test.ts rejects the centering declarations on this axis). */
+.sr-setup-scroller { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
+.sr-setup-layout {
+  margin-block: auto; margin-inline: auto; width: 100%; max-width: 36rem;
+  padding: 26px 20px 32px;
 }
-.sr-ios-app .sr-welcome-panel {
-  padding-top: calc(32px + env(safe-area-inset-top, 0px));
-  padding-left: calc(24px + env(safe-area-inset-left, 0px));
-  padding-right: calc(24px + env(safe-area-inset-right, 0px));
+.sr-setup-rail { display: none; }
+@container sr-setup (min-width: 56em) {
+  .sr-setup-layout { max-width: 60rem; display: grid; grid-template-columns: 14.5rem minmax(0, 36rem); column-gap: 4rem; align-items: start; padding-top: 44px; padding-bottom: 48px; }
+  .sr-setup-rail { display: block; position: sticky; top: 44px; }
+  .sr-setup-next { display: none; }
+  /* On a detour the line under the controls says where both of them lead, at every width. */
+  .sr-setup-next.is-detour { display: block; }
 }
-.sr-android-app .sr-welcome-panel {
-  padding-top: calc(32px + var(--sr-inset-top, 0px));
-  padding-left: calc(24px + var(--sr-inset-left, 0px));
-  padding-right: calc(24px + var(--sr-inset-right, 0px));
+.sr-ios-app .sr-setup-band {
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  padding-left: calc(20px + env(safe-area-inset-left, 0px));
+  padding-right: calc(20px + env(safe-area-inset-right, 0px));
 }
+.sr-android-app .sr-setup-band {
+  padding-top: calc(10px + var(--sr-inset-top, 0px));
+  padding-left: calc(20px + var(--sr-inset-left, 0px));
+  padding-right: calc(20px + var(--sr-inset-right, 0px));
+}
+.sr-ios-app .sr-setup-layout, .sr-ios-app .sr-setup-hoststate {
+  padding-left: calc(20px + env(safe-area-inset-left, 0px));
+  padding-right: calc(20px + env(safe-area-inset-right, 0px));
+  padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+}
+.sr-android-app .sr-setup-layout, .sr-android-app .sr-setup-hoststate {
+  padding-left: calc(20px + var(--sr-inset-left, 0px));
+  padding-right: calc(20px + var(--sr-inset-right, 0px));
+  padding-bottom: calc(32px + var(--sr-inset-bottom, 0px));
+}
+@container sr-setup (min-width: 56em) {
+  .sr-ios-app .sr-setup-layout { padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
+  .sr-android-app .sr-setup-layout { padding-bottom: calc(48px + var(--sr-inset-bottom, 0px)); }
+}
+
+.sr-setup-rail-title { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--sr-text-muted); margin-bottom: 10px; padding-left: 12px; }
+/* A second line under the step name, so the name never has to share its row with it. */
+.sr-setup-rail li { display: flex; flex-wrap: wrap; row-gap: 0; align-items: center; column-gap: 10px; padding: 7px 12px; border-radius: 8px; font-size: 0.8125rem; color: var(--sr-text-muted); line-height: 1.35; }
+/* The numbers take --sr-text, not the row's --sr-text-muted: muted is not sized for
+   the --sr-border fill (4.16:1 in the light theme), so the stronger token goes where
+   the fill is (setupSurface.test.ts holds every pair in this flow at 4.5:1). */
+.sr-setup-rail .n { flex: none; width: 1.375rem; height: 1.375rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.6875rem; font-weight: 700; background: var(--sr-border); color: var(--sr-text); }
+.sr-setup-rail li[aria-current="step"] { background: var(--sr-surface); color: var(--sr-text); font-weight: 600; box-shadow: var(--sr-card-shadow); }
+.sr-setup-rail li[aria-current="step"] .n { background: var(--sr-accent); color: var(--sr-on-accent); }
+.sr-setup-rail .ok { margin-left: auto; display: inline-flex; color: var(--sr-accent); }
+.sr-setup-rail .need { font-size: 0.6875rem; font-weight: 600; color: var(--sr-accent); }
+.sr-setup-rail .note { flex: 0 0 100%; box-sizing: border-box; padding-left: calc(1.375rem + 10px); font-size: 0.6875rem; font-weight: 500; color: var(--sr-text-muted); }
+.sr-setup-rail-foot { margin: 14px 12px 0; padding-top: 12px; border-top: 1px solid var(--sr-border); font-size: 0.75rem; color: var(--sr-text-muted); line-height: 1.5; }
+
+.sr-setup-step { min-width: 0; overflow-wrap: anywhere; }
+.sr-setup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 1.75rem; }
+.sr-setup-back {
+  appearance: none; border: 0; background: none; cursor: pointer; color: var(--sr-text); border-radius: 6px; margin-left: -0.5rem;
+  display: inline-flex; align-items: center; gap: 5px; min-height: 1.75rem; padding: 0.2rem 0.5rem; font-size: 0.8125rem; font-weight: 500;
+  transition: background-color 0.12s ease-out;
+}
+.sr-setup-pos { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--sr-text-muted); }
+.sr-setup-h { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; margin: 8px 0 10px; overflow-wrap: break-word; width: fit-content; max-width: 100%; }
+.sr-setup-h:focus { outline: none; }
+.sr-setup-h:focus-visible { outline: 3px solid var(--sr-accent); outline-offset: 4px; border-radius: 4px; }
+.sr-setup-lede { font-size: 0.875rem; color: var(--sr-text-muted); line-height: 1.6; margin-bottom: 18px; }
+.sr-setup-lede strong { color: var(--sr-text); font-weight: 600; }
+.sr-setup-card { border: 1px solid var(--sr-border); border-radius: 10px; background: var(--sr-surface); overflow: hidden; }
+.sr-setup-block { margin-bottom: 14px; }
+.sr-setup-block-title { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--sr-text-muted); margin: 0 0 8px; }
+
+/* Rows inside a card: the Settings dialog-note register (lead over text). */
+.sr-setup-item { padding: 12px 16px; }
+.sr-setup-item + .sr-setup-item { border-top: 1px solid var(--sr-border-subtle); }
+.sr-setup-item-lead { font-size: 0.8125rem; font-weight: 600; color: var(--sr-text); margin-bottom: 2px; }
+.sr-setup-item-lead .sr-setup-tag { margin-left: 4px; }
+.sr-setup-item-text { font-size: 0.8125rem; color: var(--sr-text-muted); line-height: 1.55; }
+.sr-setup-fine { padding: 10px 16px 12px; border-top: 1px solid var(--sr-border-subtle); font-size: 0.75rem; color: var(--sr-text-muted); line-height: 1.5; }
+.sr-setup-cover li { display: flex; gap: 12px; align-items: flex-start; padding: 11px 16px; }
+.sr-setup-cover li + li { border-top: 1px solid var(--sr-border-subtle); }
+.sr-setup-tile { flex: none; width: 2.125rem; height: 2.125rem; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: var(--sr-accent-bg); color: var(--sr-accent); }
+.sr-setup-tile--off { background: var(--sr-surface-subtle); color: var(--sr-text-muted); }
+.sr-setup-min0 { flex: 1; min-width: 0; }
+/* A state icon, sized and colored by its own class (ui.md, v1.0.42). */
+.sr-setup-icon { flex: none; margin-top: 0.15rem; color: var(--sr-text-muted); }
+
+/* Needed or optional: said in words on every step and in the welcome list. */
+.sr-setup-tag { display: inline-flex; align-items: center; vertical-align: middle; min-height: 1.25rem; padding: 0.05rem 0.5rem; border-radius: 0.75rem; border: 1px solid var(--sr-border); background: var(--sr-surface-subtle); color: var(--sr-text-muted); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.01em; line-height: 1.3; text-transform: none; }
+.sr-setup-tag--need { border-color: var(--sr-accent-border); background: var(--sr-accent-bg); color: var(--sr-accent); }
+
+/* Numbered obtaining steps: the empty-state panels' own register. */
+.sr-setup-how li { display: flex; gap: 10px; align-items: flex-start; font-size: 0.8125rem; line-height: 1.5; padding: 0 16px; margin-top: 8px; }
+.sr-setup-how li:first-child { margin-top: 0; }
+.sr-setup-how .n { flex: none; width: 1.125rem; height: 1.125rem; margin-top: 0.1rem; border-radius: 50%; background: var(--sr-border); color: var(--sr-text); font-size: 0.6875rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.sr-setup-how code { font-family: ui-monospace, monospace; font-size: 0.75rem; background: var(--sr-border); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+.sr-setup-how-wrap { padding: 14px 0 12px; }
+.sr-setup-link { display: inline-flex; align-items: center; gap: 5px; color: var(--sr-accent); font-size: 0.8125rem; font-weight: 500; text-decoration: none; border-radius: 4px; min-height: 1.5rem; max-width: 100%; }
+.sr-setup-link-row { padding: 2px 16px 0 44px; margin-top: 8px; }
+
+/* The file row: Settings' Default Files row, without Clear. */
+.sr-setup-file { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px 16px; }
+.sr-setup-file-name { font-size: 0.84375rem; font-weight: 600; }
+.sr-setup-file-line { font-size: 0.8125rem; color: var(--sr-text-muted); line-height: 1.5; overflow-wrap: anywhere; }
+.sr-setup-file-line b { font-weight: 500; color: var(--sr-text); }
+.sr-setup-pill { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0.1rem 0.625rem; border-radius: 0.75rem; background: var(--sr-surface-subtle); font-size: 0.6875rem; font-weight: 500; color: var(--sr-text-muted); }
+.sr-setup-sync { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 0.75rem; color: var(--sr-text-muted); line-height: 1.45; }
+.sr-setup-sync .sr-setup-icon { margin-top: 0.1rem; color: var(--sr-accent); }
+
+/* Key fields. */
+.sr-setup-field { padding: 0 16px 14px; }
+.sr-setup-field label { display: block; font-size: 0.75rem; font-weight: 600; margin-bottom: 5px; }
+.sr-setup-input {
+  width: 100%; min-height: 2.25rem; padding: 0.35rem 0.625rem; border: 1.5px solid var(--sr-border-input); border-radius: 6px;
+  background: var(--sr-surface); color: var(--sr-text); font-family: ui-monospace, monospace; font-size: 0.8125rem;
+}
+.sr-setup-input::placeholder { color: var(--sr-text-muted); opacity: 1; }
+
+/* What a step reports. Text carries the state; color only reinforces it. */
+.sr-setup-status { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 8px; border: 1px solid var(--sr-border); background: var(--sr-surface-subtle); font-size: 0.8125rem; line-height: 1.5; color: var(--sr-text); margin-bottom: 14px; overflow-wrap: anywhere; }
+.sr-setup-status .sr-setup-dash { margin-top: 0.15rem; color: var(--sr-text-muted); }
+.sr-setup-status strong { font-weight: 600; }
+.sr-setup-status--ok { background: var(--sr-accent-bg); border-color: var(--sr-accent-border); }
+.sr-setup-status--ok .sr-setup-icon { color: var(--sr-accent); }
+.sr-setup-status--off { background: var(--sr-warning-bg); border-color: var(--sr-warning-subtle); color: var(--sr-warning); }
+.sr-setup-status--off .sr-setup-icon { color: var(--sr-warning); }
+.sr-setup-status--error { background: var(--sr-error-bg); border-color: var(--sr-error-border); color: var(--sr-error); }
+.sr-setup-status--error .sr-setup-icon { color: var(--sr-error); }
+.sr-setup-dash { flex: none; width: 1rem; height: 1rem; border-radius: 50%; border: 1.5px dashed currentColor; }
+
+/* Actions: one primary, and a "Not now" drawn at the same size and full ink. */
+.sr-setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.sr-setup-btn {
+  appearance: none; cursor: pointer; border-radius: 9px; min-height: 2.5rem; padding: 0.5rem 1.25rem; font-size: 0.875rem; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  border: 1.5px solid var(--sr-border-input); background: var(--sr-surface); color: var(--sr-text);
+  transition: background-color 0.12s ease-out, border-color 0.12s ease-out, box-shadow 0.12s ease-out, opacity 0.12s ease-out;
+}
+.sr-setup-btn--primary { border-color: var(--sr-accent); background: var(--sr-accent); color: var(--sr-on-accent); }
+.sr-setup-btn[disabled] { opacity: 0.65; cursor: progress; }
+.sr-setup-btn[aria-disabled="true"] { opacity: 0.72; cursor: not-allowed; }
+.sr-setup-next { margin-top: 14px; font-size: 0.75rem; color: var(--sr-text-muted); }
+.sr-setup-reason { font-size: 0.75rem; color: var(--sr-text); line-height: 1.5; margin-top: 6px; }
+.sr-setup-wayout { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--sr-border); }
+.sr-setup-wayout > p { flex: 1 1 16rem; min-width: 0; }
+.sr-setup-wayout strong { color: var(--sr-text); font-weight: 600; }
+
+/* The closing list, and the Alerts step's needs list. */
+.sr-setup-sum li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; }
+.sr-setup-sum li + li { border-top: 1px solid var(--sr-border-subtle); }
+.sr-setup-sum .sr-setup-dash { margin-top: 0.15rem; color: var(--sr-text-muted); }
+.sr-setup-sum li[data-state="yes"] .sr-setup-icon { color: var(--sr-accent); }
+.sr-setup-sum-name { font-size: 0.8125rem; font-weight: 600; }
+.sr-setup-sum-state { font-size: 0.8125rem; color: var(--sr-text-muted); line-height: 1.5; overflow-wrap: anywhere; }
+.sr-setup-sum-state b { color: var(--sr-text); font-weight: 600; }
+
+/* Host states: loading and could-not-load. */
+.sr-setup-hoststate { margin-block: auto; margin-inline: auto; width: 100%; max-width: 26rem; padding: 32px 20px; }
+.sr-setup-hoststate p { font-size: 0.875rem; color: var(--sr-text-muted); line-height: 1.6; }
+.sr-setup-hoststate .sr-setup-h { font-size: 1.25rem; }
+.sr-setup-loading { display: flex; align-items: center; gap: 10px; font-size: 0.9375rem; font-weight: 600; color: var(--sr-text); }
+.sr-setup-loading:focus { outline: none; }
+
+/* Settings' Setup section (FR-61): the last card of the tab. */
+.sr-setup-settings-card { border: 1px solid var(--sr-border); border-radius: 10px; background: var(--sr-surface); padding: 14px 16px; }
+.sr-setup-settings-text { font-size: 0.75rem; color: var(--sr-text-muted); line-height: 1.5; margin-bottom: 12px; }
+
+/* Hover looks only where a pointer can hover; a touch screen keeps :hover after
+   a tap. The not-when-inert guards sit inside :where() (ui.md, v1.0.65). */
+@media (hover: hover) {
+  .sr-setup-skip:where(:not([disabled])):hover { border-color: var(--sr-border-input); }
+  .sr-setup-doc:hover, .sr-setup-back:hover { background: var(--sr-accent-bg); }
+  .sr-setup-btn:where(:not([disabled]):not([aria-disabled="true"])):hover { background: var(--sr-surface-subtle); border-color: var(--sr-text-muted); }
+  .sr-setup-btn--primary:where(:not([disabled]):not([aria-disabled="true"])):hover { background: var(--sr-accent-strong); border-color: var(--sr-accent-strong); }
+  [data-theme="dark"] .sr-setup-btn--primary:where(:not([disabled]):not([aria-disabled="true"])):hover { box-shadow: 0 0 0 3px var(--sr-accent-border); }
+  .sr-setup-link:hover { text-decoration: underline; }
+}
+
+/* Motion (the design's Motion Spec): a step change is the only thing that
+   moves, and only a little, and a new status box fades in. Nothing moves unless
+   the user has not asked for reduced motion, so the still frame is the base
+   style with nothing to undo. */
+@media (prefers-reduced-motion: no-preference) {
+  .sr-setup-step.is-entering { animation: sr-setup-in 180ms cubic-bezier(0.2, 0, 0, 1) both; }
+  .sr-setup-step.is-entering[data-dir="-1"] { animation-name: sr-setup-in-back; }
+  .sr-setup-status.is-new { animation: sr-setup-fade 160ms ease-out both; }
+}
+@keyframes sr-setup-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@keyframes sr-setup-in-back { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes sr-setup-fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* Help overlay content column ABOVE the phone tier — the wrap allowance only
    (fix: help-overlay-641-leak).
@@ -8583,6 +8773,13 @@ select:focus-visible {
   .sr-awp-num { min-height: 2.75rem; min-width: 2.75rem; }
   .sr-awp--species { flex: 1 1 100%; padding-top: 14px; border-top: 1px solid var(--sr-border-subtle); }
   .sr-awp-panel-head, .sr-awp-entry, .sr-awp-foot { padding-left: 12px; padding-right: 12px; }
+  /* The setup flow's phone tier (first-run-setup-flow design-spec.md "Sizes"):
+     44px targets, and 16px key fields so iOS does not zoom on focus. Inside
+     the established tier and after the flow's base block. */
+  .sr-setup-doc, .sr-setup-skip, .sr-setup-back, .sr-setup-link, .sr-setup-btn,
+  .sr-setup-file .sr-btn-quiet, .sr-setup-wayout .sr-btn-quiet, .sr-setup-settings-card .sr-btn-quiet { min-height: 44px; }
+  .sr-setup-input { min-height: 44px; font-size: max(var(--sr-ctl-floor), 0.8125rem); }
+  .sr-setup-link-row { padding-left: 16px; margin-top: 2px; }
 }
 
 /* The Family Tree table's narrow form (design-spec 11, D-78, D-79(a)). One
@@ -8867,6 +9064,9 @@ select:focus-visible {
   .sr-pad-x-trim { padding-left: 12px !important; padding-right: 12px !important; }
   /* Calendar big months: one column on the small-phone tier. */
   .sr-cal-months { grid-template-columns: 1fr; }
+  /* The setup flow's small-phone tier: actions stack full width. */
+  .sr-setup-actions { flex-direction: column; align-items: stretch; }
+  .sr-setup-file .sr-btn-quiet { width: 100%; }
 }
 
 /* ── Subspecies Explorer (Species Detail, subspecies-explorer) ───────────────

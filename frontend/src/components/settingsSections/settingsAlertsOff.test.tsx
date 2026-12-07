@@ -36,6 +36,15 @@
 // file's own render then matched it on every platform: one inserted row,
 // naming Family Tree and no other tab, everything else byte-identical.
 //
+// AND ONE SECTION HAS JOINED AT THE END, ON PURPOSE (first-run-setup-flow
+// FR-61): Setup, with its one sentence and the Run setup again control, after
+// Acknowledgments on every platform. Re-captured twice (identical) through
+// this file's own render and diffed against the previous fixture first: on
+// each platform the only difference is that section appended as the panel's
+// last child, everything before it byte-identical; the sentence names "this
+// device" on Windows, "this Mac" on the Mac, and on web/Pi (jsdom is not a
+// secure context, so no step asks) takes its no-permissions form.
+//
 // On these three platforms the gate is false, so the section and its lazy
 // chunk are never reached; the section's own iOS rendering is covered by
 // AlertsSection.test.tsx and settingsSectionOrder.test.tsx.
@@ -112,7 +121,7 @@ afterEach(() => {
 
 async function markup(): Promise<string> {
   const { container } = render(
-    <Settings onOpenHelp={vi.fn()} textScale={1} onTextScaleChange={vi.fn()} tabOrder={[...DEFAULT_TAB_ORDER]}
+    <Settings onOpenHelp={vi.fn()} onRunSetup={vi.fn()} textScale={1} onTextScaleChange={vi.fn()} tabOrder={[...DEFAULT_TAB_ORDER]}
       tabHidden={new Set<ConfigurableTab>()} onReorder={vi.fn()} onToggleVisibility={vi.fn()} onRestoreDefaults={vi.fn()}
       disableEmbeddedMedia={false} embeddedMediaPreferenceSaving={false} embeddedMediaPreferenceError={null}
       onDisableEmbeddedMediaChange={vi.fn()} />,
@@ -181,6 +190,7 @@ describe('Settings is unchanged where Alerts does not exist (ios-alerts QA-01)',
       expect(fixture[k]).toContain('API Keys')
       expect(fixture[k]).toContain('Default Location')
       expect(fixture[k]).toContain('Acknowledgments')
+      expect(fixture[k]).toContain('Run setup again')
     }
     expect(fixture.mac).not.toBe(fixture.web)
   })

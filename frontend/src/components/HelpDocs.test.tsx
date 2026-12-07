@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { useCallback, useState } from 'react'
 import { HelpDocs } from './HelpDocs'
-import { WelcomeScreen } from './WelcomeScreen'
+import { SetupFlowHost } from './setup/SetupFlowHost'
 import { CommandPalette } from './CommandPalette'
 import { focusablesIn } from '../lib/useFocusTrap'
 import { usePaletteHotkey } from '../lib/usePaletteHotkey'
@@ -213,32 +213,31 @@ describe('HelpDocs contains focus through the shared hook (improve: helpdocs-foc
   })
 })
 
+// The setup flow's body is lazy and irrelevant here: the band (Documentation,
+// Skip setup) is the host's own, drawn before anything lazy arrives.
+vi.mock('./setup/SetupFlowBody', () => ({ default: () => null }))
+
 function AppShapeHost({
   origin,
-  onWelcomeDismiss = vi.fn(),
+  onSetupClose = vi.fn(),
 }: {
-  origin: 'welcome' | 'app'
-  onWelcomeDismiss?: () => void
+  origin: 'setup' | 'app'
+  onSetupClose?: () => void
 }) {
-  const [welcomeOpen, setWelcomeOpen] = useState(origin === 'welcome')
+  const [setupOpen, setSetupOpen] = useState(origin === 'setup')
   const [helpOpen, setHelpOpen] = useState(false)
-  // App passes its memoized dismissWelcome here. Keeping that identity stable is
-  // part of the production shape: Welcome's opening-focus effect depends on it.
-  const dismissWelcome = useCallback(() => {
-    onWelcomeDismiss()
-    setWelcomeOpen(false)
-  }, [onWelcomeDismiss])
+  // App passes its memoized closeSetup here, as it did dismissWelcome.
+  const closeSetup = useCallback(() => {
+    onSetupClose()
+    setSetupOpen(false)
+  }, [onSetupClose])
   return (
     <>
       {origin === 'app' && (
         <button type="button" onClick={() => setHelpOpen(true)}>Open documentation from app</button>
       )}
-      {welcomeOpen && (
-        <WelcomeScreen
-          onGetStarted={() => setWelcomeOpen(false)}
-          onOpenHelp={() => setHelpOpen(true)}
-          onDismiss={dismissWelcome}
-        />
+      {setupOpen && (
+        <SetupFlowHost mode="first-run" onClose={closeSetup} onOpenHelp={() => setHelpOpen(true)} />
       )}
       {helpOpen && <HelpDocs onClose={() => setHelpOpen(false)} />}
     </>
@@ -246,12 +245,12 @@ function AppShapeHost({
 }
 
 describe.each([
-  { origin: 'welcome' as const, openerName: 'Read the documentation' },
+  { origin: 'setup' as const, openerName: 'Documentation' },
   { origin: 'app' as const, openerName: 'Open documentation from app' },
 ])('HelpDocs close routes from the $origin App shape', ({ origin, openerName }) => {
   it.each(['Close button', 'Escape'] as const)('%s removes only Help and restores its live opener', route => {
-    const onWelcomeDismiss = vi.fn()
-    render(<AppShapeHost origin={origin} onWelcomeDismiss={onWelcomeDismiss} />)
+    const onSetupClose = vi.fn()
+    render(<AppShapeHost origin={origin} onSetupClose={onSetupClose} />)
     const opener = screen.getByRole('button', { name: openerName })
     opener.focus()
     fireEvent.click(opener)
@@ -264,9 +263,9 @@ describe.each([
     expect(screen.queryByRole('dialog', { name: 'SnowRaven Documentation' })).toBeNull()
     expect(document.activeElement).toBe(opener)
     expect(document.activeElement).not.toBe(document.body)
-    if (origin === 'welcome') {
-      expect(screen.getByRole('dialog', { name: 'Welcome to SnowRaven' })).toBeTruthy()
-      expect(onWelcomeDismiss).not.toHaveBeenCalled()
+    if (origin === 'setup') {
+      expect(screen.getByRole('dialog', { name: 'Set up SnowRaven' })).toBeTruthy()
+      expect(onSetupClose).not.toHaveBeenCalled()
     } else {
       expect(screen.getByRole('button', { name: openerName })).toBeTruthy()
     }

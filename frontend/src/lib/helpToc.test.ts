@@ -212,6 +212,8 @@ describe('in-app Help TOC ↔ docs/HELP.md parity', () => {
     expect(walkthrough).toEqual([
       'API Keys', 'Default Files', 'iCloud Sync', 'Help & Documentation', 'Appearance', 'Sharing',
       'Default Location', 'Alerts', 'Tab Layout', 'Bar-chart files', 'Troubleshooting', 'Acknowledgments',
+      // first-run-setup-flow FR-61: the way back into setup is the tab's last section.
+      'Setup',
     ])
   })
 

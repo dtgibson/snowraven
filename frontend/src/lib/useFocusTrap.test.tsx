@@ -124,7 +124,7 @@ function StackedHost({ higher }: { higher: boolean }) {
   return (
     <>
       {/* Deliberately before the lower root in DOM order, like CommandPalette
-          beside WelcomeScreen in App. Activation, not sibling order, owns the
+          beside the setup flow in App. Activation, not sibling order, owns the
           overlay stack. */}
       {higher && (
         <div ref={higherRef} role="dialog" aria-modal="true">

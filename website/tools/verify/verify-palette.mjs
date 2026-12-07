@@ -39,7 +39,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
-import { dismissWelcome } from './dismissWelcome.mjs'
+import { dismissSetup, setupDialog } from './dismissWelcome.mjs'
 import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
 // SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
@@ -71,11 +71,11 @@ async function run(engine, launcher, url) {
   await page.waitForSelector('.sr-nav-search', { timeout: 10000 })
 
   // With no backend every key and file read comes back empty, so this is a COLD
-  // START and the first-run WelcomeScreen is up. Dismissing it with Escape does
+  // START and the first-run setup flow is up. Dismissing it with Escape does
   // two jobs: it clears an unrelated overlay out of the way, and it is FR-50 in
   // a real engine -- with the palette CLOSED, Escape still reaches the shipped
   // layer that was listening for it before this feature existed.
-  // `dismissWelcome` presses that same real Escape, but only once the layer's
+  // `dismissSetup` presses that same real Escape, but only once the layer's
   // listener is armed, which happens a few ms after the dialog paints.
   //
   // Every run here is a cold start, so the screen MUST appear. This used to
@@ -83,11 +83,11 @@ async function run(engine, launcher, url) {
   // painted a moment late skipped FR-50 and the run still passed (idea
   // 337b21d6). It now waits for the screen, bounded, and fails when it never
   // comes.
-  const welcome = page.getByRole('dialog', { name: 'Welcome to SnowRaven' })
-  const appeared = await welcome.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)
-  if (appeared) await dismissWelcome(welcome)
+  const setupLayer = setupDialog(page)
+  const appeared = await setupLayer.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)
+  if (appeared) await dismissSetup(setupLayer)
   record(engine, 'Escape still dismisses a shipped overlay while the palette is closed (FR-50)', appeared,
-    appeared ? '' : 'the Welcome screen never appeared on a cold start')
+    appeared ? '' : 'the setup flow never appeared on a cold start')
 
   // ── QA-01 / QA-45: both chords, on every engine ──────────────────────────
   for (const [label, key] of [['Meta+K', 'Meta+k'], ['Control+K', 'Control+k']]) {

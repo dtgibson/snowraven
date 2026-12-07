@@ -9,8 +9,8 @@
 //
 // THIS FILE IMPORTS `react` AND NOTHING ELSE, EVER. Three of its consumers sit
 // on App.tsx's STATIC import graph — ModalDialog through Settings.tsx,
-// lib/useMapFullscreen.ts through NamedBirdRow.tsx, and WelcomeScreen.tsx, which
-// App.tsx imports directly — so a single `react-map-gl` or `maplibre-gl` edge
+// lib/useMapFullscreen.ts through NamedBirdRow.tsx, and the setup flow's host
+// (components/setup/SetupFlowHost.tsx), which App.tsx imports directly — so a single `react-map-gl` or `maplibre-gl` edge
 // from here would put the ~1 MB maplibre vendor chunk on first paint. The other
 // consumers (CommandPalette, Calendar, HelpDocs, MapExplorer) are lazy, which
 // does not relax the rule: this module is already on the entry chunk, so an edge
@@ -106,8 +106,8 @@ interface ActiveTrap {
 }
 
 // Overlays become the focus owner in activation order, which is more durable
-// than DOM order (CommandPalette renders before WelcomeScreen) or z-index
-// inspection (HelpDocs and WelcomeScreen intentionally share one). The stack is
+// than DOM order (CommandPalette renders before the setup flow) or z-index
+// inspection (HelpDocs and the setup flow intentionally share one). The stack is
 // module-local and holds only entries whose hooks are active; layout effects
 // register before any opening passive effect can move focus into a new overlay.
 let nextTrapOrder = 0

@@ -234,7 +234,7 @@ const VERIFY = existsSync(join(HERE, 'serveDist.mjs')) ? HERE : resolve(HERE, '.
 const ROOT = resolve(VERIFY, '../../..')
 const { serveDist } = await import(pathToFileURL(join(VERIFY, 'serveDist.mjs')).href)
 const { requirePlaywright } = await import(pathToFileURL(join(VERIFY, 'playwright.mjs')).href)
-const { dismissWelcome } = await import(pathToFileURL(join(VERIFY, 'dismissWelcome.mjs')).href)
+const { dismissSetup, setupDialog } = await import(pathToFileURL(join(VERIFY, 'dismissWelcome.mjs')).href)
 const { slowPlaywright, slowBanner, slowProof, SLOW_MS } = await import(pathToFileURL(join(VERIFY, 'slowFrames.mjs')).href)
 /** Reads a screenshot's pixels (leg 18's ink reading), from website/tools' own dependency. */
 const sharp = createRequire(join(VERIFY, 'playwright.mjs'))('sharp')
@@ -436,8 +436,8 @@ async function open(browser, base, viewport, { scale = 1, css = '', script = '',
   if (script) await ctx.addInitScript({ content: script })
   const page = await ctx.newPage()
   await page.goto(base, { waitUntil: 'domcontentloaded' })
-  const welcome = page.getByRole('dialog', { name: 'Welcome to SnowRaven' })
-  if (await welcome.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) await dismissWelcome(welcome)
+  const setupLayer = setupDialog(page)
+  if (await setupLayer.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) await dismissSetup(setupLayer)
   if (css) await page.addStyleTag({ content: css })
   await setScale(page, scale)
   if (tab) await openTab(page)
@@ -890,8 +890,8 @@ async function assetLeg(name, browser, base) {
       continue
     }
     await Promise.all([page.waitForEvent('load', { timeout: 30_000 }), reload.click()])
-    const welcome = page.getByRole('dialog', { name: 'Welcome to SnowRaven' })
-    if (await welcome.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) await dismissWelcome(welcome)
+    const setupLayer = setupDialog(page)
+    if (await setupLayer.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) await dismissSetup(setupLayer)
     await openTab(page, { wait: false })
     const up = await page.waitForSelector('.sr-ft-glance', { timeout: 20_000 }).then(() => true, () => false)
     const tile = up ? await page.evaluate(() => document.querySelector('.sr-ft-tile-value')?.textContent) : null

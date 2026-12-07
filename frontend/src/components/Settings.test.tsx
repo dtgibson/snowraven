@@ -73,6 +73,7 @@ function renderSettings(overrides: Partial<React.ComponentProps<typeof Settings>
   const onToggleVisibility = vi.fn()
   const props: React.ComponentProps<typeof Settings> = {
     onOpenHelp: vi.fn(),
+    onRunSetup: vi.fn(),
     textScale: 1,
     onTextScaleChange: vi.fn(),
     tabOrder: [...DEFAULT_TAB_ORDER],

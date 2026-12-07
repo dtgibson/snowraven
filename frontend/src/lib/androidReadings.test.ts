@@ -12,7 +12,7 @@
 // What this file cannot see: whether the composed Settings tree renders the
 // wording (Settings.test.tsx's mobile suite), and anything on a real device.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 vi.mock('@tauri-apps/plugin-os', () => ({ platform: vi.fn(() => 'android') }))
@@ -26,7 +26,7 @@ const geo = vi.hoisted(() => ({
 vi.mock('@tauri-apps/plugin-geolocation', () => geo)
 
 import { isAndroid, isIOS, isMobileApp } from './platform'
-import { showUpdaterFooter, supportsAppRelaunch, compactChrome, showICloudSync, showSetupLocationStep, browserCanAskForLocation } from './platformGates'
+import { showUpdaterFooter, supportsAppRelaunch, compactChrome, showICloudSync, showSetupLocationStep, browserCanAskForLocation, setupPlatformKind } from './platformGates'
 import { stripComments } from '../test/sourceScan'
 import { alertsSupported } from './alerts/alertsState'
 import { widgetsSupported } from './widgets/widgetHandover'
@@ -154,6 +154,26 @@ describe('FR-11, one row per call site, on Android', () => {
       expect(body.length).toBeGreaterThan(40)
       expect(body).not.toMatch(/\bis(Android|Windows|MacOS|IOS)\b/)
     }
+  })
+
+  // first-run-setup-flow: the flow's one platform reading. On Android it says
+  // 'android', and no file of the flow reads isAndroid() (QA-98's last
+  // assertion): every flow component reads this answer instead.
+  it('platformGates.setupPlatformKind: android, and no flow file reads a raw platform probe', () => {
+    expect(setupPlatformKind()).toBe('android')
+    const fixture = 'const a = 1\n// isAndroid() isIOS()\n/* isMacOS() */\nconst b = 2'
+    expect(stripComments(fixture, false)).not.toMatch(/\bis(Android|IOS|MacOS|Windows)\(/)
+    const roots = ['../components/setup', './setup']
+    let files = 0
+    for (const rel of roots) {
+      for (const entry of readdirSync(resolve(import.meta.dirname, rel), { recursive: true, withFileTypes: true })) {
+        if (!entry.isFile() || !/\.tsx?$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name)) continue
+        files++
+        const src = stripComments(readFileSync(resolve(entry.parentPath, entry.name), 'utf8'), entry.name.endsWith('.tsx'))
+        expect(src, entry.name).not.toMatch(/\bis(Android|IOS|MacOS|Windows)\(/)
+      }
+    }
+    expect(files).toBeGreaterThan(15)
   })
 
   it('MapExplorer fullscreen tier: the mobile reading, through mobileMapFullscreen()', () => {

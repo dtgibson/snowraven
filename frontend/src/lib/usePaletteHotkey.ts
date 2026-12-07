@@ -36,7 +36,7 @@
 // FR-50 HOLDS STRUCTURALLY, NOT BY DISCIPLINE. While the palette is closed the
 // Escape arm returns before touching the event, so SharePopup's capture dismiss,
 // the Map Explorer's two handlers, the More sheet, ModalDialog, HelpDocs, the
-// Calendar day popup, WelcomeScreen, the rail tooltip and useMapFullscreen all
+// Calendar day popup, the setup flow, the rail tooltip and useMapFullscreen all
 // behave exactly as on the previous release. QA-48's "their existing tests pass
 // unchanged" follows because those tests never open the palette.
 

@@ -54,7 +54,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
-import { dismissWelcome } from './dismissWelcome.mjs'
+import { dismissSetup, setupDialog } from './dismissWelcome.mjs'
 import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
 // SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
@@ -320,12 +320,12 @@ const THRESHOLD = Object.fromEntries(LADDER.map(([px, form]) => [form, px]))
 
 async function openPlan(page, base) {
   await page.goto(base)
-  const welcome = page.getByRole('dialog', { name: 'Welcome to SnowRaven' })
+  const setupLayer = setupDialog(page)
   await page.getByRole('button', { name: 'Plan weather and tide for a place' }).waitFor({ timeout: 60_000 })
-  if (await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) {
+  if (await setupLayer.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) {
     // Not Escape on `visible`: its listener arms after the dialog paints, and
     // this sweep's wide tier is where that gap lost the key on CI.
-    await dismissWelcome(welcome)
+    await dismissSetup(setupLayer)
   }
   await page.getByRole('button', { name: 'Plan weather and tide for a place' }).click()
   await page.getByLabel('Latitude (-90 to 90)').fill('36.603')

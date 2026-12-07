@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 //
 // Settings → Acknowledgments (settings-acknowledgments; PRD QA-01/02/03/04/05/
-// 07/09/12/14 where unit-testable). The section is the last one in the tab: a
+// 07/09/12/14 where unit-testable). The section is the last one in the tab
+// before Setup (first-run-setup-flow FR-61): a
 // SectionHeader plus a card holding one quiet toggle that opens an inline
 // grid-rows disclosure with exactly two fixed entries. jsdom has no layout
 // engine, so the geometric claims (320px/200%, AA contrast, touch target) stay
@@ -13,6 +14,7 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { SETUP_SECTION_HEADER } from '../lib/setup/setupShellCopy'
 
 const setSetting = vi.hoisted(() => vi.fn())
 
@@ -70,7 +72,7 @@ const ENTRY_2_BODY = 'For providing early access to Weft to help build the SnowR
 function renderSettings() {
   return render(
     <Settings
-      onOpenHelp={vi.fn()}
+      onOpenHelp={vi.fn()} onRunSetup={vi.fn()}
       textScale={1}
       onTextScaleChange={vi.fn()}
       tabOrder={[...DEFAULT_TAB_ORDER]}
@@ -116,26 +118,33 @@ describe('Settings — Acknowledgments entry point (QA-01)', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('is the LAST section of the tab in web mode (after Tab Layout; Troubleshooting absent)', () => {
+  // first-run-setup-flow FR-61 moved one section below this one: Setup, the
+  // way back into the setup flow, is now the tab's last section, so
+  // Acknowledgments is the last section before it.
+  it('is the last section before Setup in web mode (after Tab Layout; Troubleshooting absent)', () => {
     const { container } = renderSettings()
     const toggle = getToggle('View acknowledgments')
-    // The section wrapper is the last element child of the Settings panel div.
+    // The section wrapper is the second-to-last element child of the Settings
+    // panel div, and the last one is the Setup section.
     const panel = container.firstElementChild as HTMLElement
     const last = panel.lastElementChild as HTMLElement
-    expect(last.contains(toggle)).toBe(true)
+    expect(last.textContent).toContain(SETUP_SECTION_HEADER)
+    expect((last.previousElementSibling as HTMLElement).contains(toggle)).toBe(true)
     // Web mode: no Troubleshooting section renders at all.
     expect(screen.queryByText('Troubleshooting')).toBeNull()
   })
 
-  it('is still the LAST section on desktop, after the Troubleshooting block (QA-01, placement)', () => {
+  it('is still the last section before Setup on desktop, after the Troubleshooting block (QA-01, placement)', () => {
     vi.mocked(isTauri).mockReturnValue(true)
     const { container } = renderSettings()
     const toggle = getToggle('View acknowledgments')
     const trouble = screen.getByText('Troubleshooting')
     const panel = container.firstElementChild as HTMLElement
     const last = panel.lastElementChild as HTMLElement
-    expect(last.contains(toggle)).toBe(true)
-    expect(last.contains(trouble)).toBe(false)
+    expect(last.textContent).toContain(SETUP_SECTION_HEADER)
+    const ack = last.previousElementSibling as HTMLElement
+    expect(ack.contains(toggle)).toBe(true)
+    expect(ack.contains(trouble)).toBe(false)
     // Troubleshooting precedes Acknowledgments in document order.
     expect(trouble.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })

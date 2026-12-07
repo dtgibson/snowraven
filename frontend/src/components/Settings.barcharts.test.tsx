@@ -77,7 +77,7 @@ function actions(): ICloudActions {
 function renderSettings() {
   return render(
     <Settings
-      onOpenHelp={vi.fn()} textScale={1} onTextScaleChange={vi.fn()}
+      onOpenHelp={vi.fn()} onRunSetup={vi.fn()} textScale={1} onTextScaleChange={vi.fn()}
       tabOrder={[...DEFAULT_TAB_ORDER]} tabHidden={new Set<ConfigurableTab>()}
       onReorder={vi.fn()} onToggleVisibility={vi.fn()} onRestoreDefaults={vi.fn()}
       disableEmbeddedMedia={false} embeddedMediaPreferenceSaving={false} embeddedMediaPreferenceError={null}

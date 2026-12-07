@@ -13,11 +13,12 @@ import { storage } from '../lib/storage'
 import { formatDate, formatUploadDate, setDateFormatPref, asDateFormatPref } from '../lib/formatDate'
 import type { DateFormatPref } from '../lib/formatDate'
 import { isTauri, isMobileApp, isAndroid } from '../lib/platform'
-import { supportsAppRelaunch, showICloudSync, showLocationControls } from '../lib/platformGates'
+import { supportsAppRelaunch, showICloudSync, showLocationControls, showSetupLocationStep } from '../lib/platformGates'
+import { RUN_SETUP_AGAIN, RUN_SETUP_AGAIN_ID, SETUP_SECTION_HEADER, setupSectionText } from '../lib/setup/setupShellCopy'
 import { useFilesEpoch } from '../lib/useFilesEpoch'
 import { useKeysEpoch } from '../lib/useKeysEpoch'
 import { useBarChartFilesEpoch } from '../lib/useBarChartFilesEpoch'
-import { useICloudState, icloudActions } from '../lib/icloud/icloudState'
+import { useICloudState, icloudActions, icloudSwitchOperable } from '../lib/icloud/icloudState'
 import type { KeySlotView, SlotView } from '../lib/icloud/icloudState'
 import type { Slot } from '../lib/icloud/icloudRecord'
 import type { KeySlot } from '../lib/icloud/keyRecord'
@@ -508,7 +509,7 @@ function ICloudSyncSection() {
     if (detailsTimerRef.current) clearTimeout(detailsTimerRef.current)
   }, [])
 
-  const available = ics.availability === 'available'
+  const available = icloudSwitchOperable(ics, 'files')
   const note = ics.availability === 'available' || ics.availability === 'unknown'
     ? null
     : AVAILABILITY_NOTES[ics.availability]
@@ -538,7 +539,7 @@ function ICloudSyncSection() {
   // the file switch's availability note for a non-available state, or "Turn
   // on iCloud Sync first." while available but the file switch is off. The
   // reason is said once, never repeated (FR-02).
-  const keyOperable = ics.syncEnabled && available
+  const keyOperable = icloudSwitchOperable(ics, 'keys')
   const keyReason = available && !ics.syncEnabled ? KEY_SWITCH_REASON_FILE_SYNC_OFF : null
   const keyDescribedBy = keyReason
     ? `${keyDescId} ${keyNoteId}`
@@ -1838,11 +1839,35 @@ function AcknowledgmentsSection() {
   )
 }
 
+// The Setup section (first-run-setup-flow FR-61, design-spec.md "Settings"):
+// the last section on every platform, after Acknowledgments. Run setup again
+// opens the flow from its first step; focus returns here when it closes, so
+// the control carries a fixed id (RUN_SETUP_AGAIN_ID). The sentence names the
+// permissions and opt-ins only where a step that asks them exists.
+function SetupSection({ onRunSetup }: { onRunSetup: () => void }) {
+  const ics = useICloudState()
+  const here = isTauri() ? hereWord(ics.platform) : SERVER_HERE
+  const anyStepAsks = showSetupLocationStep() || alertsSupported() || showICloudSync()
+  return (
+    <div style={{ marginTop: 24 }}>
+      <SectionHeader label={SETUP_SECTION_HEADER} />
+      <div className="sr-setup-settings-card">
+        <p className="sr-setup-settings-text">{setupSectionText(anyStepAsks, here)}</p>
+        <Button type="button" id={RUN_SETUP_AGAIN_ID} className="sr-btn-quiet sr-touch-target" onClick={onRunSetup}>
+          {RUN_SETUP_AGAIN}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 interface SettingsProps {
   onKeysSaved?: () => void
   onFilesSaved?: () => void
   onDateFormatChange?: () => void
   onOpenHelp: () => void
+  /** Opens the setup flow from its first step (FR-61). */
+  onRunSetup: () => void
   textScale: TextScale
   onTextScaleChange: (scale: TextScale) => void
   tabOrder: ConfigurableTab[]
@@ -1861,6 +1886,7 @@ export function Settings({
   onFilesSaved,
   onDateFormatChange,
   onOpenHelp,
+  onRunSetup,
   textScale,
   onTextScaleChange,
   tabOrder,
@@ -2530,10 +2556,13 @@ export function Settings({
         </div>
       )}
 
-      {/* Last section of the tab on EVERY platform: rendered after the
-          Tauri-gated Troubleshooting block, so it follows Troubleshooting on
-          desktop and Tab Layout on web/Pi and iOS. No existing section moves. */}
+      {/* Rendered after the Tauri-gated Troubleshooting block, so it follows
+          Troubleshooting on desktop and Tab Layout on web/Pi and iOS. No
+          existing section moves. */}
       <AcknowledgmentsSection />
+
+      {/* Last section of the tab on EVERY platform (first-run-setup-flow FR-61). */}
+      <SetupSection onRunSetup={onRunSetup} />
 
     </div>
 

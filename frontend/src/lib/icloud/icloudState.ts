@@ -227,6 +227,18 @@ export function syncOrigin(s: ICloudState): { deviceId: string; label: string; p
   return { deviceId: s.deviceId, label: s.deviceLabel || word, platform }
 }
 
+/**
+ * Whether a Settings switch is operable (first-run-setup-flow schema.md 6.4):
+ * the file switch while iCloud is available here, the key switch while iCloud
+ * is available and the file switch is on. Settings' two switches and the
+ * setup flow's two yeses read this one predicate, so the flow can never offer
+ * a yes Settings would not.
+ */
+export function icloudSwitchOperable(s: ICloudState, which: 'files' | 'keys'): boolean {
+  const available = s.availability === 'available'
+  return which === 'files' ? available : available && s.syncEnabled
+}
+
 /** Replace one key row's view (null = no sync line on that row). */
 export function setKeySlotView(slot: KeySlot, view: KeySlotView | null): void {
   setICloudState({ keySlots: { ...state.keySlots, [slot]: view } })

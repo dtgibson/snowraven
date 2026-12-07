@@ -5,7 +5,8 @@
 // The property: the two sections the tab exists for lead it (API Keys, then
 // Default Files), iCloud Sync travels directly below Default Files where the
 // platform gate renders it, and everything below that pair keeps its previous
-// relative sequence, ending with Acknowledgments on every platform.
+// relative sequence, ending with Acknowledgments and then Setup (the way back
+// into the first-run setup flow, first-run-setup-flow FR-61) on every platform.
 //
 // Why a file of its own rather than rows added to the two guards that already
 // touch order: `Settings.icloud.test.tsx` pins Default Files < iCloud Sync <
@@ -22,7 +23,7 @@
 // spacing-neutral) is a stylesheet/browser matter and is not asserted here.
 
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 
 const storageMock = vi.hoisted(() => ({
   // icloud-bar-chart-sync: the Bar-chart files section reads the manifest on mount.
@@ -69,6 +70,7 @@ import {
 import type { Slot } from '../lib/icloud/icloudRecord'
 import type { KeySlot } from '../lib/icloud/keyRecord'
 import { ICS_HEADER } from '../lib/icloud/icloudCopy'
+import { RUN_SETUP_AGAIN, RUN_SETUP_AGAIN_ID, SETUP_SECTION_HEADER } from '../lib/setup/setupShellCopy'
 
 function fakeActions(): ICloudActions {
   return {
@@ -107,10 +109,10 @@ afterEach(() => {
   vi.mocked(isMacOS).mockReturnValue(false)
 })
 
-function renderSettings() {
+function renderSettings(onRunSetup: () => void = vi.fn()) {
   return render(
     <Settings
-      onOpenHelp={vi.fn()}
+      onOpenHelp={vi.fn()} onRunSetup={onRunSetup}
       textScale={1}
       onTextScaleChange={vi.fn()}
       tabOrder={[...DEFAULT_TAB_ORDER]}
@@ -147,23 +149,23 @@ function sectionHeaders(container: HTMLElement): string[] {
 const BELOW_THE_PAIR = ['Help & Documentation', 'Appearance', 'Sharing', 'Default Location', 'Tab Layout', 'Bar-chart files'] as const
 
 describe('Settings section order (settings-section-order)', () => {
-  it('web/Pi: API Keys and Default Files lead the tab, Acknowledgments closes it', async () => {
+  it('web/Pi: API Keys and Default Files lead the tab, Acknowledgments then Setup close it', async () => {
     const { container } = renderSettings()
     await screen.findByText('eBird API Key')
     expect(sectionHeaders(container)).toEqual([
-      'API Keys', 'Default Files', ...BELOW_THE_PAIR, 'Acknowledgments',
+      'API Keys', 'Default Files', ...BELOW_THE_PAIR, 'Acknowledgments', SETUP_SECTION_HEADER,
     ])
     // Gated markup, never hidden markup: neither platform-gated section exists.
     expect(screen.queryByText(ICS_HEADER)).toBeNull()
     expect(screen.queryByText('Troubleshooting')).toBeNull()
   })
 
-  it('Windows desktop: the same order with Troubleshooting inserted above Acknowledgments', async () => {
+  it('Windows desktop: the same order with Troubleshooting inserted above Acknowledgments and Setup', async () => {
     vi.mocked(isTauri).mockReturnValue(true)
     const { container } = renderSettings()
     await screen.findByText('eBird API Key')
     expect(sectionHeaders(container)).toEqual([
-      'API Keys', 'Default Files', ...BELOW_THE_PAIR, 'Troubleshooting', 'Acknowledgments',
+      'API Keys', 'Default Files', ...BELOW_THE_PAIR, 'Troubleshooting', 'Acknowledgments', SETUP_SECTION_HEADER,
     ])
     expect(screen.queryByText(ICS_HEADER)).toBeNull()
   })
@@ -177,7 +179,7 @@ describe('Settings section order (settings-section-order)', () => {
     // The published claim in docs/HELP.md is "directly below Default Files",
     // which is what an adjacency assertion pins and a `<` chain does not.
     expect(sectionHeaders(container)).toEqual([
-      'API Keys', 'Default Files', ICS_HEADER, ...BELOW_THE_PAIR, 'Troubleshooting', 'Acknowledgments',
+      'API Keys', 'Default Files', ICS_HEADER, ...BELOW_THE_PAIR, 'Troubleshooting', 'Acknowledgments', SETUP_SECTION_HEADER,
     ])
   })
 
@@ -191,7 +193,7 @@ describe('Settings section order (settings-section-order)', () => {
     await waitFor(() => expect(sectionHeaders(container)).toContain('Alerts'))
     const withAlerts = [...BELOW_THE_PAIR.slice(0, 4), 'Alerts', ...BELOW_THE_PAIR.slice(4)]
     expect(sectionHeaders(container)).toEqual([
-      'API Keys', 'Default Files', ICS_HEADER, ...withAlerts, 'Troubleshooting', 'Acknowledgments',
+      'API Keys', 'Default Files', ICS_HEADER, ...withAlerts, 'Troubleshooting', 'Acknowledgments', SETUP_SECTION_HEADER,
     ])
   })
 
@@ -223,6 +225,36 @@ describe('Settings section order (settings-section-order)', () => {
       const { container } = renderSettings()
       await screen.findByText('eBird API Key')
       expect(sectionHeaders(container)[0]).toBe('API Keys')
+      cleanup()
+    }
+  })
+  // first-run-setup-flow QA-50: the way back into setup is the LAST interactive
+  // element of the tab on every platform shape, its accessible name contains
+  // its label, and pressing it asks the app to open the flow (App.tsx opens it
+  // on its first step; setupFlow.test.tsx drives that half).
+  it('Run setup again is the last interactive element on every platform shape, and pressing it opens setup', async () => {
+    for (const platform of [
+      { tauri: false, mac: false, ios: false },
+      { tauri: true, mac: false, ios: false },
+      { tauri: true, mac: true, ios: false },
+      { tauri: true, mac: false, ios: true },
+    ]) {
+      vi.mocked(isTauri).mockReturnValue(platform.tauri)
+      vi.mocked(isMacOS).mockReturnValue(platform.mac)
+      vi.mocked(isIOS).mockReturnValue(platform.ios)
+      const onRunSetup = vi.fn()
+      const { container } = renderSettings(onRunSetup)
+      await screen.findByText('eBird API Key')
+      await new Promise(r => setTimeout(r, 20))
+      const interactive = Array.from(container.querySelectorAll<HTMLElement>(
+        'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      ))
+      const last = interactive[interactive.length - 1]
+      expect(last.id, JSON.stringify(platform)).toBe(RUN_SETUP_AGAIN_ID)
+      expect(last.textContent ?? '').toContain(RUN_SETUP_AGAIN)
+      expect(sectionHeaders(container).at(-1)).toBe(SETUP_SECTION_HEADER)
+      fireEvent.click(last)
+      expect(onRunSetup).toHaveBeenCalledTimes(1)
       cleanup()
     }
   })

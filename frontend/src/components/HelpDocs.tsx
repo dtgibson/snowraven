@@ -346,7 +346,7 @@ export function HelpDocs({ onClose }: { onClose: () => void }) {
   const overlayRef = useRef<HTMLDivElement>(null)
 
   // Restore focus to whatever opened the overlay (footer Help, Settings, or the
-  // Welcome screen) when it unmounts — standard dialog behavior. The lazy mount
+  // setup flow's Documentation) when it unmounts — standard dialog behavior. The lazy mount
   // uses fallback={null}, so at first effect time focus is still on the opener.
   // This effect must run BEFORE the closeRef-focus effect so it captures the
   // opener, not the Close button.
@@ -363,8 +363,8 @@ export function HelpDocs({ onClose }: { onClose: () => void }) {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.preventDefault()
-      // Help is mounted above Welcome, whose Escape listener runs at document
-      // bubble. Consume the press here so one Escape cannot dismiss both
+      // Help is mounted above the setup flow, whose Escape listener runs at
+      // document bubble. Consume the press here so one Escape cannot dismiss both
       // layers. Search still wins above Help because its listener runs earlier
       // on the propagation path, at window capture.
       e.stopPropagation()

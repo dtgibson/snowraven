@@ -1436,6 +1436,86 @@ describe('entry-chunk exclusion (NFR-03 / QA-30)', () => {
 // than skipping it (src/test/builtDist.ts); locally it skips and says so.
 const DIST_INDEX = resolve(SRC, '../dist/index.html')
 const DIST_ASSETS = resolve(SRC, '../dist/assets')
+// ── The first-run setup flow (first-run-setup-flow schema.md section 9) ──
+// The launch decision and the host ride the entry chunk, because the exit
+// must exist before anything lazy arrives; the body, the step array, every
+// step and every word a step draws are lazy. Each negative is paired with a
+// positive on the host's or the body's own closure.
+describe('the first-run setup flow (first-run-setup-flow section 9)', () => {
+  const SETUP_ON_ENTRY = [
+    'lib/setup/setupLaunch.ts',
+    'lib/setup/setupShellCopy.ts',
+    'components/setup/SetupFlowHost.tsx',
+    'components/setup/SetupLoadBoundary.tsx',
+    'lib/dataFileImport.ts',
+    'lib/apiKeySave.ts',
+  ]
+  it.each(SETUP_ON_ENTRY)('%s IS on the App static closure', file => {
+    expect(has(file)).toBe(true)
+  })
+
+  const SETUP_OFF_ENTRY = [
+    'components/setup/SetupFlowBody.tsx',
+    'components/setup/NeedMark.tsx',
+    'lib/setup/setupSteps.ts',
+    'lib/setup/setupFlowCopy.ts',
+    'lib/setup/setupSummary.ts',
+    'lib/setup/setupDetour.ts',
+    'lib/setup/useSetupStatus.ts',
+    'lib/setup/alertsStepCopy.ts',
+    'lib/setup/alertsStepNeeds.ts',
+    'lib/setup/apiKeysStepCopy.ts',
+    'components/setup/steps/parts.tsx',
+    'components/setup/steps/WelcomeStep.tsx',
+    'components/setup/steps/FileStep.tsx',
+    'components/setup/steps/EbirdBackupStep.tsx',
+    'components/setup/steps/MlExportStep.tsx',
+    'components/setup/steps/ApiKeyStep.tsx',
+    'components/setup/steps/EbirdKeyStep.tsx',
+    'components/setup/steps/OpenWeatherKeyStep.tsx',
+    'components/setup/steps/LocationStep.tsx',
+    'components/setup/steps/AlertsStep.tsx',
+    'components/setup/steps/ICloudStep.tsx',
+    'components/setup/steps/ClosingStep.tsx',
+    'lib/alerts/alertsCopy.ts',
+  ]
+  it.each(SETUP_OFF_ENTRY)('%s is off the App static closure', file => {
+    expect(has(file)).toBe(false)
+  })
+
+  it('the geolocation plugin is not a static external of the entry graph, and the retired Welcome screen is gone from it', () => {
+    expect([...externals]).not.toContain('@tauri-apps/plugin-geolocation')
+    expect(has('components/WelcomeScreen.tsx')).toBe(false)
+    expect(existsSync(resolve(SRC, 'components/WelcomeScreen.tsx'))).toBe(false)
+  })
+
+  it('the host reaches the body only through import(), and the step array each step only through its own load()', () => {
+    const hostSrc = readFileSync(resolve(SRC, 'components/setup/SetupFlowHost.tsx'), 'utf8')
+    expect(hostSrc).toContain("import('./SetupFlowBody')")
+    const host = closureFrom(resolve(SRC, 'components/setup/SetupFlowHost.tsx'))
+    expect(hasIn(host.files, 'components/setup/SetupFlowBody.tsx')).toBe(false)
+    expect(hasIn(host.files, 'lib/setup/setupSteps.ts')).toBe(false)
+    // NFR-12: the host pulls no map, chart or native plugin onto first paint.
+    expect([...host.externals].sort()).toEqual(['lucide-react', 'react'])
+    const stepsSrc = readFileSync(resolve(SRC, 'lib/setup/setupSteps.ts'), 'utf8')
+    for (const step of ['WelcomeStep', 'EbirdBackupStep', 'MlExportStep', 'EbirdKeyStep', 'OpenWeatherKeyStep', 'LocationStep', 'AlertsStep', 'ICloudStep', 'ClosingStep']) {
+      expect(stepsSrc).toContain(`import('../../components/setup/steps/${step}')`)
+    }
+    const steps = closureFrom(resolve(SRC, 'lib/setup/setupSteps.ts'))
+    expect([...steps.files].filter(f => f.includes('/components/setup/steps/'))).toEqual([])
+  })
+
+  it('and the lazy body really does reach what the negatives exclude (guards the guard)', () => {
+    const body = closureFrom(resolve(SRC, 'components/setup/SetupFlowBody.tsx'))
+    for (const f of ['lib/setup/setupSteps.ts', 'lib/setup/setupFlowCopy.ts', 'lib/setup/setupSummary.ts', 'lib/setup/setupDetour.ts', 'lib/setup/useSetupStatus.ts']) {
+      expect(hasIn(body.files, f), f).toBe(true)
+    }
+    const alerts = closureFrom(resolve(SRC, 'components/setup/steps/AlertsStep.tsx'))
+    expect(hasIn(alerts.files, 'lib/alerts/alertsCopy.ts')).toBe(true)
+    expect(maplibreIn(body.externals)).toEqual([])
+  })
+})
+
 describe.skipIf(!builtDistReady(existsSync(DIST_INDEX), DIST_INDEX, 'entryChunk.test.ts, the post-build rows'))('dist/index.html modulepreload (post-build)', () => {
   const html = existsSync(DIST_INDEX) ? readFileSync(DIST_INDEX, 'utf8') : ''
   it('does not modulepreload the county geometry chunk, completeness code, MapLibre, its worker, or the chart library', () => {

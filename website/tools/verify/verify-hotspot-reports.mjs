@@ -54,7 +54,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
-import { dismissWelcome } from './dismissWelcome.mjs'
+import { dismissSetup, setupDialog } from './dismissWelcome.mjs'
 import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
 // SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
@@ -243,8 +243,8 @@ async function open(browser, base, viewport, { scale = 1, bar = 'overlay', injec
   })
   const page = await ctx.newPage()
   await page.goto(base, { waitUntil: 'domcontentloaded' })
-  const welcome = page.getByRole('dialog', { name: 'Welcome to SnowRaven' })
-  if (await welcome.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) await dismissWelcome(welcome)
+  const setupLayer = setupDialog(page)
+  if (await setupLayer.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) await dismissSetup(setupLayer)
   await page.addStyleTag({ content: bar === 'classic'
     ? '::-webkit-scrollbar { width: 15px; height: 15px; } ::-webkit-scrollbar-thumb { background: #888; }'
     : '::-webkit-scrollbar { width: 0; height: 0; }' })

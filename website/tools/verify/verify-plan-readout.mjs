@@ -48,7 +48,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
-import { dismissWelcome } from './dismissWelcome.mjs'
+import { dismissSetup, setupDialog } from './dismissWelcome.mjs'
 import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 
 // SR_VERIFY_SLOW_MS runs every page with its frame callbacks that much late
@@ -163,16 +163,16 @@ const MEASURE = ({ scale }) => {
 /** Open the Plan form, enter the fixture's place and build the plan. */
 async function openPlan(page, base) {
   await page.goto(base)
-  // With no stored file this is a COLD START and the first-run WelcomeScreen
+  // With no stored file this is a COLD START and the first-run setup flow
   // is up; Escape dismisses it (the palette harness does the same), through
-  // `dismissWelcome`, which waits for the key's listener to be armed first. The
+  // `dismissSetup`, which waits for the key's listener to be armed first. The
   // dialog mounts only after the settings request answers, so a bare count()
   // right after navigation can precede it (measured in WebKit): wait for it
   // to appear, and treat its absence after that wait as "not a cold start".
-  const welcome = page.getByRole('dialog', { name: 'Welcome to SnowRaven' })
+  const setupLayer = setupDialog(page)
   await page.getByRole('button', { name: 'Plan weather and tide for a place' }).waitFor({ timeout: 60_000 })
-  const up = await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)
-  if (up) await dismissWelcome(welcome)
+  const up = await setupLayer.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)
+  if (up) await dismissSetup(setupLayer)
   await page.getByRole('button', { name: 'Plan weather and tide for a place' }).click()
   await page.getByLabel('Latitude (-90 to 90)').fill('36.603')
   await page.getByLabel('Longitude (-180 to 180)').fill('-121.876')
@@ -327,10 +327,10 @@ async function chunkLanding(ctx, base, engine, scale) {
     const held = []
     await page.route(/\/assets\/PlanChart-[^/]+\.js(\?.*)?$/, route => { held.push(route) })
     await page.goto(base)
-    const welcome = page.getByRole('dialog', { name: 'Welcome to SnowRaven' })
+    const setupLayer = setupDialog(page)
     await page.getByRole('button', { name: 'Plan weather and tide for a place' }).waitFor({ timeout: 60_000 })
-    if (await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) {
-      await dismissWelcome(welcome)
+    if (await setupLayer.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) {
+      await dismissSetup(setupLayer)
     }
     await page.getByRole('button', { name: 'Plan weather and tide for a place' }).click()
     await page.getByLabel('Latitude (-90 to 90)').fill('36.603')

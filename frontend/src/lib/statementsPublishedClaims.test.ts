@@ -25,6 +25,8 @@ import { TAB_LABELS } from './tabLayout'
 import { COUNTY_LABEL } from './targets/targetsCopy'
 import { REGION_CONTROL_LABEL } from './lifeListsCopy'
 import { PICKER_LABEL } from './hotspotReportsCopy'
+import { DOCUMENTATION, RUN_SETUP_AGAIN, SKIP_SETUP } from './setup/setupShellCopy'
+import { positionText } from './setup/setupFlowCopy'
 
 const read = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8')
 /** Source with comments stripped (testing.md v1.0.14): a mention is not a call. */
@@ -362,6 +364,75 @@ describe('H-A4: a chart that is a control is described by its controls', () => {
     expect(src).toContain("a recorded, non-selected entry's name is a real button")
     expect(src).toContain('the visually hidden text equivalent after it')
     expect(code('components/speciesDetail/SplitsLumps.tsx')).not.toContain('role="img"')
+  })
+})
+
+// first-run-setup-flow FR-67, QA-66: the sentence about Documentation opened
+// from the Welcome screen is replaced by one true of the setup flow, and the
+// flow's focus behavior is stated. Each claim is first found, then held to the
+// source that makes it true; the on-screen labels are built from the constants.
+describe('first-run-setup-flow FR-67: the accessibility statement on setup', () => {
+  const docPara = mdPara(A11Y, 'Documentation is also a full-window modal.')
+  const setupPara = mdPara(A11Y, 'Setup is a full-window modal as well.')
+
+  it('the statement no longer mentions the Welcome screen', () => {
+    expect(A11Y).not.toMatch(/Welcome/)
+  })
+
+  it('Documentation opened from setup: one Escape closes Documentation only and focus returns to setup\'s button', () => {
+    const s = sentenceWith(docPara, 'Opened from setup')
+    expect(s).toContain('one Escape closes Documentation only')
+    expect(s).toContain(`setup's ${DOCUMENTATION} button`)
+    // Help consumes the press at document capture; the host's listener runs at
+    // document bubble and leaves a press that was already handled alone.
+    const help = code('components/HelpDocs.tsx')
+    expect(help).toMatch(/e\.stopPropagation\(\)\s*\n\s*onClose\(\)/)
+    expect(help).toContain("document.addEventListener('keydown', handleKeyDown, true)")
+    expect(help).toContain('return () => opener?.focus()')
+    const host = code('components/setup/SetupFlowHost.tsx')
+    expect(host).toContain("e.key === 'Escape' && !e.defaultPrevented")
+    expect(host).toContain("document.addEventListener('keydown', onKey)")
+    expect(host).toContain('{DOCUMENTATION}')
+  })
+
+  it('the setup paragraph exists and names the controls by their on-screen labels', () => {
+    expect(setupPara.length).toBeGreaterThan(300)
+    expect(setupPara).toContain(`again from ${RUN_SETUP_AGAIN} in Settings`)
+    expect(setupPara).toContain(`${SKIP_SETUP}, on every step before the last, and Escape, on every step`)
+  })
+
+  it('is true of the code: focus moves in and is contained, including toward a covered control', () => {
+    expect(sentenceWith(setupPara, 'focus moves into it')).toContain('including when focus is moved directly toward a covered control')
+    const host = code('components/setup/SetupFlowHost.tsx')
+    expect(host).toContain('useFocusTrap(true, rootRef, { containOutsideFocus: true')
+    expect(host).toMatch(/root\.querySelector<HTMLElement>\('#sr-setup-h'\)\?\.focus\(\)/)
+  })
+
+  it('is true of the code: each step\'s heading takes focus on every move and is described by the position', () => {
+    const s = sentenceWith(setupPara, "Each step's heading takes focus")
+    expect(s).toContain(`"${positionText(2, 8, null)}"`)
+    const body = code('components/setup/SetupFlowBody.tsx')
+    expect(body).toMatch(/useLayoutEffect\(\(\) => \{\s*headingRef\.current\?\.focus\(\)\s*\}, \[index\]\)/)
+    expect(body).toMatch(/aria-describedby=\{mark !== null \? 'sr-setup-pos sr-setup-need' : 'sr-setup-pos'\}/)
+    expect(body).toContain('id="sr-setup-pos"')
+    expect(body).toContain('tabIndex={-1}')
+  })
+
+  it('is true of the code: Skip setup is hidden only once the last step is mounted, and Escape always closes', () => {
+    const host = code('components/setup/SetupFlowHost.tsx')
+    expect(host).toContain('{!closingMounted && (')
+    const onKey = host.slice(host.indexOf('const onKey'), host.indexOf("document.addEventListener('keydown', onKey)"))
+    expect(onKey).not.toContain('closingMounted')
+  })
+
+  it('is true of the code: on close, focus goes to the main content after a first run and to Run setup again after a re-run', () => {
+    const s = sentenceWith(setupPara, 'When setup closes')
+    expect(s).toContain('the start of the main content after a first launch')
+    expect(s).toContain(`back to ${RUN_SETUP_AGAIN} when Settings opened it`)
+    const app = code('App.tsx')
+    expect(app).toContain("if (from === 'rerun') document.getElementById(RUN_SETUP_AGAIN_ID)?.focus()")
+    expect(app).toContain('else mainRef.current?.focus()')
+    expect(code('components/Settings.tsx')).toContain('id={RUN_SETUP_AGAIN_ID}')
   })
 })
 

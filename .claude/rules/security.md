@@ -142,6 +142,7 @@ paths:
   - "frontend/src/lib/androidLocation.ts"
   - "frontend/src/lib/macLocationRead.ts"
   - "frontend/src/lib/platformGates.ts"
+  - "frontend/src/components/setup/**"
 ---
 
 <!--

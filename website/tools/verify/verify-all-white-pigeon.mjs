@@ -55,7 +55,7 @@ import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { serveDist } from './serveDist.mjs'
 import { requirePlaywright } from './playwright.mjs'
-import { dismissWelcome } from './dismissWelcome.mjs'
+import { dismissSetup, setupDialog } from './dismissWelcome.mjs'
 import { slowPlaywright, slowBanner, slowCheck } from './slowFrames.mjs'
 import { selectTab } from '../capture-lib.mjs'
 
@@ -183,8 +183,8 @@ async function open(browser, base, viewport, { css = '', script = '', reducedMot
     else errors.push(msg)
   })
   await page.goto(base, { waitUntil: 'domcontentloaded' })
-  const welcome = page.getByRole('dialog', { name: 'Welcome to SnowRaven' })
-  if (await welcome.waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false)) await dismissWelcome(welcome)
+  const setupLayer = setupDialog(page)
+  if (await setupLayer.waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false)) await dismissSetup(setupLayer)
   if (css) await page.addStyleTag({ content: css })
   return { ctx, page, errors }
 }
