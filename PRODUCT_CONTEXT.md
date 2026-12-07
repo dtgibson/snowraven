@@ -5,6 +5,10 @@ It records what has been built and key decisions made during development.
 
 ## Features Built
 
+### First-run setup
+
+The first time SnowRaven opens with no files, keys or earlier dismissal saved, a setup guide opens in place of the app and walks through the eBird backup, the Macaulay Library export, the eBird API key and the OpenWeather API key (each with how to get it, and the eBird backup and eBird key marked Needed and the rest Optional), then location, Alerts on iPhone and iPad, and iCloud Sync on the Mac, iPhone and iPad, each step showing what is already in place, asking the system or turning anything on only after a yes, passable with Not now or Skip setup, and open again at any time from Run setup again, the last section of Settings, where it removes and resets nothing.
+
 ### All-white pigeon reports
 
 An **All-white pigeon reports** figure, the last item in Statistics' Frivolous Lists (all-time) and in the Summary card of the Rock Pigeon view in Species Detail (following that page's filters), counts the user's reports of any form of Rock Pigeon whose species comment describes an all-white bird in English phrasing, and pressing the number lists those reports in the page, newest first, with each checklist linked and the counted phrase underlined, beside a small white pigeon in a sunburst that plays once, with nothing drawn at zero and nothing stored.
@@ -23,7 +27,7 @@ A **Life Lists** tab, directly after Checklists, lists every countable species i
 
 ### Android app (phones and tablets, Android 8.0 and later)
 
-SnowRaven runs on Android phones and tablets as the same app as on every other platform, installed from F-Droid or from a universal APK signed with the developer's key on each GitHub release, with nothing from Google in the build, no in-app updater, none of the Apple-only features (iCloud Sync, widgets, Alerts), no location controls (typed coordinates and place search instead), and Macaulay Library media shown as a card that opens in the browser.
+SnowRaven runs on Android phones and tablets as the same app as on every other platform, installed from F-Droid or from a universal APK signed with the developer's key on each GitHub release, with nothing from Google in the build, no in-app updater, none of the Apple-only features (iCloud Sync, widgets, Alerts), the same location controls as the other apps, answered by Android's own location service and asked for only while the app is in use, and Macaulay Library media shown as a card that opens in the browser.
 
 ### Alerts (iPhone and iPad)
 
@@ -95,7 +99,7 @@ Statistics does its arithmetic beside the screen instead of on it. The whole der
 
 The two Default Files slots in Settings look at what is in a file before saving it. They used to check only that the name ended in .csv, so dropping MyEBirdData.csv into the ML Export slot stored it happily and the mistake surfaced later on Multimedia as an export that could not be turned into a species list, with nothing to say which file was wrong or which slot it belonged in. A file that is not the export for its slot is now refused on the spot, with a line under the row naming the slot it does belong in, and so is a file over the slot's size limit, the moment it is chosen and before it is read: the eBird backup's limit is 64 MB on the Mac, iPhone and iPad, 80 MB on Android, and 100 MB on Windows, the web and a Pi, and the Macaulay Library export's is 50 MB everywhere; in both cases whatever was already saved in that slot is left exactly as it was. The size named in each refusal is formatted from the same limit that enforces it, and each row keeps its empty alert region mounted before a refusal and replaces the message inside it on every attempt, so assistive technology receives a fresh announcement even when the same file is rejected twice. On the web and Raspberry Pi versions this also closes a straight untruth, since the server has always refused an upload over its limit and the app threw that answer away and reported the upload as saved. The desktop, iPhone, iPad and Android versions enforce the same refusal in the app itself.
 
-The Calendar's day details box, the Map Explorer's filters sidebar, the first-run welcome screen, and the in-app help overlay hold the keyboard in place through one shared focus trap that reacts to where focus actually moved rather than predicting the browser's tab order. Traps are ordered by activation, so when Search, Help, or another modal opens above a contained surface, the lower trap yields for both focus movement and Tab, then resumes as soon as the higher modal closes; the welcome screen can therefore contain the live app behind it without stealing focus back from Help or Search. The filters sidebar also stops holding the Tab key once a phone is turned sideways: rotating to landscape with it open turns it from a cover over the map into a column beside it, so containment stands down while the map and page are visible alongside.
+The Calendar's day details box, the Map Explorer's filters sidebar, the first-run setup flow, and the in-app help overlay hold the keyboard in place through one shared focus trap that reacts to where focus actually moved rather than predicting the browser's tab order. Traps are ordered by activation, so when Search, Help, or another modal opens above a contained surface, the lower trap yields for both focus movement and Tab, then resumes as soon as the higher modal closes; the setup flow can therefore contain the live app behind it without stealing focus back from Help or Search. The filters sidebar also stops holding the Tab key once a phone is turned sideways: rotating to landscape with it open turns it from a cover over the map into a column beside it, so containment stands down while the map and page are visible alongside.
 
 The sixth build in the bundle, shared control primitives, was declined at scoping for the second time with no code written.
 
@@ -1684,7 +1688,7 @@ A pure TypeScript port of `backend/formatters/weather.py` with a golden test sui
 
 ### In-App Help Documentation (complete -- May 2026)
 
-A full-screen documentation overlay that opens from the Help link in the app's footer, from Settings' Help & Documentation section, and from the first-run welcome screen. `docs/HELP.md` at the repo root is the single source of truth -- imported at build time via Vite's `?raw` loader and bundled as a string literal, making documentation always available offline with no runtime network call. The same file is rendered by GitHub at a predictable URL.
+A full-screen documentation overlay that opens from the Help link in the app's footer, from Settings' Help & Documentation section, and from the first-run setup flow. `docs/HELP.md` at the repo root is the single source of truth -- imported at build time via Vite's `?raw` loader and bundled as a string literal, making documentation always available offline with no runtime network call. The same file is rendered by GitHub at a predictable URL.
 
 **What it does:**
 - "Help & Documentation" section in Settings, the first one after API Keys, Default Files and (on the Mac, iPhone and iPad) iCloud Sync, with an "Open documentation" button

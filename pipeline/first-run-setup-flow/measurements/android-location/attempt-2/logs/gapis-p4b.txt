@@ -1,0 +1,10 @@
+Google APIs image (sr-api36-phone). Probe 4: Home with the dialog open, back to the app, then the next press (dialog again, allowed)
+reduced from a device log of 4245 lines
+
+starts of Android's permission activity: 2
+  12-06 21:53:39.431  permission activity started, from uid 10213
+  12-06 21:54:05.383  permission activity started, from uid 10213
+
+starts and ends of the app's own process: 0
+
+lines about the app or Android's permission controller matching rapidActivityLaunch, has died, FATAL EXCEPTION, ANR in, FORTIFY, Background activity launch blocked: 0

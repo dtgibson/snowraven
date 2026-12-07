@@ -1,0 +1,114 @@
+image Android/sdk_phone64_arm64/emu64a:16/BE2A.250530.026.D1/13818094:userdebug/test-keys; Current WebView package (name, version): (com.android.webview, 133.0.6943.137)
+== 1 flow: refusal
+LaunchState: COLD STEP 6 OF 7; top u0 com.dtgibson.snowraven/.MainActivity; requests so far 0
+  dialog: Allow SnowRaven to access this device’s location?|Precise|Approximate|WHILE USING THE APP|ONLY THIS TIME|DON’T ALLOW|
+  requests this press: 1; pid 6344 -> 6344; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=false ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: Location is off for SnowRaven.|Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|Every location control in SnowRaven asks Android again when you press it, so nothing more is needed here once location is allowed. Everything else in SnowRaven works without it: you can type coordinates or search for a place by name.|Waiting for Android to answer.|Location is off for SnowRaven. Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, the
+== 2 map: second refusal
+  seeded
+  dialog open
+  requests this press: 1; pid 6916 -> 6916; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=false ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== 3.1 map: press after the fixed refusal
+  requests this press: 1; pid 6916 -> 6916; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=false ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== 3.2 map: press after the fixed refusal
+  requests this press: 1; pid 6916 -> 6916; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=false ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== 3.3 map: press after the fixed refusal
+  requests this press: 1; pid 6916 -> 6916; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=false ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== 4 map: press after a relaunch, refusal fixed
+LaunchState: COLD 
+  requests this press: 1; pid 7505 -> 7505; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=false ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== 5 flow: the step with the refusal fixed
+LaunchState: COLD STEP 6 OF 7
+  requests this press: 1; pid 7793 -> 7793; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=false ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: Location is off for SnowRaven.|Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|Every location control in SnowRaven asks Android again when you press it, so nothing more is needed here once location is allowed. Everything else in SnowRaven works without it: you can type coordinates or search for a place by name.|Waiting for Android to answer.|Location is off for SnowRaven. Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, the
+== 6 flow: approximate, while using
+LaunchState: COLD STEP 6 OF 7; top u0 com.dtgibson.snowraven/.MainActivity; requests so far 0
+  requests this press: 1; pid 8246 -> 8246; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=true ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: Location is allowed.|When you use a location control, your coordinates stay on your device. They are sent outward only if you then run a search or a lookup with them.|Location is allowed.|
+== 7 map: approximate, while using
+  seeded
+LaunchState: COLD   requests this press: 1; pid 8859 -> 8859; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=true ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: 
+== 8 map: second press, approximate held
+  requests this press: 0; pid 8859 -> 8859; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=true ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: 
+== 9 flow: precise, while using
+LaunchState: COLD STEP 6 OF 7; top u0 com.dtgibson.snowraven/.MainActivity; requests so far 0
+  requests this press: 1; pid 9357 -> 9357; ACCESS_FINE_LOCATION: granted=true ACCESS_COARSE_LOCATION: granted=true ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: Location is allowed.|When you use a location control, your coordinates stay on your device. They are sent outward only if you then run a search or a lookup with them.|Location is allowed.|
+== 10 map: precise, while using
+  seeded
+LaunchState: COLD   requests this press: 1; pid 9981 -> 9981; ACCESS_FINE_LOCATION: granted=true ACCESS_COARSE_LOCATION: granted=true ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: 
+== 11 map: second press, precise held
+  requests this press: 0; pid 9981 -> 9981; ACCESS_FINE_LOCATION: granted=true ACCESS_COARSE_LOCATION: granted=true ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: 
+== 12 flow: only this time (precise)
+LaunchState: COLD STEP 6 OF 7; top u0 com.dtgibson.snowraven/.MainActivity; requests so far 0
+  requests this press: 1; pid 10482 -> 10482; ACCESS_FINE_LOCATION: granted=true ACCESS_COARSE_LOCATION: granted=true ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: Location is allowed.|When you use a location control, your coordinates stay on your device. They are sent outward only if you then run a search or a lookup with them.|Location is allowed.|
+== 13 map: only this time (approximate)
+  seeded
+LaunchState: COLD   requests this press: 1; pid 11105 -> 11105; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=true ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: 
+== 14 map: second press, only this time held
+  requests this press: 0; pid 11105 -> 11105; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=true ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: 
+== P1 second press about 0 s after refusing
+1796625045.923347688 1796625045.943838646 
+  new requests: 0 at 
+  text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== P1 second press about 0.4 s after refusing
+1796625079.902724704 1796625080.326659412 
+  new requests: 1 at 22:31:20.331 
+  Android asks again
+  after refusing it: new requests 1, pid 11993, top u0 com.dtgibson.snowraven/.MainActivity
+  text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== P1 second press about 1.2 s after refusing
+1796625123.669690808 1796625124.902643100 
+  new requests: 1 at 22:32:04.903 
+  Android asks again
+  after refusing it: new requests 1, pid 12423, top u0 com.dtgibson.snowraven/.MainActivity
+  text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== P2 three presses in 0.2 s, then allow precise
+  requests: 1 at 22:32:40.050 
+  end: requests 1; pid 12855 -> 12855; ACCESS_FINE_LOCATION: granted=true ACCESS_COARSE_LOCATION: granted=true ; top u0 com.dtgibson.snowraven/.MainActivity; text: 
+== P3 rotate while the dialog is open, then refuse (rotation as found: 1 0)
+  rotated: reqs 1, pid 13308, top u0 com.android.permissioncontroller/.permission.ui.GrantPermissionsActivity
+  landscape, refused: requests 1; pid 13308 -> 13308; top u0 com.dtgibson.snowraven/.MainActivity; text: Select a location to open its details on the map. Updates as you pan or zoom.|LOCATIONS|Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+  portrait again: requests 1; pid 13308; text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== P4 Home while the dialog is open, return
+  at home: reqs 1, pid 13764, top u0 com.android.launcher3/.uioverrides.QuickstepLauncher
+  returned: reqs 1, pid 13764, top u0 com.dtgibson.snowraven/.MainActivity
+  end: requests 1; pid 13764 -> 13764; ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=false ; text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== P4b the next press
+  requests this press: 1
+  Android asks again
+  refused: text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== P7 Back key on the dialog
+  after Back: requests 1; pid 14237 -> 14237; top u0 com.dtgibson.snowraven/.MainActivity; text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== P5 refuse twice, grant in Settings, come back, press
+  refused twice: reqs 2, pid 14566, ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=false 
+  in Settings: ACCESS_FINE_LOCATION: granted=true ACCESS_COARSE_LOCATION: granted=true  pid 14566
+  requests this press: 0; pid 14566 -> 14566; ACCESS_FINE_LOCATION: granted=true ACCESS_COARSE_LOCATION: granted=true ; top u0 com.dtgibson.snowraven/.MainActivity
+  text: 
+  pid across Settings: 14566 -> 14566
+== P6 revoke in Settings while the app is open, come back, press
+  after the revoke: ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=false  pid 14566 -> 
+12-06 22:36:52.578   660   745 I ActivityManager: Killing 14566:com.dtgibson.snowraven/u0a150 (adj 700): permissions revoked
+  back in the app: pid 15399, top u0 com.dtgibson.snowraven/.MainActivity
+  requests this press: 1
+  Android asks: Allow SnowRaven to access this device’s location?|Precise|Approximate|
+  end: reqs 1, pid 15399, ACCESS_FINE_LOCATION: granted=false ACCESS_COARSE_LOCATION: granted=false , text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+  one more press: requests 1; top u0 com.dtgibson.snowraven/.MainActivity; text: Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.|
+== file chooser
+  top: u0 com.android.documentsui/.picker.PickActivity
+cmp=com.dtgibson.snowraven/.MainActivity act=android.intent.action.GET_CONTENT typ=text/csv cmp=com.android.documentsui/.picker.PickActivity 
+  after Back: top u0 com.dtgibson.snowraven/.MainActivity, pid 15820
+== crash buffer lines: 0
+SUITE-DONE

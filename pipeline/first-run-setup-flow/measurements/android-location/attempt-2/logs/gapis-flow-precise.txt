@@ -1,0 +1,10 @@
+Google APIs image (sr-api36-phone). Flow, location step: Precise, While using the app
+reduced from a device log of 7975 lines
+
+starts of Android's permission activity: 1
+  12-06 21:42:57.734  permission activity started, from uid 10213
+
+starts and ends of the app's own process: 1
+  12-06 21:42:20.063 666 723 I ActivityManager: Start proc 6938:com.dtgibson.snowraven/u0a213 for next-top-activity {com.dtgibson.snowraven/com.dtgibson.snowraven.MainActivity}
+
+lines about the app or Android's permission controller matching rapidActivityLaunch, has died, FATAL EXCEPTION, ANR in, FORTIFY, Background activity launch blocked: 0

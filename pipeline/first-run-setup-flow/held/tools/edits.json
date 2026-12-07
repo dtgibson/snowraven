@@ -1,0 +1,145 @@
+{
+  "P1": {
+    "edits": [
+      {
+        "file": "PRIVACY_POLICY.md",
+        "old": "for your current coordinates, with your permission. Pressing the Weather tab's",
+        "new": "for your current coordinates, with your permission. Setup, which opens when you first start SnowRaven and can be run again from Settings, can ask as well: saying yes to its location step asks for the permission only, and on the Mac, Windows, and Android apps and in a browser it makes the same request as those controls, so your device finds your position once, and SnowRaven does not save, show, or send it. Pressing the Weather tab's"
+      },
+      {
+        "file": "website/privacy.html",
+        "old": "for your current coordinates, with your permission. Pressing the Weather tab's",
+        "new": "for your current coordinates, with your permission. Setup, which opens when you first start SnowRaven and can be run again from Settings, can ask as well: saying yes to its location step asks for the permission only, and on the Mac, Windows, and Android apps and in a browser it makes the same request as those controls, so your device finds your position once, and SnowRaven does not save, show, or send it. Pressing the Weather tab's"
+      }
+    ],
+    "files": [
+      {
+        "path": "frontend/src/lib/privacySetupLocation1084PublishedClaims.test.ts",
+        "src": "tools/guards/privacySetupLocation1084PublishedClaims.test.ts"
+      }
+    ],
+    "requires_flip": true
+  },
+  "P2": {
+    "edits": [
+      {
+        "file": "PRIVACY_POLICY.md",
+        "old": "(for example when you tap \"Use my location\", use the \"Current\" lookup, or press \"Plan\" with no place chosen)",
+        "new": "(for example when you tap \"Use my location\", use the \"Current\" lookup, press \"Plan\" with no place chosen, or say yes to location in setup)"
+      },
+      {
+        "file": "website/privacy.html",
+        "old": "(for example when you tap \"Use my location\", use the \"Current\" lookup, or press \"Plan\" with no place chosen)",
+        "new": "(for example when you tap \"Use my location\", use the \"Current\" lookup, press \"Plan\" with no place chosen, or say yes to location in setup)"
+      },
+      {
+        "file": "frontend/src/lib/statementsPublishedClaims.test.ts",
+        "old": "    expect(s).toContain(`(for example when you tap \"Use my location\", use the \"Current\" lookup, or press \"${PLAN_COPY.entryLabel}\" with no place chosen) iOS shows the system location permission prompt`)",
+        "new": "    expect(s).toContain(`(for example when you tap \"Use my location\", use the \"Current\" lookup, press \"${PLAN_COPY.entryLabel}\" with no place chosen, or say yes to location in setup) iOS shows the system location permission prompt`)"
+      }
+    ],
+    "files": [
+      {
+        "path": "frontend/src/lib/privacyIosFirstAsk1084PublishedClaims.test.ts",
+        "src": "tools/guards/privacyIosFirstAsk1084PublishedClaims.test.ts"
+      }
+    ]
+  },
+  "P3": {
+    "edits": [
+      {
+        "file": "PRIVACY_POLICY.md",
+        "old": "If you turn on Alerts in Settings (off until you do)",
+        "new": "If you turn on Alerts in Settings or in setup (off until you do)"
+      },
+      {
+        "file": "website/privacy.html",
+        "old": "If you turn on Alerts in Settings (off until you do)",
+        "new": "If you turn on Alerts in Settings or in setup (off until you do)"
+      }
+    ],
+    "files": [
+      {
+        "path": "frontend/src/lib/privacyAlertsSetup1084PublishedClaims.test.ts",
+        "src": "tools/guards/privacyAlertsSetup1084PublishedClaims.test.ts"
+      }
+    ]
+  },
+  "P4": {
+    "edits": [
+      {
+        "file": "PRIVACY_POLICY.md",
+        "old": "This is off until you turn it on in Settings, and it is",
+        "new": "This is off until you turn it on in Settings or in setup, and it is"
+      },
+      {
+        "file": "website/privacy.html",
+        "old": "This is off until you turn it on in Settings, and it is",
+        "new": "This is off until you turn it on in Settings or in setup, and it is"
+      }
+    ],
+    "files": [
+      {
+        "path": "frontend/src/lib/privacyICloudSetup1084PublishedClaims.test.ts",
+        "src": "tools/guards/privacyICloudSetup1084PublishedClaims.test.ts"
+      }
+    ]
+  },
+  "date": {
+    "edits": [
+      {
+        "file": "PRIVACY_POLICY.md",
+        "old": "**Effective date:** December 1, 2026",
+        "new": "**Effective date:** December 7, 2026"
+      },
+      {
+        "file": "website/privacy.html",
+        "old": "<strong>Effective date:</strong> December 1, 2026</p>",
+        "new": "<strong>Effective date:</strong> December 7, 2026</p>"
+      }
+    ],
+    "files": [
+      {
+        "path": "frontend/src/lib/privacyDate1084PublishedClaims.test.ts",
+        "src": "tools/guards/privacyDate1084PublishedClaims.test.ts"
+      }
+    ]
+  },
+  "P5": {
+    "edits": [
+      {
+        "file": "appstore/REVIEW_NOTES.md",
+        "old": "2. In SnowRaven's Settings, under Default Files, choose \"Import file...\" for\n   the eBird backup and pick snowraven-demo-ebird-backup.csv. Repeat for the\n   ML export with snowraven-demo-ml-export.csv.\n",
+        "new": "2. Open SnowRaven. A fresh install opens on setup. On its eBird backup step,\n   choose \"Import file...\" and pick snowraven-demo-ebird-backup.csv; on the\n   Macaulay Library export step, do the same with\n   snowraven-demo-ml-export.csv. Then choose \"Skip setup\", which keeps both\n   files. (If setup was skipped first, import the two files in SnowRaven's\n   Settings, under Default Files, with \"Import file...\" for each.)\n"
+      }
+    ],
+    "files": [
+      {
+        "path": "frontend/src/lib/reviewNotesSetup1084PublishedClaims.test.ts",
+        "src": "tools/guards/reviewNotesSetup1084PublishedClaims.test.ts"
+      }
+    ]
+  },
+  "P7": {
+    "edits": [],
+    "files": [
+      {
+        "path": "fastlane/metadata/android/en-US/changelogs/10000841.txt",
+        "src": "tools/changelogs/10000841.txt"
+      },
+      {
+        "path": "fastlane/metadata/android/en-US/changelogs/10000842.txt",
+        "src": "tools/changelogs/10000842.txt"
+      },
+      {
+        "path": "fastlane/metadata/android/en-US/changelogs/10000844.txt",
+        "src": "tools/changelogs/10000844.txt"
+      },
+      {
+        "path": "frontend/src/lib/setupGuideWhatsNew1084PublishedClaims.test.ts",
+        "src": "tools/guards/setupGuideWhatsNew1084PublishedClaims.test.ts"
+      }
+    ],
+    "requires_version_code": 1000084
+  }
+}

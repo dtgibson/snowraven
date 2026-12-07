@@ -1,0 +1,16 @@
+P6: the App Store What's New for 1.0.84 (written into App Store Connect, not into the repository)
+
+One short sentence giving the gist. Alternative B names location on Android (FR-90).
+
+CHOSEN (relayed by the coordinator on December 7, 2026): A for the App Store, B for F-Droid.
+P7's three files and its guard now hold B; App Store Connect takes A when the 1.0.84 record is made.
+
+BEFORE
+
+(the 1.0.83 record's What's New, read in App Store Connect when the 1.0.84 record is made)
+
+AFTER
+
+A (proposed):  SnowRaven now opens with a setup guide that walks you through your files, API keys, and location, and you can run it again from Settings.
+
+B (alternative): SnowRaven now opens with a setup guide that walks you through your files, API keys, and location, and the Android app can now use your location.

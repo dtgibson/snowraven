@@ -1,0 +1,55 @@
+P8: the privacy policy's Android paragraph ("Your Location", the last paragraph)
+Applies to PRIVACY_POLICY.md and website/privacy.html, kept identical (the page writes each arrow as &rarr;).
+Guard in the same patch: frontend/src/lib/androidPolicyPublishedClaims.test.ts.
+
+BEFORE
+
+On Android, SnowRaven never asks for your location and requests no location permission. The Android app has none of the location controls described above, and pressing "Plan" with no place chosen leaves the place empty for you to search or tap. You choose a place by typing its coordinates or searching for it by name.
+
+AFTER
+
+On Android, the first time you use a location control, press "Plan" with no place chosen, or say yes to location in setup, Android shows its own location permission prompt, and you answer there. On recent versions of Android that prompt also lets you choose approximate location, or allow it only this time. SnowRaven asks for your location only while you are using the app, and requests no background location permission. Your position comes from Android's own location service, asked through the Android System WebView, the system component that draws the app's screens. The app itself contains no location library and no Google Play services code. You can change your answer at any time in Settings → Apps → SnowRaven → Permissions → Location.
+
+NOTES
+
+- The wording is version-neutral: the app installs from Android 8.0, and the
+  choice of approximate location or "only this time" exists only on recent
+  versions, so the paragraph says Android asks and that recent versions offer
+  those choices; it promises no specific choice.
+- The fourth sentence (where the position comes from), reworded after QA on
+  2026-12-06 and checked against the build and the re-measurement:
+  - The earlier draft said the position "is found by the Android System
+    WebView". The re-measurement shows the WebView finds nothing: it asks
+    Android's own location service from inside the app's process, and
+    whatever serves that service on the device finds the position. The new
+    wording says that.
+  - The re-measurement is taken: pipeline/first-run-setup-flow/measurements/
+    android-location/ (README.md and readings/), API 36 emulators, the Google
+    APIs and AOSP images, WebView 133. In all four readings (idle, the map with
+    no request, a fix, granted with nothing sent) the only Google name from the
+    app's own process was content-autofill.googleapis.com, which the readings
+    without any location request show too; asking for a position added no
+    name; no app-owned connection lacked a name and none lacked a process. The
+    stop rule did not fire.
+  - Against the build: the release dependency tree and the signed APK hold no
+    location library and nothing from Google Play services (QA-95, QA-97), and
+    the guard row in this patch asserts the app module's dependencies.
+  - The Tester's point, kept in the wording: on a device with Google Play
+    services, Android's own location service is served by Play services (the
+    device's copy, in its own process; on the Google APIs image it opened no
+    connection in readings 3 and 4). "The app itself contains no ... Google
+    Play services code" says what SnowRaven adds and does not say that service
+    plays no part, which the earlier "SnowRaven adds no ... Google Play
+    services" could be read to say.
+- "you answer there", read again after the fix to the refusal loop (QA-99,
+  decisions.md): on the emulator a refusal now brings exactly one Android
+  prompt, an approximate grant one prompt and then a position, or the timeout
+  sentence when Android has no position to give (QA's attempt 2: three of ten
+  map presses on the Google APIs image, none of five on AOSP; decisions.md,
+  D-46), and a refusal Android has fixed answers a later press with no prompt.
+  The prompt the paragraph names is the one prompt there is, so the sentence
+  holds for a refusal and for approximate location as well as for precise
+  location. The paragraph promises no position, so the timeout does not touch
+  it.
+- It describes SnowRaven's own behavior only and names no provider beyond the
+  system component that finds the position.

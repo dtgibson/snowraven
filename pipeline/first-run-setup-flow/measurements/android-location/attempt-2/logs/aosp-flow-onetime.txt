@@ -1,0 +1,10 @@
+AOSP image (sr-api36-aosp). Flow, location step: Precise, Only this time
+reduced from a device log of 6630 lines
+
+starts of Android's permission activity: 1
+  12-06 22:28:41.730  permission activity started, from uid 10150
+
+starts and ends of the app's own process: 1
+  12-06 22:27:58.265 660 719 I ActivityManager: Start proc 10482:com.dtgibson.snowraven/u0a150 for next-top-activity {com.dtgibson.snowraven/com.dtgibson.snowraven.MainActivity}
+
+lines about the app or Android's permission controller matching rapidActivityLaunch, has died, FATAL EXCEPTION, ANR in, FORTIFY, Background activity launch blocked: 0

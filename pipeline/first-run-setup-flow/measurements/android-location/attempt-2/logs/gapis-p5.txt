@@ -1,0 +1,10 @@
+Google APIs image (sr-api36-phone). Probe 5: refused twice, allowed in Android's Settings, back to the app, one press
+reduced from a device log of 6800 lines
+
+starts of Android's permission activity: 2
+  12-06 21:55:39.369  permission activity started, from uid 10213
+  12-06 21:55:50.522  permission activity started, from uid 10213
+
+starts and ends of the app's own process: 0
+
+lines about the app or Android's permission controller matching rapidActivityLaunch, has died, FATAL EXCEPTION, ANR in, FORTIFY, Background activity launch blocked: 0

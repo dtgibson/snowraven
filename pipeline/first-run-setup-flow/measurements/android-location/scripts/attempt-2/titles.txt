@@ -1,0 +1,27 @@
+flow-refusal-1|Flow, location step: a refusal on a fresh install
+map-refusal-2-and-fixed|Map Explorer button: the second refusal, then three presses with the refusal fixed by Android
+map-fixed-after-relaunch|Map Explorer button: one press after a relaunch, refusal fixed
+flow-fixed-refusal|Flow, location step on a first-run launch with the refusal still fixed: one yes
+flow-approx|Flow, location step: Approximate, While using the app
+map-approx|Map Explorer button: Approximate, While using the app, then a second press
+flow-precise|Flow, location step: Precise, While using the app
+map-precise|Map Explorer button: Precise, While using the app, then a second press
+flow-onetime|Flow, location step: Precise, Only this time
+map-onetime|Map Explorer button: Approximate, Only this time, then a second press
+p1-delay-0|Probe 1: the button pressed again about 0.1 s after refusing
+p1-delay-0.4|Probe 1: the button pressed again about 0.4 s after refusing, and the second dialog refused
+p1-delay-1.2|Probe 1: the button pressed again about 1.2 s after refusing, and the second dialog refused
+p2-allow|Probe 2: three presses within 0.2 s, then Precise and While using the app
+p2-refuse|Probe 2: three presses within 0.2 s, the third landing on the dialog
+p2-two|Probe 2: two presses within 0.1 s, then Don't allow
+p2|Probe 2: three presses within 0.2 s
+p3-refuse|Probe 3: rotated to landscape with the dialog open, refused there, rotated back
+p3-approx|Probe 3: rotated to landscape with the dialog open, Approximate and While using the app, rotated back
+p3|Probe 3: rotated to landscape with the dialog open, refused there, rotated back
+p4-home|Probe 4: Home with the dialog open, then back to the app
+p4b|Probe 4: Home with the dialog open, back to the app, then the next press (dialog again, allowed)
+p4|Probe 4: Home with the dialog open, back to the app, then the next press
+p7-back|Probe 7: the Back key on the dialog, then the next press (dialog again, refused)
+p7|Probe 7: the Back key on the dialog
+p5|Probe 5: refused twice, allowed in Android's Settings, back to the app, one press
+p6|Probe 6: refused in Android's Settings with the app open, back to the app, two presses

@@ -1,0 +1,31 @@
+      target service=1000/com.android.location.fused/.FusedLocationService@0
+    12-06 19:14:19.462: fused provider +registration 10152/com.dtgibson.snowraven/A9B1E7AA -> Request[@0 BALANCED, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:14:19.465: fused provider request = ProviderRequest[@0, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:14:19.465: fused provider -registration 10152/com.dtgibson.snowraven/A9B1E7AA
+    12-06 19:14:19.466: fused provider +registration 10152/com.dtgibson.snowraven/A9B1E7AA -> Request[@0 HIGH_ACCURACY, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:14:19.471: fused provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:14:19.471: fused provider -registration 10152/com.dtgibson.snowraven/A9B1E7AA
+    12-06 19:14:19.471: fused provider +registration 10152/com.dtgibson.snowraven/A9B1E7AA -> Request[@0 HIGH_ACCURACY, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:14:19.475: fused provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:14:19.478: gps provider +registration 1000/com.android.location.fused/3B74EDA1 -> Request[@0 BALANCED, hiddenFromAppOps, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:14:19.481: gps provider request = ProviderRequest[@0, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:14:19.481: gps provider +registration 1000/com.android.location.fused/3B74EDA1 -> Request[@0 HIGH_ACCURACY, hiddenFromAppOps, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:14:19.485: gps provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:14:19.485: gps provider +registration 1000/com.android.location.fused/3B74EDA1 -> Request[@0 HIGH_ACCURACY, hiddenFromAppOps, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:14:19.496: gps provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:14:23.805: fused provider -registration 10152/com.dtgibson.snowraven/A9B1E7AA
+    12-06 19:16:02.081: fused provider +registration 10152/com.dtgibson.snowraven/A9B1E7AA -> Request[@0 BALANCED, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:16:02.082: fused provider request = ProviderRequest[@0, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:16:02.082: fused provider -registration 10152/com.dtgibson.snowraven/A9B1E7AA
+    12-06 19:16:02.082: fused provider +registration 10152/com.dtgibson.snowraven/A9B1E7AA -> Request[@0 HIGH_ACCURACY, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:16:02.082: gps provider +registration 1000/com.android.location.fused/3B74EDA1 -> Request[@0 BALANCED, hiddenFromAppOps, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:16:02.083: fused provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:16:02.083: fused provider -registration 10152/com.dtgibson.snowraven/A9B1E7AA
+    12-06 19:16:02.083: gps provider request = ProviderRequest[@0, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:16:02.083: gps provider +registration 1000/com.android.location.fused/3B74EDA1 -> Request[@0 HIGH_ACCURACY, hiddenFromAppOps, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:16:02.083: fused provider +registration 10152/com.dtgibson.snowraven/A9B1E7AA -> Request[@0 HIGH_ACCURACY, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:16:02.084: gps provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:16:02.084: fused provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:16:02.084: gps provider +registration 1000/com.android.location.fused/3B74EDA1 -> Request[@0 HIGH_ACCURACY, hiddenFromAppOps, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:16:02.086: gps provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10152 com.dtgibson.snowraven}]
+    12-06 19:16:12.125: fused provider -registration 10152/com.dtgibson.snowraven/A9B1E7AA

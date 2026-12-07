@@ -1,0 +1,10 @@
+AOSP image (sr-api36-aosp). Probe 5: refused twice, allowed in Android's Settings, back to the app, one press
+reduced from a device log of 7183 lines
+
+starts of Android's permission activity: 2
+  12-06 22:35:34.761  permission activity started, from uid 10150
+  12-06 22:35:50.311  permission activity started, from uid 10150
+
+starts and ends of the app's own process: 0
+
+lines about the app or Android's permission controller matching rapidActivityLaunch, has died, FATAL EXCEPTION, ANR in, FORTIFY, Background activity launch blocked: 0

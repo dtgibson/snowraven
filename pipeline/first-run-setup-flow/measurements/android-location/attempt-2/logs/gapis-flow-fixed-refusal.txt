@@ -1,0 +1,24 @@
+Google APIs image (sr-api36-phone). Flow, location step on a first-run launch with the refusal still fixed: one yes
+reduced from a device log of 24376 lines
+
+starts of Android's permission activity: 7
+  12-06 21:37:03.358  permission activity started, from uid 10213
+  12-06 21:38:04.713  permission activity started, from uid 10213
+  12-06 21:38:23.050  permission activity started, from uid 10213
+  12-06 21:38:32.073  permission activity started, from uid 10213
+  12-06 21:38:41.203  permission activity started, from uid 10213
+  12-06 21:39:25.915  permission activity started, from uid 10213
+  12-06 21:40:05.847  permission activity started, from uid 10213
+
+starts and ends of the app's own process: 7
+  12-06 21:36:02.348 666 723 I ActivityManager: Start proc 3981:com.dtgibson.snowraven/u0a213 for next-top-activity {com.dtgibson.snowraven/com.dtgibson.snowraven.MainActivity}
+  12-06 21:37:41.657 666 1764 I ActivityManager: Killing 3981:com.dtgibson.snowraven/u0a213 (adj 0): stop com.dtgibson.snowraven due to from pid 4605  [the rig's own force-stop or data clear]
+  12-06 21:37:42.427 666 723 I ActivityManager: Start proc 4639:com.dtgibson.snowraven/u0a213 for next-top-activity {com.dtgibson.snowraven/com.dtgibson.snowraven.MainActivity}
+  12-06 21:39:07.925 666 1978 I ActivityManager: Killing 4639:com.dtgibson.snowraven/u0a213 (adj 0): stop com.dtgibson.snowraven due to from pid 5183  [the rig's own force-stop or data clear]
+  12-06 21:39:09.143 666 723 I ActivityManager: Start proc 5194:com.dtgibson.snowraven/u0a213 for next-top-activity {com.dtgibson.snowraven/com.dtgibson.snowraven.MainActivity}
+  12-06 21:39:33.873 666 695 I ActivityManager: Killing 5194:com.dtgibson.snowraven/u0a213 (adj 0): stop com.dtgibson.snowraven due to from pid 5403  [the rig's own force-stop or data clear]
+  12-06 21:39:34.494 666 723 I ActivityManager: Start proc 5417:com.dtgibson.snowraven/u0a213 for next-top-activity {com.dtgibson.snowraven/com.dtgibson.snowraven.MainActivity}
+
+lines about the app or Android's permission controller matching rapidActivityLaunch, has died, FATAL EXCEPTION, ANR in, FORTIFY, Background activity launch blocked: 0
+
+unrelated cached processes Android ended in the same log (named, not counted): com.android.externalstorage, com.google.android.apps.docs

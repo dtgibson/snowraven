@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SnowRaven setup flow: design direction 1</title>
+<script>
+  /* One file, two roles. Opened plainly it is the review page; it then loads
+     itself with ?frame=1 inside the device frame, where it is the app. A real
+     frame gives real viewport queries, real rem text scaling and real fixed
+     positioning, which a div pretending to be a phone cannot. */
+  var IS_FRAME = new URLSearchParams(location.search).has('frame');
+  document.documentElement.className = IS_FRAME ? 'is-app' : 'is-review';
+</script>
+<style>
+/* ───────────────────────── Shared reset ───────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+button { font: inherit; color: inherit; margin: 0; }
+h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+svg { display: block; flex: none; }
+.is-review #app { display: none; }
+.is-app #review { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* ═════════════════════ REVIEW PAGE (not the product) ═════════════════════
+   Slate and amber, monospace labels: deliberately nothing like SnowRaven. */
+.is-review body { background: #dfe3ea; color: #1b2130; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; line-height: 1.4; }
+.rv-bar { background: #161b26; color: #d9e0ee; padding: 12px 16px 14px; border-bottom: 3px solid #f1c453; }
+.rv-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 10px; }
+.rv-title { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; color: #f4f6fb; }
+.rv-sub { color: #8e9ab3; }
+.rv-group { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 9px 0 0; margin-top: 9px; border-top: 1px solid #2a3346; }
+.rv-group-title { flex: 0 0 100%; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #f1c453; }
+.rv-ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rv-ctl[hidden] { display: none; }
+.rv-label { color: #8e9ab3; font-size: 10.5px; }
+.rv-seg { display: flex; flex-wrap: wrap; gap: 3px; }
+.rv-opt { appearance: none; border: 1px solid #323c52; background: #222a3a; color: #d9e0ee; border-radius: 4px; padding: 5px 9px; min-height: 28px; cursor: pointer; text-align: left; transition: background-color 0.12s ease-out, border-color 0.12s ease-out; }
+.rv-opt[aria-pressed="true"] { background: #f1c453; border-color: #f1c453; color: #1a1408; font-weight: 700; }
+.rv-opt:focus-visible, .rv-restart:focus-visible { outline: 2px solid #f4f6fb; outline-offset: 2px; }
+.rv-default { font-weight: 400; opacity: 0.75; margin-left: 5px; }
+.rv-restart { appearance: none; align-self: flex-end; border: 1px solid #f1c453; background: none; color: #f1c453; border-radius: 4px; padding: 5px 10px; min-height: 28px; cursor: pointer; }
+@media (hover: hover) {
+  .rv-opt:not([aria-pressed="true"]):hover { background: #2c3650; border-color: #46526e; }
+  .rv-restart:hover { background: #2a2413; }
+}
+@media (pointer: coarse) { .rv-opt, .rv-restart { min-height: 40px; padding: 8px 11px; } }
+.rv-stage { overflow: auto; padding: 22px 16px 40px; background-image: radial-gradient(#c5cbd6 1px, transparent 1px); background-size: 14px 14px; }
+.rv-device { margin: 0 auto; width: max-content; background: #1d2331; border-radius: 14px; padding: 8px; box-shadow: 0 10px 30px rgba(27,33,48,0.22), 0 2px 6px rgba(27,33,48,0.18); }
+.rv-device[data-kind="phone"] { border-radius: 34px; padding: 10px; }
+.rv-device[data-kind="tablet"] { border-radius: 22px; padding: 12px; }
+.rv-chrome { display: none; align-items: center; gap: 6px; height: 26px; padding: 0 8px 6px; color: #8e9ab3; font-size: 11px; }
+.rv-device[data-kind="desktop"] .rv-chrome { display: flex; }
+.rv-dot { width: 9px; height: 9px; border-radius: 50%; background: #3a4560; }
+.rv-chrome span:last-child { margin-left: 8px; }
+.rv-frame { display: block; border: 0; background: #f9fafb; border-radius: 6px; }
+.rv-device[data-kind="phone"] .rv-frame { border-radius: 24px; }
+.rv-device[data-kind="tablet"] .rv-frame { border-radius: 10px; }
+.rv-caption { text-align: center; color: #56607a; margin: 12px 0 0; }
+@media (prefers-reduced-motion: reduce) { .rv-opt { transition: none; } }
+
+/* ═══════════════════════════ THE APP ═══════════════════════════
+   Token values are the real ones from frontend/src/globals.css, both themes. */
+.is-app {
+  --sr-bg: #F9FAFB; --sr-surface: #FFFFFF; --sr-surface-subtle: #F4F4F5; --sr-surface-faint: #FAFAFA;
+  --sr-text: #0F1117; --sr-text-muted: #6B6B74; --sr-text-gray: #676D7B; --sr-text-disabled: #A1A1AA;
+  --sr-border: #E4E4E7; --sr-border-subtle: #F4F4F5; --sr-border-medium: #C4C4CE; --sr-border-input: #8A8A91;
+  --sr-accent: #277448; --sr-accent-strong: #1A5C38; --sr-accent-bg: #E8F5EE; --sr-accent-bg-hover: #F0FAF4;
+  --sr-accent-border: rgba(39,116,72,0.25); --sr-on-accent: #FFFFFF;
+  --sr-error: #D31F1F; --sr-error-bg: #FEF2F2; --sr-error-border: #FECACA;
+  --sr-warning: #92400E; --sr-warning-bg: #FFFBEB; --sr-warning-subtle: #FDE68A;
+  --sr-card-shadow: 0 1px 4px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+  --sr-scrim: rgba(15,17,23,0.36);
+  --sr-focus-halo: rgba(45,134,83,0.12);
+  --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --inset-top: 0px; --inset-bottom: 0px; --inset-left: 0px; --inset-right: 0px;
+}
+.is-app[data-theme="dark"] {
+  --sr-bg: #09090B; --sr-surface: #18181B; --sr-surface-subtle: #27272A; --sr-surface-faint: #1C1C1F;
+  --sr-text: #F4F4F5; --sr-text-muted: #A1A1AA; --sr-text-gray: #8F8F97; --sr-text-disabled: #52525B;
+  --sr-border: #27272A; --sr-border-subtle: #1F1F23; --sr-border-medium: #3F3F46; --sr-border-input: #707078;
+  --sr-accent: #34D399; --sr-accent-strong: #34D399; --sr-accent-bg: #052E16; --sr-accent-bg-hover: #064E3B;
+  --sr-accent-border: rgba(52,211,153,0.2); --sr-on-accent: #052E16;
+  --sr-error: #F87171; --sr-error-bg: #1C0505; --sr-error-border: #7F1D1D;
+  --sr-warning: #FDE68A; --sr-warning-bg: #1C1002; --sr-warning-subtle: #78350F;
+  --sr-card-shadow: 0 1px 4px rgba(0,0,0,0.4), 0 4px 16px rgba(0,0,0,0.25);
+  --sr-scrim: rgba(9,9,11,0.6);
+}
+.is-app { background: var(--sr-bg); }
+.is-app body { font-family: var(--font-sans); font-size: 1rem; line-height: 1.5; color: var(--sr-text); background: var(--sr-bg); -webkit-font-smoothing: antialiased; }
+
+/* The app's global focus ring, as shipped. */
+.is-app button:focus-visible, .is-app a:focus-visible, .is-app [tabindex]:focus-visible {
+  outline: 3px solid var(--sr-accent); outline-offset: 3px; box-shadow: 0 0 0 6px var(--sr-focus-halo);
+}
+.is-app input:focus-visible { outline: 2px solid var(--sr-accent); outline-offset: 0; border-color: var(--sr-accent); box-shadow: 0 0 0 4px var(--sr-focus-halo); }
+
+/* ── The app beneath (context only, inert in this mockup) ── */
+.sr-shell { position: fixed; inset: 0; display: flex; flex-direction: column; container-type: inline-size; container-name: sr-shell; padding-top: var(--inset-top); }
+.sr-hdr { flex: none; display: flex; align-items: center; gap: 9px; padding: 10px calc(18px + var(--inset-right)) 10px calc(18px + var(--inset-left)); border-bottom: 1px solid var(--sr-border); background: var(--sr-surface); }
+.sr-hdr .sr-wordmark { font-size: 1.1875rem; }
+.sr-wordmark { font-weight: 700; letter-spacing: -0.02em; }
+.sr-wordmark span, .sr-raven { color: var(--sr-accent); }
+.sr-shell-body { flex: 1; min-height: 0; display: flex; }
+.sr-nav { display: none; flex: none; width: 13rem; padding: 12px 10px; border-right: 1px solid var(--sr-border); background: var(--sr-surface); overflow: hidden; }
+.sr-nav li { padding: 7px 10px; border-radius: 7px; font-size: 0.8125rem; color: var(--sr-text-muted); }
+.sr-nav li.is-active { background: var(--sr-accent-bg); color: var(--sr-accent); font-weight: 600; }
+.sr-nav li.is-last { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--sr-border-subtle); border-radius: 0 0 7px 7px; }
+.sr-main { flex: 1; min-width: 0; overflow-y: auto; padding: 22px calc(20px + var(--inset-right)) 28px calc(20px + var(--inset-left)); }
+.sr-main:focus { outline: none; }
+.sr-page { max-width: 46rem; margin-inline: auto; }
+.sr-navbar { flex: none; display: flex; border-top: 1px solid var(--sr-border); background: var(--sr-surface); padding-bottom: var(--inset-bottom); padding-inline: var(--inset-left) var(--inset-right); }
+.sr-navbar span { flex: 1; min-width: 0; padding: 9px 2px; text-align: center; font-size: 0.6875rem; color: var(--sr-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-navbar span.is-active { color: var(--sr-accent); font-weight: 600; }
+@container sr-shell (min-width: 60em) { .sr-nav { display: block; } .sr-navbar { display: none; } }
+
+.sr-page-title { font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 16px; }
+.sr-section { margin-top: 24px; }
+.sr-section-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.sr-section-head span { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--sr-text-muted); }
+.sr-section-head::after { content: ''; flex: 1; height: 1px; background: var(--sr-border); }
+.sr-card { border: 1px solid var(--sr-border); border-radius: 10px; background: var(--sr-surface); overflow: hidden; }
+.sr-card-pad { padding: 14px 16px; }
+.sr-card-text { font-size: 0.75rem; color: var(--sr-text-muted); line-height: 1.5; margin-bottom: 12px; }
+.sr-card--tail { border-top: 0; border-radius: 0 0 10px 10px; -webkit-mask-image: linear-gradient(transparent, #0F1117 70%); mask-image: linear-gradient(transparent, #0F1117 70%); }
+.sr-btn-quiet {
+  appearance: none; min-height: 2rem; padding: 0.3rem 0.75rem; border: 1.5px solid var(--sr-border); background: var(--sr-surface); color: var(--sr-text);
+  border-radius: 6px; font-size: 0.75rem; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-align: center;
+  transition: border-color 0.12s ease-out, background-color 0.12s ease-out, color 0.12s ease-out, opacity 0.12s ease-out;
+}
+.sr-btn-quiet[disabled] { background: var(--sr-surface-subtle); color: var(--sr-text-disabled); cursor: not-allowed; }
+.sr-btn-quiet[aria-busy="true"] { opacity: 0.65; cursor: progress; }
+
+/* Mockup annotations inside the frame: dashed, labeled, never product. */
+.mock-note { margin-top: 18px; border: 1.5px dashed var(--sr-border-input); border-radius: 8px; padding: 12px 14px; font-size: 0.8125rem; color: var(--sr-text-muted); line-height: 1.5; }
+.mock-note strong { display: block; font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sr-text); margin-bottom: 4px; }
+.mock-note .mock-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* ── The setup flow ── */
+.sr-setup-panel {
+  position: fixed; inset: 0; z-index: 1200; display: flex; flex-direction: column;
+  background: var(--sr-bg); color: var(--sr-text); font-family: var(--font-sans);
+  container-type: inline-size; container-name: sr-setup;
+}
+/* The band: the host draws it, outside everything lazy. It never scrolls. In the
+   build its top and side padding are the .sr-ios-app / .sr-android-app twins. */
+.sr-setup-band {
+  flex: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 12px;
+  padding: calc(10px + var(--inset-top)) calc(20px + var(--inset-right)) 10px calc(20px + var(--inset-left));
+  border-bottom: 1px solid var(--sr-border); background: var(--sr-bg);
+}
+/* The brand gives way before the two controls do, whatever the face, text size or
+   inset: it takes only the room the controls leave, and a mark that does not fit
+   wraps to a second line this box does not show. The empty first item is what
+   lets the glyph itself wrap. Nothing here depends on a measured width. */
+.sr-setup-brand { flex: 1 1 0; min-width: 0; height: 2rem; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; }
+.sr-setup-brand::before { content: ''; width: 0; height: 2rem; }
+.sr-setup-brand .sr-wordmark { margin-left: 8px; line-height: 2rem; white-space: nowrap; }
+.sr-setup-brand .sr-wordmark { font-size: 1.0625rem; }
+.sr-setup-brand .sr-raven { width: clamp(22px, 1.375rem, 32px); height: clamp(22px, 1.375rem, 32px); }
+.sr-hdr .sr-raven { width: 1.625rem; height: 1.625rem; }
+.sr-setup-band-actions { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
+.sr-setup-doc {
+  appearance: none; border: 0; background: none; color: var(--sr-accent); cursor: pointer; border-radius: 6px;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 2rem; padding: 0.3rem 0.5rem; font-size: 0.8125rem; font-weight: 500;
+  transition: background-color 0.12s ease-out;
+}
+.sr-setup-skip { font-size: 0.8125rem; border-color: var(--sr-border-medium); }
+
+/* The scroller: the only scrolling box. Start-aligned on purpose; a short step
+   is centered by the layout's auto block margins, which collapse to zero when
+   the step is taller than the window, so the top is always reachable. */
+.sr-setup-scroller { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
+.sr-setup-layout {
+  margin-block: auto; margin-inline: auto; width: 100%; max-width: 36rem;
+  padding: 26px calc(20px + var(--inset-right)) calc(32px + var(--inset-bottom)) calc(20px + var(--inset-left));
+}
+.sr-setup-rail { display: none; }
+@container sr-setup (min-width: 56em) {
+  .sr-setup-layout { max-width: 60rem; display: grid; grid-template-columns: 14.5rem minmax(0, 36rem); column-gap: 4rem; align-items: start; padding-top: 44px; padding-bottom: 48px; }
+  .sr-setup-rail { display: block; position: sticky; top: 44px; }
+  .sr-setup-next { display: none; }
+  /* On a detour the line under the controls says where both of them lead, at every width. */
+  .sr-setup-next.is-detour { display: block; }
+}
+
+.sr-setup-rail-title { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--sr-text-muted); margin-bottom: 10px; padding-left: 12px; }
+.sr-setup-rail li { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 8px; font-size: 0.8125rem; color: var(--sr-text-muted); line-height: 1.35; }
+.sr-setup-rail .n { flex: none; width: 1.375rem; height: 1.375rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.6875rem; font-weight: 700; background: var(--sr-border); color: var(--sr-text-muted); }
+.sr-setup-rail li[aria-current="step"] { background: var(--sr-surface); color: var(--sr-text); font-weight: 600; box-shadow: var(--sr-card-shadow); }
+.sr-setup-rail li[aria-current="step"] .n { background: var(--sr-accent); color: var(--sr-on-accent); }
+.sr-setup-rail .ok { margin-left: auto; color: var(--sr-accent); }
+.sr-setup-rail-foot { margin: 14px 12px 0; padding-top: 12px; border-top: 1px solid var(--sr-border); font-size: 0.75rem; color: var(--sr-text-muted); line-height: 1.5; }
+
+.sr-setup-step { min-width: 0; overflow-wrap: anywhere; }
+.sr-setup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 1.75rem; }
+.sr-setup-back {
+  appearance: none; border: 0; background: none; cursor: pointer; color: var(--sr-text); border-radius: 6px; margin-left: -0.5rem;
+  display: inline-flex; align-items: center; gap: 5px; min-height: 1.75rem; padding: 0.2rem 0.5rem; font-size: 0.8125rem; font-weight: 500;
+  transition: background-color 0.12s ease-out;
+}
+.sr-setup-back svg { color: var(--sr-text-muted); }
+.sr-setup-pos { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--sr-text-muted); }
+.sr-setup-h { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; margin: 8px 0 10px; overflow-wrap: break-word; width: fit-content; max-width: 100%; }
+.sr-setup-h:focus { outline: none; }
+.sr-setup-h:focus-visible { outline: 3px solid var(--sr-accent); outline-offset: 4px; border-radius: 4px; }
+.sr-setup-lede { font-size: 0.875rem; color: var(--sr-text-muted); line-height: 1.6; margin-bottom: 18px; }
+.sr-setup-lede strong { color: var(--sr-text); font-weight: 600; }
+.sr-setup-block { margin-bottom: 14px; }
+.sr-setup-block-title { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--sr-text-muted); margin: 0 0 8px; }
+
+/* Rows inside a card: the Settings dialog-note register (lead over text). */
+.sr-setup-item { padding: 12px 16px; }
+.sr-setup-item + .sr-setup-item { border-top: 1px solid var(--sr-border-subtle); }
+.sr-setup-item-lead { font-size: 0.8125rem; font-weight: 600; color: var(--sr-text); margin-bottom: 2px; }
+.sr-setup-item-text { font-size: 0.8125rem; color: var(--sr-text-muted); line-height: 1.55; }
+.sr-setup-fine { padding: 10px 16px 12px; border-top: 1px solid var(--sr-border-subtle); font-size: 0.75rem; color: var(--sr-text-muted); line-height: 1.5; }
+.sr-setup-cover li { display: flex; gap: 12px; align-items: flex-start; padding: 11px 16px; }
+.sr-setup-cover li + li { border-top: 1px solid var(--sr-border-subtle); }
+.sr-setup-tile { flex: none; width: 2.125rem; height: 2.125rem; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: var(--sr-accent-bg); color: var(--sr-accent); }
+.sr-setup-tile--off { background: var(--sr-surface-subtle); color: var(--sr-text-muted); }
+.sr-setup-min0 { flex: 1; min-width: 0; }
+
+/* Numbered obtaining steps: the empty-state panels' own register. */
+.sr-setup-how li { display: flex; gap: 10px; align-items: flex-start; font-size: 0.8125rem; line-height: 1.5; padding: 0 16px; margin-top: 8px; }
+.sr-setup-how li:first-child { margin-top: 0; }
+.sr-setup-how .n { flex: none; width: 1.125rem; height: 1.125rem; margin-top: 0.1rem; border-radius: 50%; background: var(--sr-border); color: var(--sr-text-muted); font-size: 0.6875rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.sr-setup-how code { font-family: ui-monospace, monospace; font-size: 0.75rem; background: var(--sr-border); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+.sr-setup-how-wrap { padding: 14px 0 12px; }
+.sr-setup-link { display: inline-flex; align-items: center; gap: 5px; color: var(--sr-accent); font-size: 0.8125rem; font-weight: 500; text-decoration: none; border-radius: 4px; min-height: 1.5rem; max-width: 100%; }
+.sr-setup-link-row { padding: 2px 16px 0 44px; margin-top: 8px; }
+
+/* The file row: Settings' Default Files row, without Clear. */
+.sr-setup-file { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px 16px; }
+.sr-setup-file-name { font-size: 0.84375rem; font-weight: 600; }
+.sr-setup-file-line { font-size: 0.8125rem; color: var(--sr-text-muted); line-height: 1.5; overflow-wrap: anywhere; }
+.sr-setup-file-line b { font-weight: 500; color: var(--sr-text); }
+.sr-setup-pill { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0.1rem 0.625rem; border-radius: 0.75rem; background: var(--sr-surface-subtle); font-size: 0.6875rem; font-weight: 500; color: var(--sr-text-muted); }
+.sr-setup-sync { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 0.75rem; color: var(--sr-text-muted); line-height: 1.45; }
+.sr-setup-sync svg { color: var(--sr-accent); margin-top: 0.1rem; }
+
+/* Key fields. */
+.sr-setup-field { padding: 0 16px 14px; }
+.sr-setup-field label { display: block; font-size: 0.75rem; font-weight: 600; margin-bottom: 5px; }
+.sr-setup-input {
+  width: 100%; min-height: 2.25rem; padding: 0.35rem 0.625rem; border: 1.5px solid var(--sr-border-input); border-radius: 6px;
+  background: var(--sr-surface); color: var(--sr-text); font-family: ui-monospace, monospace; font-size: 0.8125rem;
+}
+.sr-setup-input::placeholder { color: var(--sr-text-muted); opacity: 1; }
+
+/* What a step reports. Text carries the state; color only reinforces it. */
+.sr-setup-status { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 8px; border: 1px solid var(--sr-border); background: var(--sr-surface-subtle); font-size: 0.8125rem; line-height: 1.5; color: var(--sr-text); margin-bottom: 14px; overflow-wrap: anywhere; }
+.sr-setup-status svg, .sr-setup-status .sr-setup-dash { margin-top: 0.15rem; color: var(--sr-text-muted); }
+.sr-setup-status strong { font-weight: 600; }
+.sr-setup-status--ok { background: var(--sr-accent-bg); border-color: var(--sr-accent-border); }
+.sr-setup-status--ok svg { color: var(--sr-accent); }
+.sr-setup-status--off { background: var(--sr-warning-bg); border-color: var(--sr-warning-subtle); color: var(--sr-warning); }
+.sr-setup-status--off svg { color: var(--sr-warning); }
+.sr-setup-status--error { background: var(--sr-error-bg); border-color: var(--sr-error-border); color: var(--sr-error); }
+.sr-setup-status--error svg { color: var(--sr-error); }
+.sr-setup-dash { flex: none; width: 1rem; height: 1rem; border-radius: 50%; border: 1.5px dashed currentColor; }
+.sr-setup-alertslot:empty { margin: 0; }
+
+/* Actions: one primary, and a "Not now" drawn at the same size and full ink. */
+.sr-setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.sr-setup-btn {
+  appearance: none; cursor: pointer; border-radius: 9px; min-height: 2.5rem; padding: 0.5rem 1.25rem; font-size: 0.875rem; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  border: 1.5px solid var(--sr-border-input); background: var(--sr-surface); color: var(--sr-text);
+  transition: background-color 0.12s ease-out, border-color 0.12s ease-out, box-shadow 0.12s ease-out, opacity 0.12s ease-out;
+}
+.sr-setup-btn--primary { border-color: var(--sr-accent); background: var(--sr-accent); color: var(--sr-on-accent); }
+.sr-setup-btn[disabled] { opacity: 0.65; cursor: progress; }
+.sr-setup-btn[aria-disabled="true"] { opacity: 0.72; cursor: not-allowed; }
+.sr-setup-next { margin-top: 14px; font-size: 0.75rem; color: var(--sr-text-muted); }
+.sr-setup-reason { font-size: 0.75rem; color: var(--sr-text); line-height: 1.5; margin-top: 6px; }
+
+/* The closing list. */
+.sr-setup-sum li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; }
+.sr-setup-sum li + li { border-top: 1px solid var(--sr-border-subtle); }
+.sr-setup-sum svg, .sr-setup-sum .sr-setup-dash { margin-top: 0.15rem; color: var(--sr-text-muted); }
+.sr-setup-sum li[data-state="yes"] svg { color: var(--sr-accent); }
+.sr-setup-sum-name { font-size: 0.8125rem; font-weight: 600; }
+.sr-setup-sum-state { font-size: 0.8125rem; color: var(--sr-text-muted); line-height: 1.5; overflow-wrap: anywhere; }
+.sr-setup-sum-state b { color: var(--sr-text); font-weight: 600; }
+
+/* Host states: loading and could-not-load. */
+.sr-setup-hoststate { margin-block: auto; margin-inline: auto; width: 100%; max-width: 26rem; padding: 32px calc(20px + var(--inset-right)) calc(32px + var(--inset-bottom)) calc(20px + var(--inset-left)); }
+.sr-setup-hoststate p { font-size: 0.875rem; color: var(--sr-text-muted); line-height: 1.6; }
+.sr-setup-hoststate .sr-setup-h { font-size: 1.25rem; }
+.sr-setup-loading { display: flex; align-items: center; gap: 10px; font-size: 0.9375rem; font-weight: 600; color: var(--sr-text); }
+.sr-setup-loading:focus { outline: none; }
+
+/* Documentation above the flow (a stand-in for the Help overlay). */
+.sr-help-mock { position: fixed; inset: 0; z-index: 1300; background: var(--sr-bg); display: flex; flex-direction: column; padding-top: var(--inset-top); }
+.sr-help-mock-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px calc(20px + var(--inset-right)) 10px calc(20px + var(--inset-left)); border-bottom: 1px solid var(--sr-border); background: var(--sr-surface); }
+.sr-help-mock-head h2 { font-size: 1rem; font-weight: 700; }
+.sr-help-mock-body { flex: 1; min-height: 0; overflow-y: auto; padding: 22px calc(20px + var(--inset-right)) calc(28px + var(--inset-bottom)) calc(20px + var(--inset-left)); }
+.sr-help-mock-body > div { max-width: 40rem; margin-inline: auto; }
+.sr-help-mock-body h3 { font-size: 1.125rem; font-weight: 700; margin-bottom: 8px; }
+.sr-help-mock-body p { font-size: 0.84375rem; line-height: 1.55; margin-bottom: 10px; }
+
+/* A simulated system prompt, so the after-yes states can be reached. */
+.sim-prompt-root { position: fixed; inset: 0; z-index: 1400; display: flex; flex-direction: column; overflow-y: auto; background: var(--sr-scrim); padding: calc(16px + var(--inset-top)) 16px calc(16px + var(--inset-bottom)); }
+.sim-prompt { margin: auto; width: 100%; max-width: 18.5rem; background: var(--sr-surface-subtle); color: var(--sr-text); border: 1px solid var(--sr-border-medium); border-radius: 14px; box-shadow: var(--sr-card-shadow); overflow: hidden; text-align: center; }
+.sim-prompt-root--float { background: none; pointer-events: none; overflow: visible; }
+.sim-prompt-root--float .sim-prompt { pointer-events: auto; margin: 52px 0 auto auto; }
+.sim-prompt-tag { font-family: ui-monospace, monospace; font-size: 0.625rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 6px 10px; background: var(--sr-text); color: var(--sr-bg); }
+.sim-prompt h2 { font-size: 0.9375rem; font-weight: 700; line-height: 1.3; padding: 16px 16px 4px; }
+.sim-prompt p { font-size: 0.75rem; line-height: 1.45; padding: 0 16px 14px; color: var(--sr-text-muted); }
+.sim-prompt button { appearance: none; display: block; width: 100%; min-height: 2.75rem; border: 0; border-top: 1px solid var(--sr-border-medium); background: none; font-size: 0.9375rem; cursor: pointer; }
+.sim-prompt button:focus-visible { outline-offset: -3px; }
+
+/* Simulated device chrome on the phone and tablet frames. */
+.sim-chrome { position: fixed; z-index: 2000; pointer-events: none; color: var(--sr-text); font-size: 12px; font-weight: 600; }
+.sim-status { top: 0; left: 0; right: 0; height: var(--inset-top); display: flex; align-items: center; justify-content: space-between; padding: 0 22px; }
+.sim-island { position: fixed; top: 11px; left: 50%; width: 110px; height: 32px; margin-left: -55px; border-radius: 18px; background: #0b0b0d; box-shadow: 0 0 0 1px rgba(255,255,255,0.14); }
+.sim-island--left { top: 50%; left: 12px; width: 32px; height: 110px; margin: -55px 0 0; }
+.sim-punch { position: fixed; top: 8px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #0b0b0d; box-shadow: 0 0 0 1px rgba(255,255,255,0.14); }
+.sim-home { position: fixed; bottom: 8px; left: 50%; width: 128px; height: 5px; margin-left: -64px; border-radius: 3px; background: var(--sr-text); opacity: 0.85; }
+
+/* Needed or optional: said in words on every step and in the welcome list. */
+.sr-setup-tag { display: inline-flex; align-items: center; vertical-align: middle; min-height: 1.25rem; padding: 0.05rem 0.5rem; border-radius: 0.75rem; border: 1px solid var(--sr-border); background: var(--sr-surface-subtle); color: var(--sr-text-muted); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.01em; line-height: 1.3; text-transform: none; }
+.sr-setup-tag--need { border-color: var(--sr-accent-border); background: var(--sr-accent-bg); color: var(--sr-accent); }
+.sr-setup-item-lead .sr-setup-tag { margin-left: 4px; }
+.sr-setup-rail .need { font-size: 0.6875rem; font-weight: 600; color: var(--sr-accent); }
+/* A second line under the step name, so the name never has to share its row with it. */
+.sr-setup-rail li { flex-wrap: wrap; row-gap: 0; }
+.sr-setup-rail .note { flex: 0 0 100%; box-sizing: border-box; padding-left: calc(1.375rem + 10px); font-size: 0.6875rem; font-weight: 500; color: var(--sr-text-muted); }
+.sr-setup-rail .ok { margin-left: auto; }
+.sr-setup-wayout { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--sr-border); }
+.sr-setup-wayout p { flex: 1 1 16rem; min-width: 0; }
+.sr-setup-wayout strong { color: var(--sr-text); font-weight: 600; }
+
+/* Hover looks only where a pointer can hover; a touch screen keeps :hover after a tap. */
+@media (hover: hover) {
+  .sr-btn-quiet:where(:not([disabled]):not([aria-disabled="true"])):hover { border-color: var(--sr-border-medium); background: var(--sr-surface-subtle); }
+  .sr-setup-skip:where(:not([disabled])):hover { border-color: var(--sr-border-input); }
+  .sr-setup-doc:hover, .sr-setup-back:hover { background: var(--sr-accent-bg); }
+  .sr-setup-btn:where(:not([disabled]):not([aria-disabled="true"])):hover { background: var(--sr-surface-subtle); border-color: var(--sr-text-muted); }
+  .sr-setup-btn--primary:where(:not([disabled]):not([aria-disabled="true"])):hover { background: var(--sr-accent-strong); border-color: var(--sr-accent-strong); }
+  .is-app[data-theme="dark"] .sr-setup-btn--primary:where(:not([disabled])):hover { box-shadow: 0 0 0 3px var(--sr-accent-border); }
+  .sr-setup-link:hover { text-decoration: underline; }
+  .sim-prompt button:hover { background: var(--sr-border); }
+}
+
+/* The phone tier: 44px targets, stacked actions, 16px fields (iOS focus zoom). */
+@media (max-width: 640px) {
+  .sr-setup-doc, .sr-setup-skip, .sr-setup-back, .sr-btn-quiet, .sr-setup-link { min-height: 44px; }
+  .sr-setup-btn { min-height: 44px; }
+  .sr-setup-input { min-height: 44px; font-size: max(16px, 0.8125rem); }
+  .sr-setup-link-row { padding-left: 16px; margin-top: 2px; }
+}
+@media (max-width: 480px) {
+  .sr-setup-actions { flex-direction: column; align-items: stretch; }
+  .sr-setup-file .sr-btn-quiet { width: 100%; }
+}
+
+/* Motion: a step change is the only thing that moves, and only a little. */
+@media (prefers-reduced-motion: no-preference) {
+  .sr-setup-step.is-entering { animation: sr-setup-in 180ms cubic-bezier(0.2, 0, 0, 1) both; }
+  .sr-setup-step.is-entering[data-dir="-1"] { animation-name: sr-setup-in-back; }
+  .sr-setup-status.is-new { animation: sr-setup-fade 160ms ease-out both; }
+  .sim-prompt { animation: sr-setup-pop 160ms cubic-bezier(0.2, 0, 0, 1) both; }
+}
+@keyframes sr-setup-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@keyframes sr-setup-in-back { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes sr-setup-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sr-setup-pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .is-app *, .is-app *::before, .is-app *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═════════════ Review page ═════════════ -->
+<div id="review">
+  <div class="rv-bar">
+    <div class="rv-top">
+      <span class="rv-title">Review controls · first-run setup flow · approved direction</span>
+      <span class="rv-sub">This bar is not part of the app. Everything inside the frame below is. Click through the frame; use the bar for what clicking cannot reach.</span>
+    </div>
+    <div id="rv-groups"></div>
+  </div>
+  <div class="rv-stage">
+    <div class="rv-device" id="rv-device" data-kind="desktop">
+      <div class="rv-chrome"><i class="rv-dot"></i><i class="rv-dot"></i><i class="rv-dot"></i><span>SnowRaven</span></div>
+      <iframe class="rv-frame" id="rv-frame" title="SnowRaven mockup frame" width="1200" height="780"></iframe>
+    </div>
+    <p class="rv-caption" id="rv-caption"></p>
+  </div>
+</div>
+
+<!-- ═════════════ The app ═════════════ -->
+<div id="app"></div>
+
+<script>
+(function () {
+'use strict';
+
+var DEFAULTS = {
+  platform: 'iphone', secure: true, frame: 'p390', scale: 1, theme: 'light',
+  osAnswer: 'yes',
+  view: 'flow', run: 'first', loc: 'ask', icloud: 'ready', cloudFiles: false, earlier: 'none',
+  imp: 'normal', fileStatus: 'ok', host: 'loaded'
+};
+/* Where the app cannot read the location permission without asking: the step asks on every run. */
+function noRead(c) { return c.platform === 'windows' || c.platform === 'android'; }
+function isApple(c) { return c.platform === 'mac' || c.platform === 'iphone' || c.platform === 'ipad'; }
+/* The location step follows the app's own "are there location controls here" answer:
+   every app, and the web version only in a secure context. */
+function hasLocStep(c) { return c.platform !== 'web' || c.secure; }
+
+/* ════════════════════════ REVIEW PAGE ════════════════════════ */
+if (!IS_FRAME) {
+  var cfg = Object.assign({}, DEFAULTS);
+  var FRAMES = { p320: [320, 568, 'phone'], p390: [390, 844, 'phone'], land: [640, 360, 'phone'], tablet: [768, 1024, 'tablet'], desktop: [1200, 780, 'desktop'] };
+  var GROUPS = [
+    { title: 'Device', items: [
+      { k: 'platform', label: 'Platform', opts: [['mac', 'Mac'], ['iphone', 'iPhone'], ['ipad', 'iPad'], ['windows', 'Windows'], ['android', 'Android'], ['web', 'Self-hosted web']] },
+      { k: 'secure', label: 'Web connection', opts: [[true, 'HTTPS or localhost'], [false, 'Plain HTTP']], show: function (c) { return c.platform === 'web'; } },
+      { k: 'frame', label: 'Frame', opts: [['p320', 'Phone 320'], ['p390', 'Phone 390'], ['land', 'Phone sideways 640 × 360'], ['tablet', 'Tablet 768'], ['desktop', 'Desktop window']] },
+      { k: 'scale', label: 'Text size', opts: [[1, '100%'], [2, '200%']] },
+      { k: 'theme', label: 'Theme', opts: [['light', 'Light'], ['dark', 'Dark']] }
+    ] },
+    { title: 'States you cannot reach by clicking', items: [
+      { k: 'view', label: 'Showing', opts: [['flow', 'Setup flow'], ['settings', 'Bottom of Settings']] },
+      { k: 'run', label: 'Run', opts: [['first', 'First run'], ['rerun', 'Run again from Settings']] },
+      { k: 'loc', label: 'Location permission', opts: [['ask', 'Not asked yet'], ['allowed', 'Already allowed'], ['refused', 'Already refused']], show: function (c) { return hasLocStep(c) && !noRead(c); } },
+      { k: 'osAnswer', label: 'When setup asks, Windows or Android', opts: [['yes', 'Answers yes, with no prompt'], ['no', 'Answers no, with no prompt'], ['prompt', 'Shows a prompt of its own']], show: noRead },
+      { k: 'icloud', label: 'iCloud (unless signed in, the earlier steps drop their iCloud line and jump)', opts: [['ready', 'Signed in'], ['signedout', 'Signed out'], ['checking', 'Still checking (Alerts too)']], show: isApple },
+      { k: 'cloudFiles', label: 'Files already in iCloud', opts: [[false, 'No'], [true, 'Yes, from another device']], show: isApple },
+      { k: 'earlier', label: 'Earlier in this run (shown on the iCloud step)', opts: [['none', 'Nothing added yet'], ['file', 'A file was imported'], ['filekey', 'A file and a key were added'], ['syncon', 'iCloud Sync turned on from an earlier step']], show: isApple },
+      { k: 'imp', label: 'eBird backup import', opts: [['normal', 'Works'], ['busy', 'In progress'], ['refused', 'Refused']] },
+      { k: 'fileStatus', label: 'Saved-file check', opts: [['ok', 'Readable'], ['unknown', 'Could not check']] },
+      { k: 'host', label: 'Setup itself', opts: [['loaded', 'Loaded'], ['loading', 'Loading'], ['failed', 'Could not load']] }
+    ] }
+  ];
+  var frameEl = document.getElementById('rv-frame');
+  var groupsEl = document.getElementById('rv-groups');
+
+  var drawBar = function () {
+    groupsEl.innerHTML = GROUPS.map(function (g, gi) {
+      return '<div class="rv-group"><div class="rv-group-title">' + g.title + '</div>' + g.items.map(function (it) {
+        var hidden = it.show && !it.show(cfg) ? ' hidden' : '';
+        return '<div class="rv-ctl"' + hidden + '><span class="rv-label" id="rv-l-' + it.k + '">' + it.label + '</span><div class="rv-seg" role="group" aria-labelledby="rv-l-' + it.k + '">' +
+          it.opts.map(function (o, oi) {
+            return '<button type="button" class="rv-opt" data-k="' + it.k + '" data-i="' + oi + '" aria-pressed="' + (cfg[it.k] === o[0]) + '">' + o[1] + (o[2] ? '<span class="rv-default">' + o[2] + '</span>' : '') + '</button>';
+          }).join('') + '</div></div>';
+      }).join('') + (gi === GROUPS.length - 1 ? '<button type="button" class="rv-restart" id="rv-restart">Start the flow over</button>' : '') + '</div>';
+    }).join('');
+    var f = FRAMES[cfg.frame];
+    frameEl.width = f[0]; frameEl.height = f[1];
+    document.getElementById('rv-device').dataset.kind = f[2];
+    document.getElementById('rv-caption').textContent = f[0] + ' × ' + f[1] + ' px · text ' + (cfg.scale * 100) + '% · ' + cfg.theme + ' theme';
+  };
+  var send = function (goto) { frameEl.contentWindow.postMessage({ type: 'cfg', cfg: cfg, goto: goto || null }, '*'); };
+
+  groupsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'rv-restart') { cfg.view = 'flow'; drawBar(); frameEl.contentWindow.postMessage({ type: 'restart', cfg: cfg }, '*'); return; }
+    var k = b.dataset.k, item = null;
+    GROUPS.forEach(function (g) { g.items.forEach(function (it) { if (it.k === k) item = it; }); });
+    var v = item.opts[+b.dataset.i][0], goto = null;
+    cfg[k] = v;
+    var deviceFor = { mac: 'desktop', windows: 'desktop', web: 'desktop', iphone: 'p390', android: 'p390', ipad: 'tablet' };
+    /* Android usually draws its prompt the first time; Windows usually answers from its setting. */
+    if (k === 'platform') { cfg.frame = deviceFor[v]; cfg.osAnswer = v === 'android' ? 'prompt' : 'yes'; }
+    if (k === 'osAnswer') { cfg.loc = 'ask'; goto = 'location'; }
+    if (k === 'view' && v === 'flow') goto = 'welcome';
+    if (k === 'run') { cfg.loc = v === 'rerun' ? 'allowed' : 'ask'; goto = 'welcome'; }
+    if (k === 'loc') goto = 'location';
+    if (k === 'icloud' || k === 'cloudFiles') goto = 'icloud';
+    if (k === 'earlier') { cfg.run = 'first'; cfg.icloud = 'ready'; goto = 'icloud'; }
+    if (k === 'imp' || k === 'fileStatus') goto = 'ebird';
+    if (['osAnswer', 'run', 'loc', 'icloud', 'cloudFiles', 'earlier', 'imp', 'fileStatus', 'host'].indexOf(k) >= 0) cfg.view = 'flow';
+    if (!hasLocStep(cfg) && cfg.loc !== 'ask' && cfg.run === 'first') cfg.loc = 'ask';
+    drawBar();
+    var again = groupsEl.querySelector('[data-k="' + k + '"][data-i="' + b.dataset.i + '"]'); if (again) again.focus();
+    send(goto);
+  });
+  window.addEventListener('message', function (e) {
+    if (e.source !== frameEl.contentWindow || !e.data) return;
+    if (e.data.type === 'sync') { Object.assign(cfg, e.data.patch); drawBar(); }
+    if (e.data.type === 'ready') send(null);
+  });
+  drawBar();
+  frameEl.src = location.pathname + '?frame=1';
+  return;
+}
+
+/* ═══════════════════════════ THE APP ═══════════════════════════ */
+var root = document.documentElement;
+var app = document.getElementById('app');
+var cfg = Object.assign({}, DEFAULTS);
+var S = null;
+var RAVEN = 'M 150.79 440.77 L 176.47 435.39 L 197.48 429.33 L 213.04 423.88 L 245.73 409.97 L 270.63 397.28 L 296.30 381.80 L 318.09 366.18 L 336.57 350.44 L 352.33 334.58 L 367.31 316.20 L 379.08 297.53 L 385.19 285.08 L 389.91 273.41 L 395.34 253.95 L 396.99 244.61 L 398.12 232.16 L 397.64 214.27 L 393.73 194.04 L 386.46 169.91 L 384.84 159.02 L 385.60 149.68 L 388.70 139.57 L 394.35 130.77 L 399.02 125.85 L 405.25 120.87 L 417.70 113.66 L 430.15 109.05 L 445.71 105.74 L 451.93 105.05 L 464.38 105.06 L 473.72 106.67 L 484.62 111.08 L 485.38 110.77 L 485.11 101.44 L 483.21 95.21 L 479.17 87.44 L 473.72 81.39 L 464.38 74.65 L 449.60 68.35 L 437.93 65.33 L 410.69 60.66 L 402.71 53.19 L 392.02 45.17 L 381.12 38.75 L 373.34 35.08 L 354.67 28.85 L 339.10 26.17 L 322.76 25.37 L 311.09 26.27 L 297.08 28.66 L 288.52 31.10 L 273.74 37.43 L 262.07 44.46 L 253.51 51.19 L 244.65 60.19 L 234.69 73.42 L 226.06 88.21 L 215.97 110.77 L 198.93 152.79 L 199.81 153.14 L 210.71 148.11 L 230.16 141.75 L 241.83 139.37 L 254.28 138.31 L 267.51 138.63 L 281.50 141.12 L 293.19 144.94 L 303.31 150.17 L 311.57 155.91 L 321.42 166.02 L 327.70 175.36 L 332.88 187.08 L 335.35 196.37 L 336.92 208.82 L 336.90 218.94 L 334.38 236.06 L 328.50 255.51 L 319.29 274.96 L 307.20 294.01 L 289.43 316.20 L 271.40 335.03 L 248.84 355.96 L 146.83 440.71 L 147.68 441.18 Z M 361.37 83.54 L 355.44 83.04 L 349.39 79.65 L 345.70 75.76 L 340.28 67.20 L 335.99 63.61 L 331.05 60.97 L 331.32 60.45 L 343.77 60.10 L 354.67 61.50 L 367.12 66.26 L 376.07 72.64 L 374.90 74.46 L 367.89 80.74 Z M 384.80 96.77 L 381.12 97.22 L 379.95 96.77 L 389.68 89.61 L 398.24 84.87 L 409.14 81.06 L 423.14 79.17 L 436.37 79.99 L 446.49 82.49 L 458.16 88.01 L 465.16 93.23 L 467.68 95.99 L 466.72 96.57 L 440.26 94.09 L 416.92 93.78 L 399.02 94.86 Z M 27.07 486.63 L 42.63 480.11 L 57.41 472.78 L 83.87 457.96 L 111.11 441.03 L 146.90 416.35 L 188.78 384.68 L 227.05 353.61 L 252.69 330.99 L 266.74 317.42 L 278.01 305.31 L 291.95 288.19 L 298.64 278.72 L 306.04 266.40 L 311.49 255.51 L 315.26 246.17 L 317.53 239.17 L 319.92 228.27 L 321.08 218.94 L 321.06 210.38 L 320.04 201.82 L 318.42 194.81 L 315.25 187.03 L 311.19 180.03 L 307.72 175.36 L 302.53 170.13 L 295.53 164.95 L 286.97 160.39 L 276.07 156.55 L 269.07 154.98 L 260.51 153.84 L 248.84 153.69 L 231.72 155.87 L 220.82 158.88 L 212.26 162.07 L 203.81 166.02 L 195.15 171.24 L 186.59 177.15 L 176.64 185.48 L 162.41 200.26 L 153.88 211.15 L 143.79 226.74 L 136.73 239.17 L 125.74 261.73 L 109.38 300.64 L 78.90 379.23 L 79.98 379.55 L 90.87 375.49 L 106.44 367.80 L 123.56 357.64 L 148.46 339.41 L 149.24 339.06 L 149.37 339.55 L 133.67 359.67 L 120.96 373.01 L 107.66 384.68 L 87.69 397.91 L 62.88 436.82 L 44.33 463.27 L 26.62 485.84 Z';
+
+/* Lucide glyphs, inlined (stroke icons, 24 grid). */
+var ICONS = {
+  'arrow-right': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  'arrow-left': '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  'check': '<path d="M20 6 9 17l-5-5"/>',
+  'circle-check': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  'circle': '<circle cx="12" cy="12" r="10"/>',
+  'circle-help': '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  'map-pin': '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  'cloud': '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  'bell': '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+  'book-open': '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  'file-check': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/>',
+  'file-question': '<path d="M12 17h.01"/><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M9.1 9a3 3 0 0 1 5.82 1c0 2-3 3-3 3"/>',
+  'file-up': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/>',
+  'key-round': '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+  'external-link': '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  'triangle-alert': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'
+};
+function ic(name, px, sw) {
+  var r = (px || 16) / 16;
+  return '<svg aria-hidden="true" focusable="false" width="' + r + 'rem" height="' + r + 'rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>';
+}
+function raven(px) { return '<svg class="sr-raven" aria-hidden="true" focusable="false" width="' + px + '" height="' + px + '" viewBox="0 0 512 512"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="' + RAVEN + '"/></svg>'; }
+var WORDMARK = '<span class="sr-wordmark">Snow<span>Raven</span></span>';
+
+/* ── Platform words ── */
+function here() { return { mac: 'this Mac', iphone: 'this iPhone', ipad: 'this iPad', web: 'this server' }[cfg.platform] || 'this device'; }
+function osName() { return { mac: 'macOS', iphone: 'iOS', ipad: 'iPadOS', web: 'Your browser', windows: 'Windows', android: 'Android' }[cfg.platform]; }
+function mobileApp() { return cfg.platform === 'iphone' || cfg.platform === 'ipad' || cfg.platform === 'android'; }
+function iosLike() { return cfg.platform === 'iphone' || cfg.platform === 'ipad'; }
+function otherDevice() { return cfg.platform === 'mac' ? "Marlow's iPhone" : "Marlow's MacBook Air"; }
+function otherKind() { return cfg.platform === 'mac' ? 'iPhone' : 'Mac'; }
+function thisDevice() { return { mac: "Marlow's Mac mini (Mac)", iphone: "Marlow's iPhone (iPhone)", ipad: "Marlow's iPad (iPad)" }[cfg.platform]; }
+
+/* ── The step list: data, filtered by platform, counted as shown ── */
+var NAMES = { welcome: 'Welcome', ebird: 'eBird backup', ml: 'Macaulay Library export', ekey: 'eBird API key', wkey: 'OpenWeather API key', location: 'Location', alerts: 'Alerts', icloud: 'iCloud Sync', done: 'Finish' };
+/* In order of importance: the two things SnowRaven needs come first with the
+   files, then the extras. iCloud Sync is last, so the file steps say it can
+   bring the files later. */
+function stepsFor(c) {
+  var L = ['welcome', 'ebird', 'ml'];
+  L.push('ekey', 'wkey');
+  if (hasLocStep(c)) L.push('location');
+  if (c.platform === 'iphone' || c.platform === 'ipad') L.push('alerts');
+  if (isApple(c)) L.push('icloud');
+  L.push('done');
+  return L;
+}
+function steps() { return stepsFor(cfg); }
+/* Only two things are needed for SnowRaven to work. Everything else adds to it. */
+function need(id) { return id === 'ebird' || id === 'ekey' ? 'needed' : id === 'welcome' || id === 'done' ? null : 'optional'; }
+function tag(kind, id) {
+  var words = { needed: 'Needed', optional: 'Optional' }[kind];
+  return '<span class="sr-setup-tag' + (kind === 'optional' ? '' : ' sr-setup-tag--need') + '"' + (id ? ' id="' + id + '"' : '') + '>' + words + '</span>';
+}
+function findStep(L, want) {
+  var i = L.indexOf(want);
+  return i;
+}
+
+/* ── Session state (nothing here is saved; a reopened flow starts at step 1) ── */
+var FILES = {
+  ebird: { name: 'snowraven-demo-ebird-backup.csv', date: 'Dec 6, 2026 at 9:14 AM' },
+  ml: { name: 'snowraven-demo-ml-export.csv', date: 'Dec 6, 2026 at 9:16 AM' }
+};
+function resetSession() {
+  var re = cfg.run === 'rerun';
+  S = {
+    open: true, idx: 0, dir: 1, loc: null, sync: re && isApple(cfg), keySync: false, alerts: re && iosLike(), place: re && iosLike(), notif: re && iosLike() ? 'allowed' : null,
+    files: { ebird: re ? { name: FILES.ebird.name, date: 'Nov 30, 2026 at 7:48 PM' } : null, ml: re && isApple(cfg) && cfg.cloudFiles ? { name: FILES.ml.name, date: 'Nov 30, 2026 at 7:52 PM', from: 'From ' + otherDevice() + ' (' + otherKind() + '), uploaded Nov 28, 2026 at 6:02 PM' } : null }, arrived: null,
+    busy: { ebird: false, ml: false }, refusal: { ebird: null, ml: null }, fresh: null,
+    keys: { ebird: re, openweather: false }, typed: { ebird: '', openweather: '' },
+    prompt: null, docs: false, closed: null, seq: 0,
+    added: { ebird: false, ml: false, ebirdKey: false, openweatherKey: false }, returnTo: null, icloudAnswered: false, keysDeclined: false, keysArrived: false
+  };
+  /* A review state: this run already imported a file (and saved a key) before reaching iCloud Sync. */
+  if (!re && isApple(cfg) && cfg.earlier !== 'none') {
+    S.files.ebird = { name: FILES.ebird.name, date: FILES.ebird.date }; S.added.ebird = true;
+    if (cfg.earlier === 'filekey') { S.keys.ebird = true; S.added.ebirdKey = true; }
+    /* iCloud Sync was turned on from an earlier step and Sync API keys was left unanswered: nothing was imported by hand. */
+    if (cfg.earlier === 'syncon') { S.files.ebird = null; S.added.ebird = false; S.sync = true; S.icloudAnswered = true; S.arrived = []; }
+  }
+  applyImp();
+}
+function applyImp() {
+  S.busy.ebird = cfg.imp === 'busy';
+  S.refusal.ebird = cfg.imp === 'refused' ? REFUSED.ebird : null;
+}
+/* Nothing reads the Windows or the Android location permission without asking, so both always arrive unasked. */
+function locState() { return S.loc || (noRead(cfg) ? 'ask' : cfg.loc); }
+function filesKnown() { return cfg.fileStatus === 'ok'; }
+function inPlace(id) {
+  if (id === 'location') return locState() === 'allowed' || locState() === 'granted';
+  if (id === 'icloud') return S.sync;
+  if (id === 'alerts') return S.alerts;
+  if (id === 'ebird' || id === 'ml') return filesKnown() && !!S.files[id];
+  if (id === 'ekey') return S.keys.ebird;
+  if (id === 'wkey') return S.keys.openweather;
+  return false;
+}
+
+/* ── Copy that Settings already owns, quoted from its sources ── */
+var REFUSED = {
+  ebird: 'That does not look like an eBird backup, so it was not saved. The eBird Backup slot takes MyEBirdData.csv from an eBird Download My Data request; the Macaulay Library spreadsheet goes in the ML Export slot.',
+  ml: 'That does not look like a Macaulay Library export, so it was not saved. The ML Export slot takes the spreadsheet you save from My Media at macaulaylibrary.org; MyEBirdData.csv goes in the eBird Backup slot.'
+};
+function locationRefusedSentence() {
+  if (iosLike()) return 'Allow location for SnowRaven in Settings → Privacy & Security → Location Services, then try again.';
+  if (cfg.platform === 'mac') return 'Location access was denied. Grant permission in System Settings → Privacy & Security → Location Services.';
+  if (cfg.platform === 'windows') return 'Turn on location in Windows Settings → Privacy & security → Location, then try again.';
+  if (cfg.platform === 'android') return 'Allow location for SnowRaven in Settings → Apps → SnowRaven → Permissions → Location, and make sure Location is turned on, then try again.';
+  return 'Location access was denied. Allow location access in your browser settings.';
+}
+function icloudNote() {
+  var h = here();
+  return [
+    ['What goes to iCloud', "Your eBird backup, your Macaulay Library export and every eBird bar-chart file you have added on the Targets tab, along with each file's name, when it was uploaded, which device it came from (its name), its size and a checksum. The day-by-day eBird answers behind the Targets tab's live counts go too, so your other devices do not ask eBird again. Your settings and other caches stay on " + h + ', and so do your API keys unless you also turn on Sync API keys.'],
+    ['Whose account', "Your own iCloud account, on Apple's servers. SnowRaven has no server of its own, so the files never pass through one, and the developer cannot see them."],
+    ['What happens now', 'If iCloud already holds a newer copy of a file, it replaces the copy on ' + h + '. If the copy here is newer, it goes up to iCloud.'],
+    ['Turning it off', 'Switch iCloud Sync off at any time; the files on ' + h + ' stay put. To delete the copies in iCloud, use Remove synced files from iCloud.']
+  ];
+}
+function keySyncNote() {
+  var h = here();
+  return [
+    ['What goes to iCloud', 'Your eBird key and your OpenWeather key, exactly as you entered them, and for each one when it was last changed and which device changed it (its name and kind). Settings and caches stay on ' + h + '.'],
+    ['Whose account', "Your own iCloud account, on Apple's servers, in the same private SnowRaven folder as your synced files. SnowRaven has no server of its own, so the keys never pass through one, and the developer cannot see them."],
+    ['How Apple protects it', "Apple encrypts the keys in transit and at rest. They are end-to-end encrypted only if Advanced Data Protection is turned on for your iCloud account; without it, Apple's standard iCloud protection applies, the same as for your synced files."],
+    ['Which devices', 'Every Mac, iPhone and iPad signed in to this iCloud account that also turns on Sync API keys. A device with the switch off keeps its own keys and receives nothing.'],
+    ['What happens next', 'A device with no key takes the shared one. When two devices hold different keys, the most recently changed key wins. Clearing a key on any sharing device clears it on the others at their next check.'],
+    ['How to stop', 'Switch Sync API keys off at any time: the keys on ' + h + ' stay put and the copy in iCloud is removed. Remove synced keys from iCloud is also available whenever iCloud holds a copy.']
+  ];
+}
+
+/* ── Small builders ── */
+function items(rows) { return rows.map(function (r) { return '<div class="sr-setup-item"><p class="sr-setup-item-lead">' + r[0] + '</p><p class="sr-setup-item-text">' + r[1] + '</p></div>'; }).join(''); }
+function card(inner) { return '<div class="sr-card sr-setup-block">' + inner + '</div>'; }
+function status(kind, html, isNew) {
+  var glyph = kind === 'ok' ? ic('circle-check') : kind === 'todo' ? ic('circle') : kind === 'note' ? ic('cloud') : kind === 'off' || kind === 'error' ? ic('triangle-alert') : '<span class="sr-setup-dash" aria-hidden="true"></span>';
+  return '<div class="sr-setup-status sr-setup-status--' + kind + (isNew ? ' is-new' : '') + '">' + glyph + '<div class="sr-setup-min0">' + html + '</div></div>';
+}
+function btn(label, act, k, primary, extra) { return '<button type="button" class="sr-setup-btn' + (primary ? ' sr-setup-btn--primary' : '') + '" data-act="' + act + '" data-k="' + k + '"' + (extra || '') + '>' + label + '</button>'; }
+function cont() { return btn('Continue' + ic('arrow-right', 16, 2.5), 'next', 'next', true); }
+function notNow() { return btn('Not now', 'next', 'next', false); }
+function link(label, href) { return '<a class="sr-setup-link" href="' + href + '" target="_blank" rel="noreferrer" data-k="link">' + label + ic('external-link', 13) + '<span class="sr-only"> (opens in a new tab)</span></a>'; }
+function isFresh(id) { var f = S.fresh === id; return f; }
+
+/* iCloud Sync is the last step, and it keeps the most recently uploaded copy, whole.
+   So the steps before it offer a plain way out to the person who already syncs
+   from another device. It shows on every Mac, iPhone, and iPad where iCloud Sync can be offered right
+   now, first device or second, because the app cannot tell them apart and reads
+   nothing from iCloud before opt-in: short, calm, and it turns nothing on. */
+function wayOut(what, have) {
+  /* The line: while that sync can be offered right now (iCloud available, and iCloud Sync off for a file, Sync API keys
+     off for the keys). The action: only while iCloud Sync is off. Neither once the thing is in place on this device. */
+  if (!isApple(cfg) || cfg.icloud !== 'ready' || have) return '';
+  if (what === 'file' ? S.sync : S.keySync) return '';
+  var later = !passOver();
+  var text = what === 'file'
+    ? 'iCloud Sync' + (later ? ', later in setup,' : '') + ' brings this file from it, so you can pass this step.'
+    : 'Sync API keys, offered with iCloud Sync' + (later ? ' later in setup' : '') + ', brings your keys from it if it shares them, so you can pass this step.';
+  return '<div class="sr-setup-wayout"><p class="sr-setup-item-text"><strong>Already use SnowRaven on another Mac, iPhone, or iPad?</strong> ' + text + '</p>' +
+    (S.sync ? '' : '<button type="button" class="sr-btn-quiet" data-act="to-icloud" data-k="to-icloud">Go to iCloud Sync</button>') + '</div>';
+}
+/* The iCloud Sync step is passed over, going forward, only when it was answered on a detour and nothing on it is left
+   unanswered: sync left off, or sync on with Sync API keys accepted or declined. */
+function passOver() { return S.icloudAnswered && (!S.sync || S.keySync || S.keysDeclined); }
+
+/* ════════════ The steps ════════════ */
+var STEP = {};
+
+STEP.welcome = function () {
+  var re = cfg.run === 'rerun';
+  var blurb = {
+    ebird: ['file-up', 'The file SnowRaven reads. How to get it, and importing it.'],
+    ml: ['file-up', 'Your photos, audio, and video.'],
+    ekey: ['key-round', 'Lets SnowRaven ask eBird questions for you.'],
+    wkey: ['key-round', 'Adds weather to the checklists you look up.'],
+    location: ['map-pin', 'Centers the map on you and measures distances.'],
+    alerts: ['bell', 'Tells you when a species you have never recorded turns up nearby.'],
+    icloud: ['cloud', 'Keeps your files the same on your Mac, iPhone, and iPad.']
+  };
+  var list = steps().filter(function (id) { return id !== 'welcome' && id !== 'done'; }).map(function (id) {
+    var n = need(id);
+    return '<li><span class="sr-setup-tile' + (n === 'optional' ? ' sr-setup-tile--off' : '') + '">' + ic(blurb[id][0], 17) + '</span><div class="sr-setup-min0"><p class="sr-setup-item-lead">' + NAMES[id] + ' ' + tag(n) + '</p><p class="sr-setup-item-text">' + blurb[id][1] + '</p></div></li>';
+  }).join('');
+  var stored = cfg.platform === 'web' ? 'Everything stays on this server, and nothing is collected.' : 'Everything stays on ' + here() + ', and nothing is collected.';
+  return {
+    h: re ? 'Set up SnowRaven' : "Welcome, let's get you set up",
+    body:
+      '<p class="sr-setup-lede">' + (re
+        ? 'This is the same setup you saw at first launch. Each step shows what is already in place, and nothing here turns anything off or removes anything.'
+        : 'SnowRaven turns your own eBird and Macaulay Library exports into a personal birding dashboard. ' + stored) + '</p>' +
+      '<p class="sr-setup-lede">Two things make SnowRaven work: your <strong>eBird backup</strong> and an <strong>eBird API key</strong>. Everything else here adds to it.</p>' +
+      '<p class="sr-setup-block-title" id="sr-setup-cover-t">What setup covers on ' + here() + '</p>' +
+      card('<ol class="sr-setup-cover" aria-labelledby="sr-setup-cover-t">' + list + '</ol>' +
+        '<p class="sr-setup-fine">You can pass over any step, the two needed ones included, and nothing is turned on unless you say yes. Setup can be opened again from the bottom of Settings.</p>'),
+    actions: btn((re ? 'Begin' : 'Begin setup') + ic('arrow-right', 16, 2.5), 'next', 'next', true)
+  };
+};
+
+STEP.location = function () {
+  var st = locState(), p = cfg.platform;
+  var win = p === 'windows', and = p === 'android', who = p === 'web' ? 'your browser' : osName(), Who = p === 'web' ? 'Your browser' : osName();
+  var ask = {
+    mac: 'macOS shows its own prompt, and you answer there. Saying yes here only raises that prompt.',
+    iphone: 'iOS shows its own prompt, and you answer there. SnowRaven asks for While Using the App only, never Always.',
+    ipad: 'iPadOS shows its own prompt, and you answer there. SnowRaven asks for While Using the App only, never Always.',
+    web: 'Your browser shows its own prompt, and you answer there. Saying yes here only raises that prompt.',
+    /* Says what Android's own prompt offers without promising its words, or that it appears at all. */
+    android: 'Saying yes here asks Android for location. If Android has not asked you before, it shows its own prompt, where you choose precise or approximate location, and while using the app or only this time. SnowRaven cannot see your answer without asking, so this step asks each time setup runs.',
+    /* True whether or not this Windows version draws a prompt: no prompt is promised. */
+    windows: 'Saying yes here asks Windows whether SnowRaven may use location. Windows answers from its own location setting, and depending on your version of Windows it may ask you first. SnowRaven cannot see that setting without asking, so this step asks each time setup runs.'
+  }[p];
+  var lede = iosLike()
+    ? 'SnowRaven uses your location to center the map on you, to measure distances, and for its home-screen widgets, which cannot ask for themselves. The app itself reads your location only while you are using it.'
+    : 'SnowRaven uses your location to center the map on you and to measure distances. It reads your location only while you are using the app.';
+  var later = 'When you use a location control, your coordinates stay on your device. They are sent outward only if you then run a search or a lookup with them.' + (iosLike() ? ' A home-screen widget, if you add one, reads your location each time ' + osName() + ' refreshes it and sends it to eBird with your own key to find nearby reports.' : '');
+  var body = '<p class="sr-setup-lede">' + lede + '</p>';
+  var actions;
+  if (st === 'ask') {
+    body += card(items([[win ? 'Windows decides' : and ? 'Android decides' : 'The question comes from ' + who, ask], ['No position is kept', win || and ? 'Setup does not keep, show, or send where you are.' : 'Setup does not keep, show, or send where you are. It only asks for the permission.'], ['Where coordinates go later', later]]));
+    actions = btn('Allow location', 'loc-yes', 'yes', true) + notNow();
+  } else if (st === 'waiting') {
+    body += status('info', '<strong>Waiting for your answer.</strong> ' + Who + ' is asking in its own prompt. You can keep going; the answer is taken whenever you give it.');
+    actions = cont();
+  } else if (st === 'refused') {
+    body += status('off', '<strong>Location is off for SnowRaven.</strong> ' + locationRefusedSentence(), isFresh('loc')) +
+      '<p class="sr-setup-lede">' + (win
+        ? 'Every location control in SnowRaven checks with Windows again when you press it, so nothing more is needed here once the setting is on.'
+        : and ? 'Every location control in SnowRaven asks Android again when you press it, so nothing more is needed here once location is allowed.'
+        : 'Setup cannot ask again, because ' + (p === 'web' ? 'the browser' : osName()) + ' has already been told no.') +
+      ' Everything else in SnowRaven works without it: you can type coordinates or search for a place by name.</p>';
+    actions = cont();
+  } else {
+    var okWords = win ? (st === 'granted' ? 'Location is on.' : 'Location is already on for SnowRaven.') : (st === 'granted' ? 'Location is allowed.' : 'Location is already allowed for SnowRaven.');
+    body += status('ok', '<strong>' + okWords + '</strong> No position was kept.', isFresh('loc')) +
+      card(items([['Where coordinates go later', later]]));
+    actions = cont();
+  }
+  return { h: 'Location', body: body, actions: actions };
+};
+
+/* One sentence before each yes, from what this device did in this run. Neither claims anything about what iCloud holds. */
+function fileSentence() {
+  var any = ['ebird', 'ml'].some(function (f) { return (S.added[f] && S.files[f]) || S.busy[f]; });
+  return any ? status('note', 'If your other devices already sync a copy, <strong>turning iCloud Sync on sends what you imported on ' + here() + ' earlier in setup to them and replaces theirs</strong>, because the copy imported most recently is the one kept.') : '';
+}
+function keySentence() {
+  return S.added.ebirdKey || S.added.openweatherKey ? status('note', 'If your other devices already share a key, <strong>turning Sync API keys on sends what you saved on ' + here() + ' earlier in setup to them and replaces theirs</strong>, because the key changed most recently is the one kept.') : '';
+}
+STEP.icloud = function () {
+  var avail = cfg.icloud;
+  var body = '<p class="sr-setup-lede">Keeps your eBird backup, ML export and eBird bar-chart files the same on every Mac, iPhone and iPad signed in to your iCloud account.</p>';
+  var actions;
+  if (avail === 'checking') {
+    body += status('info', '<strong>Checking whether iCloud can be used on ' + here() + '.</strong> This takes a moment after launch. You can wait, or keep going and turn it on later in Settings, under iCloud Sync.');
+    actions = cont();
+  } else if (avail === 'signedout') {
+    body += status('off', '<strong>iCloud Sync cannot be turned on yet.</strong> Sign in to iCloud in System Settings (or Settings on iPhone and iPad) to use sync.') +
+      '<p class="sr-setup-lede">Once you are signed in, turn it on in Settings, under iCloud Sync.</p>';
+    actions = cont();
+  } else if (!S.sync) {
+    body += fileSentence();
+    body += '<p class="sr-setup-block-title">Before you turn it on</p>' + card(items(icloudNote())) + keySentence() +
+      '<div class="sr-card sr-setup-block"><div class="sr-setup-item"><p class="sr-setup-item-lead" id="sr-setup-ks-l">Sync API keys</p><p class="sr-setup-item-text">Keeps your eBird and OpenWeather keys the same on every Mac, iPhone and iPad that also turns this on.</p>' +
+      '<p class="sr-setup-reason" id="sr-setup-ks-r">Turn on iCloud Sync first.</p>' +
+      '<div class="sr-setup-actions">' + '<button type="button" class="sr-btn-quiet" aria-disabled="true" aria-describedby="sr-setup-ks-r" data-act="noop" data-k="ks-off">Turn on Sync API keys</button></div></div></div>';
+    actions = btn('Turn on iCloud Sync', 'sync-yes', 'yes', true) + notNow();
+  } else {
+    var got = S.arrived || [], names = got.map(function (f) { return f === 'ebird' ? 'eBird backup' : 'Macaulay Library export'; });
+    var sent = ['ebird', 'ml'].filter(function (f) { return S.added[f] && S.files[f] && got.indexOf(f) < 0; }).map(function (f) { return f === 'ebird' ? 'eBird backup' : 'Macaulay Library export'; });
+    var syncNote = (sent.length ? 'Your ' + sent.join(' and ') + ' from ' + here() + ' went up to iCloud, and your other devices take ' + (sent.length > 1 ? 'them' : 'it') + ' at their next check. ' : '') +
+      (got.length ? 'Your ' + names.join(' and ') + ' arrived from ' + otherDevice() + '. ' + (got.length > 1 ? 'They show' : 'It shows') + ' as in place on the closing step, and on the earlier steps if you go back.' : '');
+    if (!syncNote) syncNote = (S.files.ebird || S.files.ml) ? 'The files on ' + here() + ' go up to iCloud.' : 'A file you import on any of your devices goes up to iCloud and arrives on the others.';
+    body += status('ok', '<strong>iCloud Sync is on.</strong> ' + syncNote, isFresh('sync'));
+    if (!S.keySync) {
+      body += keySentence();
+      body += '<p class="sr-setup-block-title">Sync API keys too?</p>' +
+        card('<div class="sr-setup-item"><p class="sr-setup-item-text">Keeps your eBird and OpenWeather keys the same on every Mac, iPhone and iPad that also turns this on.</p></div>' + items(keySyncNote()) +
+          '<p class="sr-setup-fine">Nothing is written to iCloud until you choose Turn on.</p>');
+      actions = btn('Turn on Sync API keys', 'keysync-yes', 'yes', true) + notNow();
+    } else {
+      body += status('ok', '<strong>Sync API keys is on.</strong> ' + (S.keysArrived ? 'A key arrived from ' + otherDevice() + '.' : 'The keys you save go up to iCloud.'), isFresh('keysync'));
+      actions = cont();
+    }
+  }
+  return { h: 'iCloud Sync', body: body, actions: actions };
+};
+
+STEP.alerts = function () {
+  var os = osName();
+  var body = '<p class="sr-setup-lede">Tells you when eBird reports a species you have never recorded near a place you choose. Turning it on is also what asks for permission to send notifications.</p>';
+  var actions;
+  var denied = 'Notifications are off for SnowRaven, so checks fill the inbox but no banner is sent. Turn them on in Settings, Notifications, SnowRaven.';
+  /* The key and backup steps come before this one, so the step can say which of
+     the three things Alerts waits for are already in place. */
+  function waits() {
+    var known = filesKnown(), file = known && S.files.ebird;
+    function li(state, name, text) { return '<li data-state="' + state + '">' + (state === 'yes' ? ic('circle-check') : state === 'no' ? ic('circle') : '<span class="sr-setup-dash" aria-hidden="true"></span>') + '<div class="sr-setup-min0"><p class="sr-setup-sum-name">' + name + '</p><p class="sr-setup-sum-state">' + text + '</p></div></li>'; }
+    return '<p class="sr-setup-block-title" id="sr-setup-waits-t">Alerts begins checking once these three exist</p>' +
+      card('<ul class="sr-setup-sum" aria-labelledby="sr-setup-waits-t">' +
+        li(S.keys.ebird ? 'yes' : 'no', 'An eBird API key', S.keys.ebird ? '<b>Saved.</b>' : '<b>Not saved yet.</b> Add it in Settings, under API Keys.') +
+        li(!known ? 'unknown' : file ? 'yes' : 'no', 'Your eBird backup', !known ? "<b>Not known.</b> SnowRaven couldn't check whether a file is saved." : file ? '<b>Saved.</b>' : S.busy.ebird ? '<b>Still importing.</b>' : '<b>No file saved yet.</b> Import it in Settings, under Default Files.') +
+        (S.place ? li('yes', 'A place to measure from', '<b>Chosen.</b> It is changed in Settings, under Alerts.') : li('no', 'A place to measure from', 'Chosen in Settings, under Alerts. Setup does not choose one.')) + '</ul>' +
+        '<p class="sr-setup-fine">' + (S.keys.ebird && file && S.place ? (S.alerts ? 'All three exist, so Alerts is checking.' : 'All three exist, so Alerts begins checking once it is on.') : 'Until all three exist, nothing is checked.') + '</p>');
+  }
+  if (cfg.icloud === 'checking') {
+    body += status('info', '<strong>Checking whether Alerts is on.</strong> This takes a moment after launch. You can wait, or keep going and turn it on later in Settings, under Alerts.');
+    actions = cont();
+  } else if (S.prompt === 'notif') {
+    body += status('info', '<strong>Waiting for your answer.</strong> ' + os + ' is asking about notifications in its own prompt.');
+    actions = cont();
+  } else if (S.alerts) {
+    body += status('ok', '<strong>Alerts is on.</strong> ' + (S.place ? 'Its place, radius, cadence, and quiet hours are in Settings, under Alerts.' : 'Choose the place to measure from in Settings, under Alerts.'), isFresh('alerts'));
+    if (S.notif === 'denied') body += status('off', denied, isFresh('alerts'));
+    body += waits();
+    actions = cont();
+  } else {
+    body += '<p class="sr-setup-block-title">What a yes does</p>' + card(items([
+      ['Notifications', os + ' asks whether SnowRaven may send notifications at the moment you turn Alerts on. That prompt is the notification permission, and setup never asks for it any other way.'],
+      ['What a check sends', 'A check sends the chosen coordinates to eBird with your own key, the same nearby-sightings request Nearby Lifers makes. Nothing is sent to the developer.'],
+      ['Its settings', 'The place, radius, cadence, and quiet hours are set in Settings, under Alerts. Setup sets none of them.'],
+      ['Turning it off', 'Switch Alerts off there at any time, and every scheduled check and pending notification stops at once.']
+    ])) + waits();
+    actions = btn('Turn on Alerts', 'alerts-yes', 'yes', true) + notNow();
+  }
+  return { h: 'Alerts', body: body, actions: actions };
+};
+
+function fileStep(slot) {
+  var eb = slot === 'ebird';
+  var info = S.files[slot], busy = S.busy[slot], ref = S.refusal[slot], known = filesKnown();
+  var word = mobileApp() ? ['Import file…', 'Import new…', 'Importing…'] : ['Upload file', 'Upload new', 'Uploading…'];
+  var save = cfg.platform === 'android' ? 'Save the download where the file picker can reach it: Downloads or your files app.' : iosLike() ? 'Save the download to the Files app, where the file picker can reach it.' : '';
+  var how = eb
+    ? ['Go to <strong>ebird.org</strong> → My eBird → <strong>Download My Data</strong>', "Save the download, and if it's a <code>.zip</code> unzip it to get <code>MyEBirdData.csv</code>"]
+    : ['Go to <strong>macaulaylibrary.org</strong> → <strong>My Media</strong>', 'Set the media-type filter to <strong>All</strong> (not just Birds) so every item is included', "Click <strong>Save Spreadsheet</strong>; don't rename the downloaded file"];
+  if (save) how.push(save);
+  var lede = eb
+    ? 'Your eBird backup is the export of every checklist you have submitted. It is one of the two things SnowRaven needs: nearly every tab reads it, from Statistics and Map Explorer to Life Lists.'
+    : 'Your Macaulay Library export lists the photos, audio, and video you have uploaded. SnowRaven reads it wherever it counts or shows your own media, such as Multimedia and the Media card on Statistics.';
+  var tile, line, pill = '';
+  if (!known) { tile = ['file-question', ' sr-setup-tile--off']; line = "Couldn't check whether a file is saved on " + here() + '.'; }
+  else if (info) {
+    tile = ['file-check', ''];
+    line = '<b>' + info.name + '</b> · Saved ' + info.date + (info.from ? '<span class="sr-setup-sync">' + ic('circle-check', 13) + '<span>Up to date · ' + info.from + '</span></span>' : '');
+  } else { tile = ['file-question', ' sr-setup-tile--off']; line = eb ? 'Your eBird sightings export, used across most tabs' : 'Your Macaulay Library export, powers the Multimedia tab'; pill = '<span class="sr-setup-pill">No file saved</span>'; }
+  var replace = known && info ? '<button type="button" class="sr-btn-quiet" data-act="import-' + slot + '" data-k="import"' + (busy ? ' disabled aria-busy="true"' : '') + '>' + (busy ? word[2] : word[1]) + '</button>' : '';
+  var body = '<p class="sr-setup-lede">' + lede + '</p>' +
+    '<p class="sr-setup-block-title" id="sr-setup-how-t">How to get it</p>' +
+    card('<div class="sr-setup-how-wrap"><ol class="sr-setup-how" aria-labelledby="sr-setup-how-t">' + how.map(function (t, i) { return '<li><span class="n" aria-hidden="true">' + (i + 1) + '</span><div class="sr-setup-min0">' + t + '</div></li>'; }).join('') + '</ol>' +
+      '<p class="sr-setup-link-row">' + (eb ? link("Open eBird's download page", 'https://ebird.org/downloadMyData') : link('Open the Macaulay Library', 'https://www.macaulaylibrary.org/')) + '</p></div>' +
+      (eb ? '' : "<p class=\"sr-setup-fine\">The download's name carries your Macaulay Library ID, which SnowRaven reads to link to your own media pages. That is why it should keep its name.</p>")) +
+    '<p class="sr-setup-block-title">' + (info && known ? 'Saved on ' + here() : 'Import it here') + '</p>' +
+    card('<div class="sr-setup-file"><span class="sr-setup-tile' + tile[1] + '">' + ic(tile[0], 18, 1.75) + '</span><div class="sr-setup-min0"><p class="sr-setup-file-name">' + (eb ? 'eBird Backup' : 'ML Export') + '</p><div class="sr-setup-file-line">' + line + '</div></div>' + pill + replace + '</div>') +
+    (busy ? status('info', (mobileApp() ? 'Importing ' : 'Uploading ') + FILES[slot].name + '. You can keep going; the import finishes without you.') : '') +
+    (ref ? status('error', ref, true) : '') +
+    (isFresh(slot) ? status('ok', '<strong>' + (eb ? 'eBird backup saved.' : 'Macaulay Library export saved.') + '</strong> The tabs that read it show your data as soon as you open them.', true) : '');
+  var actions;
+  if (known && info) actions = cont();
+  else actions = btn(busy ? word[2] : word[0], 'import-' + slot, 'import', true, busy ? ' disabled aria-busy="true"' : '') + (busy ? btn('Continue', 'next', 'next', false) : notNow());
+  return { h: NAMES[slot], body: body, actions: actions, after: wayOut('file', !!info) };
+}
+STEP.ebird = function () { return fileStep('ebird'); };
+STEP.ml = function () { return fileStep('ml'); };
+
+/* The two keys. The eBird key is one of the two things SnowRaven needs; the
+   OpenWeather key is an extra with a payment-card caveat of its own. Drawn as two
+   steps (recommended) or as one step with two visibly different halves. */
+var KEY = {
+  ebird: {
+    title: 'eBird API Key', id: 'sr-setup-key-0',
+    why: function () { return 'Anything that asks eBird a question needs it: a checklist for a weather lookup, a county species list for Targets, recent sightings for the Map Explorer' + (iosLike() ? ', and the home-screen widgets and Alerts' : '') + '. It is free.'; },
+    how: function () { return ['Sign in to your eBird account at <strong>ebird.org</strong>', 'Go to ' + link('ebird.org/api/keygen', 'https://ebird.org/api/keygen'), 'Copy the key shown on that page and paste it below']; }
+  },
+  openweather: {
+    title: 'OpenWeather API Key', id: 'sr-setup-key-1',
+    why: function () { return 'Used for weather only. The key must be subscribed to the “One Call by Call” plan, and subscribing needs a payment card on file with OpenWeather even though the first 1,000 calls a day are free.'; },
+    limit: 'In your OpenWeather account’s Billing plans, set the daily call limit to 1,000, the free allowance, so you are never charged.',
+    how: function () { return ['Create a free account at ' + link('openweathermap.org', 'https://openweathermap.org/api'), 'Under API keys, copy the default key', 'Under Billing plans, subscribe to <strong>One Call by Call</strong>', 'Paste the key below']; }
+  }
+};
+function keyCard(slot, lead) {
+  var k = KEY[slot], title = k.title, why = k.why(), how = k.how(), id = k.id;
+  {
+    var saved = S.keys[slot];
+    return '<div class="sr-card sr-setup-block"><div class="sr-setup-item"><p class="sr-setup-item-lead">' + lead + '</p><p class="sr-setup-item-text">' + why + '</p></div>' +
+      (k.limit ? '<div class="sr-setup-item"><p class="sr-setup-item-lead">The daily call limit</p><p class="sr-setup-item-text">' + k.limit + '</p></div>' : '') +
+      '<div class="sr-setup-how-wrap"><ol class="sr-setup-how">' + how.map(function (t, i) { return '<li><span class="n" aria-hidden="true">' + (i + 1) + '</span><div class="sr-setup-min0">' + t + '</div></li>'; }).join('') + '</ol></div>' +
+      (saved ? '<div class="sr-setup-item">' + '<div class="sr-setup-sync">' + ic('circle-check', 13) + '<span>A key is saved on ' + here() + '. Setup never shows it.</span></div></div>' : '') +
+      '<div class="sr-setup-field"><label for="' + id + '">' + title + (saved ? ', replacement' : '') + '</label><input class="sr-setup-input" id="' + id + '" data-slot="' + slot + '" data-k="in-' + slot + '" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (saved ? 'Enter new key to replace' : 'Paste your API key') + '" value="' + S.typed[slot].replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"></div></div>';
+  }
+}
+function keysLabel(slot) {
+  var typed = S.typed[slot].trim();
+  return { primary: !!typed || S.keys[slot], html: typed ? 'Save and continue' + ic('arrow-right', 16, 2.5) : S.keys[slot] ? 'Continue' + ic('arrow-right', 16, 2.5) : 'Not now' };
+}
+function keysForward(slot) { var l = keysLabel(slot); return btn(l.html, 'keys-next', 'next', l.primary); }
+var KEY_WHAT = 'An API key is a private code SnowRaven uses to ask a service questions on your behalf.';
+STEP.ekey = function () {
+  return {
+    h: NAMES.ekey,
+    body: '<p class="sr-setup-lede">' + KEY_WHAT + ' The eBird key is one of the two things SnowRaven needs. It is saved on ' + here() + ' and sent only to eBird.</p>' + keyCard('ebird', 'What it is for'),
+    actions: keysForward('ebird'), after: wayOut('keys', S.keys.ebird)
+  };
+};
+STEP.wkey = function () {
+  return {
+    h: NAMES.wkey,
+    body: '<p class="sr-setup-lede">Adds the weather to any checklist you look up. The key is saved on ' + here() + ' and sent only to OpenWeather.</p>' + keyCard('openweather', 'Before you get one'),
+    actions: keysForward('openweather'), after: wayOut('keys', S.keys.openweather)
+  };
+};
+
+STEP.done = function () {
+  var L = steps(), known = filesKnown(), needed = [], extras = [];
+  function row(list, state, name, text) { list.push('<li data-state="' + state + '">' + (state === 'yes' ? ic('circle-check') : state === 'no' ? ic('circle') : '<span class="sr-setup-dash" aria-hidden="true"></span>') + '<div class="sr-setup-min0"><p class="sr-setup-sum-name">' + name + '</p><p class="sr-setup-sum-state">' + text + '</p></div></li>'); }
+  function fileRow(list, slot, name, rowName) {
+    if (!known) row(list, 'unknown', name, "<b>Not known.</b> SnowRaven couldn't check whether a file is saved. Settings, under Default Files, shows it.");
+    else if (S.files[slot]) row(list, 'yes', name, '<b>Saved.</b> ' + S.files[slot].name + ', ' + S.files[slot].date + '.');
+    else if (S.busy[slot]) row(list, 'unknown', name, '<b>Still importing.</b> It finishes without you. Settings, under Default Files, shows the result.');
+    else row(list, 'no', name, '<b>No file saved.</b> Import it in Settings, under Default Files, in the ' + rowName + ' row.');
+  }
+  function keyRow(list, slot, name) {
+    if (S.keys[slot]) row(list, 'yes', name, '<b>Saved.</b>');
+    else row(list, 'no', name, '<b>No key saved.</b> Add it in Settings, under API Keys.');
+  }
+  /* The two things SnowRaven needs, first and on their own. */
+  fileRow(needed, 'ebird', 'eBird backup', 'eBird Backup');
+  keyRow(needed, 'ebird', 'eBird API key');
+  /* The extras, in the order setup offered them. */
+  fileRow(extras, 'ml', 'Macaulay Library export', 'ML Export');
+  keyRow(extras, 'openweather', 'OpenWeather API key');
+  if (L.indexOf('location') >= 0) {
+    var ls = locState(), win = cfg.platform === 'windows';
+    if (ls === 'allowed' || ls === 'granted') row(extras, 'yes', 'Location', win ? '<b>On.</b>' : '<b>Allowed.</b>');
+    else if (ls === 'refused') row(extras, 'no', 'Location', '<b>Off for SnowRaven.</b> ' + locationRefusedSentence());
+    else if (ls === 'waiting') row(extras, 'unknown', 'Location', '<b>Not answered yet.</b> The prompt is still open.');
+    else if (noRead(cfg)) row(extras, 'no', 'Location', '<b>Not asked in this run.</b> Setup did not ask ' + osName() + ' about location this time, and SnowRaven cannot see the ' + osName() + ' setting without asking. Any location control asks when you press it, such as Use my location in Settings, under Default Location.');
+    else row(extras, 'no', 'Location', '<b>Not asked.</b> Any location control asks when you press it, such as Use my location in Settings, under Default Location.');
+  }
+  if (L.indexOf('alerts') >= 0) {
+    if (cfg.icloud === 'checking') row(extras, 'unknown', 'Alerts', '<b>Not known yet.</b> SnowRaven is still checking. Settings, under Alerts, shows it.');
+    else if (S.alerts) row(extras, 'yes', 'Alerts', '<b>On.</b> ' + (S.notif === 'denied' ? 'Notifications are off for SnowRaven, so no banner is sent. ' : '') + 'Its place, radius, cadence, and quiet hours are in Settings, under Alerts.');
+    else row(extras, 'no', 'Alerts', '<b>Off.</b> Turn it on in Settings, under Alerts.');
+  }
+  if (L.indexOf('icloud') >= 0) {
+    if (cfg.icloud === 'checking') row(extras, 'unknown', 'iCloud Sync', '<b>Not known yet.</b> SnowRaven is still checking. Settings, under iCloud Sync, shows it.');
+    else if (S.sync) row(extras, 'yes', 'iCloud Sync', '<b>On.</b> ' + (S.keySync ? 'Sync API keys is on too.' : 'Sync API keys is off; it is in Settings, under iCloud Sync.'));
+    else row(extras, 'no', 'iCloud Sync', '<b>Off.</b> Turn it on in Settings, under iCloud Sync.');
+  }
+  /* One plain sentence on whether the two essentials are in place. Calm, never an error. */
+  var file = !known ? 'unknown' : S.files.ebird ? 'yes' : S.busy.ebird ? 'busy' : 'no', key = S.keys.ebird;
+  var verdict;
+  if (file === 'yes' && key) verdict = status('ok', '<strong>SnowRaven has the two things it needs.</strong> Your eBird backup and your eBird API key are both saved.');
+  else if (file === 'unknown') verdict = status('info', "<strong>SnowRaven couldn't check your eBird backup.</strong> Settings, under Default Files, shows whether it is saved." + (key ? ' Your eBird API key is saved.' : ' It still needs an eBird API key too: add it in Settings, under API Keys.'));
+  else if (file === 'busy') verdict = status('info', '<strong>Your eBird backup is still importing.</strong> It finishes without you.' + (key ? ' Your eBird API key is saved.' : ' SnowRaven still needs an eBird API key: add it in Settings, under API Keys.'));
+  else {
+    var missing = (file === 'no' ? ['your eBird backup'] : []).concat(key ? [] : ['an eBird API key']);
+    var where = (file === 'no' ? ['the backup in Settings, under Default Files'] : []).concat(key ? [] : ['the key in Settings, under API Keys']);
+    verdict = status('todo', '<strong>SnowRaven still needs ' + missing.join(' and ') + '.</strong> Add ' + where.join(', and ') + '. Until then, the tabs that need ' + (missing.length > 1 ? 'them' : 'it') + ' show how to add ' + (missing.length > 1 ? 'them' : 'it') + '.');
+  }
+  var re = cfg.run === 'rerun';
+  return {
+    h: 'Setup is finished',
+    body: '<p class="sr-setup-lede">Here is what is in place on ' + here() + ', and where to find the rest. Nothing will ask you about any of it again.</p>' + verdict +
+      '<p class="sr-setup-block-title" id="sr-setup-sum-need">What SnowRaven needs</p>' + card('<ul class="sr-setup-sum" aria-labelledby="sr-setup-sum-need">' + needed.join('') + '</ul>') +
+      '<p class="sr-setup-block-title" id="sr-setup-sum-extra">Extras</p>' + card('<ul class="sr-setup-sum" aria-labelledby="sr-setup-sum-extra">' + extras.join('') + '</ul>' + '<p class="sr-setup-fine">Setup can be opened again from the bottom of Settings.</p>'),
+    actions: btn(re ? 'Back to Settings' : 'Start using SnowRaven', 'finish', 'finish', true)
+  };
+};
+
+/* ════════════ Rendering ════════════ */
+var live = { polite: null, alert: null };
+function announce(text, assertive) {
+  var region = assertive ? live.alert : live.polite; if (!region) return;
+  S.seq += 1; region.innerHTML = '<span data-seq="' + S.seq + '">' + text + '</span>';   /* a new node each time, so a repeated line announces again */
+}
+
+function shellHtml() {
+  var tabs = ['Weather', 'Species Detail', 'Statistics', 'Calendar', 'Map Explorer', 'Multimedia', 'Breeding Codes', 'Named Birds', 'Checklists', 'List Comparer', 'Targets', 'Life Lists', 'Hotspot Reports', 'Family Tree'];
+  var set = cfg.view === 'settings' || S.closed === 'rerun';
+  var nav = '<ul>' + tabs.map(function (t, i) { return '<li class="' + (!set && i === 0 ? 'is-active' : '') + '">' + t + '</li>'; }).join('') + '<li class="is-last' + (set ? ' is-active' : '') + '">Settings</li></ul>';
+  var bar = tabs.slice(0, 4).map(function (t, i) { return '<span class="' + (!set && i === 0 ? 'is-active' : '') + '">' + t + '</span>'; }).join('') + '<span class="' + (set ? 'is-active' : '') + '">More</span>';
+  var main;
+  if (set) {
+    var desktopApp = cfg.platform === 'mac' || cfg.platform === 'windows';
+    var setup = '<div class="sr-section"><div class="sr-section-head"><span id="sr-set-setup">Setup</span></div><div class="sr-card"><div class="sr-card-pad">' +
+      '<p class="sr-card-text">Walk through setup again: your two data files, your API keys' + (hasLocStep(cfg) || isApple(cfg) ? ', and the permissions and opt-ins on ' + here() : '') + '. It shows what is already in place and removes nothing.</p>' +
+      '<button type="button" class="sr-btn-quiet" id="sr-run-setup" data-act="rerun" data-k="rerun">Run setup again</button></div></div></div>';
+    var ack = '<div class="sr-section"><div class="sr-section-head"><span>Acknowledgments</span></div><div class="sr-card"><div class="sr-card-pad"><button type="button" class="sr-btn-quiet" aria-expanded="false" data-act="noop">View acknowledgments</button></div></div></div>';
+    var trouble = desktopApp ? '<div class="sr-section"><div class="sr-section-head"><span>Troubleshooting</span></div><div class="sr-card"><div class="sr-card-pad"><p class="sr-card-text">If the map or species lookups stop working, rebuilding the app\'s local caches usually fixes it. The app will restart.</p><button type="button" class="sr-btn-quiet" data-act="noop">Rebuild caches</button></div></div></div>' : '';
+    main = '<div class="sr-page"><div class="sr-card sr-card--tail" aria-hidden="true"><div class="sr-card-pad"><p class="sr-card-text">Drag to reorder the tabs, or hide the ones you do not use. Changes are saved on ' + here() + '.</p><span class="sr-btn-quiet">Reset to default order</span></div></div>' +
+      trouble + ack + setup +
+      '<div class="mock-note"><strong>Mockup note</strong>This is the end of the Settings page; the sections above it are unchanged and not drawn. Setup is the very last thing on the page, below Acknowledgments.</div></div>';
+  } else {
+    main = '<div class="sr-page"><h1 class="sr-page-title">Weather</h1><div class="mock-note"><strong>Mockup note</strong>Setup has closed and you are on the tab the app launched on. Nothing in the app mentions setup again; the tabs\' own “setup required” panels are unchanged. The way back in is at the bottom of Settings.' +
+      '<div class="mock-row"><button type="button" class="sr-btn-quiet" data-act="show-settings" data-k="show-settings">Show the bottom of Settings</button><button type="button" class="sr-btn-quiet" data-act="restart">Start the flow over</button></div></div></div>';
+  }
+  return '<div class="sr-shell"><header class="sr-hdr">' + raven(26) + WORDMARK + '</header><div class="sr-shell-body"><nav class="sr-nav" aria-hidden="true">' + nav + '</nav><main class="sr-main" id="sr-main" tabindex="-1">' + main + '</main></div><div class="sr-navbar" aria-hidden="true">' + bar + '</div></div>';
+}
+
+function chromeHtml() {
+  var p = cfg.platform, f = cfg.frame, t = 0, b = 0, l = 0, r = 0, html = '';
+  if (p === 'iphone' && f === 'p390') { t = 59; b = 34; html = '<div class="sim-chrome sim-status"><span>9:41</span><span>5G</span></div><div class="sim-chrome sim-island"></div><div class="sim-chrome sim-home"></div>'; }
+  else if (p === 'iphone' && f === 'p320') { t = 20; html = '<div class="sim-chrome sim-status"><span>9:41</span><span>5G</span></div>'; }
+  else if (p === 'iphone' && f === 'land') { l = 59; r = 59; b = 21; html = '<div class="sim-chrome sim-island sim-island--left"></div><div class="sim-chrome sim-home"></div>'; }
+  else if (p === 'ipad' && f === 'tablet') { t = 24; b = 20; html = '<div class="sim-chrome sim-status"><span>9:41</span><span>Wi-Fi</span></div><div class="sim-chrome sim-home"></div>'; }
+  else if (p === 'android' && (f === 'p390' || f === 'p320')) { t = 30; b = 20; html = '<div class="sim-chrome sim-status"><span>9:41</span><span>LTE</span></div><div class="sim-chrome sim-punch"></div><div class="sim-chrome sim-home"></div>'; }
+  root.style.setProperty('--inset-top', t + 'px'); root.style.setProperty('--inset-bottom', b + 'px');
+  root.style.setProperty('--inset-left', l + 'px'); root.style.setProperty('--inset-right', r + 'px');
+  return html;
+}
+
+function flowHtml() {
+  var L = steps(), id = L[S.idx], last = id === 'done';
+  var band = '<div class="sr-setup-band"><div class="sr-setup-brand">' + raven(22) + WORDMARK + '</div><div class="sr-setup-band-actions">' +
+    '<button type="button" class="sr-setup-doc" data-act="docs" data-k="docs">' + ic('book-open', 15) + 'Documentation</button>' +
+    (last && cfg.host === 'loaded' ? '' : '<button type="button" class="sr-btn-quiet sr-setup-skip" data-act="skip" data-k="skip">Skip setup</button>') + '</div></div>';
+  var inner;
+  if (cfg.host === 'loading') {
+    inner = '<div class="sr-setup-hoststate"><p class="sr-setup-loading" id="sr-setup-h" tabindex="-1"><span class="sr-setup-dash" aria-hidden="true"></span>Loading setup…</p></div>';
+  } else if (cfg.host === 'failed') {
+    inner = '<div class="sr-setup-hoststate"><h1 class="sr-setup-h" id="sr-setup-h" tabindex="-1">Setup could not load</h1><p>Nothing was changed. You can try again, or skip setup and open it later from the bottom of Settings.</p><div class="sr-setup-actions">' + btn('Try again', 'retry', 'retry', true) + '</div></div>';
+  } else {
+    var s = STEP[id]();
+    var detour = S.returnTo != null && id === 'icloud', nx = S.idx + 1, passed = L[nx] === 'icloud' && passOver();
+    var nextLine = detour ? 'back to step ' + (S.returnTo + 1) + ', ' + NAMES[L[S.returnTo]] : passed ? NAMES[L[nx + 1]] + '. iCloud Sync was opened earlier and is not asked again.' : NAMES[L[nx]];
+    var rail = '<aside class="sr-setup-rail"><p class="sr-setup-rail-title" id="sr-setup-rail-t">Setup on ' + here() + '</p><ol aria-labelledby="sr-setup-rail-t">' + L.map(function (x, i) {
+      return '<li' + (i === S.idx ? ' aria-current="step"' : '') + '><span class="n" aria-hidden="true">' + (i + 1) + '</span><span>' + NAMES[x] + '</span>' + (need(x) === 'needed' ? '<span class="need">needed</span>' : '') + (inPlace(x) ? '<span class="ok">' + ic('check', 14, 2.5) + '<span class="sr-only">in place</span></span>' : '') +
+        (detour && i === S.returnTo ? '<span class="note">You return here</span>' : '') + (x === 'icloud' && passOver() && i > S.idx ? '<span class="note">Opened earlier, not asked again</span>' : '') + '</li>';
+    }).join('') + '</ol><p class="sr-setup-rail-foot">SnowRaven needs two of these to work. The rest add to it. Any step can be passed over, and Skip setup keeps what you have done.</p></aside>';
+    var nd = need(id);
+    inner = '<div class="sr-setup-layout">' + rail + '<div class="sr-setup-step' + (S.entering ? ' is-entering' : '') + '" data-dir="' + S.dir + '">' +
+      '<div class="sr-setup-head">' + (S.idx > 0 ? '<button type="button" class="sr-setup-back" data-act="back" data-k="back">' + ic('arrow-left', 15) + 'Back</button>' : '') +
+      '<p class="sr-setup-pos" id="sr-setup-pos">Step ' + (S.idx + 1) + ' of ' + L.length + (detour ? ', opened early from step ' + (S.returnTo + 1) : '') + '</p>' + (nd ? tag(nd, 'sr-setup-need') : '') + '</div>' +
+      '<h1 class="sr-setup-h" id="sr-setup-h" tabindex="-1" aria-describedby="sr-setup-pos' + (nd ? ' sr-setup-need' : '') + '">' + s.h + '</h1>' + s.body +
+      '<div class="sr-setup-actions">' + s.actions + '</div>' +
+      (last ? '' : '<p class="sr-setup-next' + (detour ? ' is-detour' : '') + '">Next: ' + nextLine + '</p>') + (s.after || '') + '</div></div>';
+  }
+  return band + '<div class="sr-setup-scroller" id="sr-setup-scroller">' + inner + '</div>';
+}
+
+function promptFloats() { return S.prompt === 'loc' && !iosLike() && cfg.platform !== 'android'; }
+function promptHtml() {
+  if (!S.prompt) return '';
+  var p = cfg.platform, t, body, yes, no;
+  if (S.prompt === 'notif') { t = '“SnowRaven” Would Like to Send You Notifications'; body = 'Notifications may include alerts, sounds, and icon badges. These can be configured in Settings.'; yes = 'Allow'; no = 'Don’t Allow'; }
+  else if (p === 'web') { t = 'This site wants to know your location'; body = 'Your browser draws this prompt, in its own words.'; yes = 'Allow'; no = 'Block'; }
+  else if (p === 'windows') { t = 'Let SnowRaven access your precise location?'; body = 'Some versions of Windows draw a prompt like this, in their own words. Others answer from the location setting without asking.'; yes = 'Yes'; no = 'No'; }
+  else if (p === 'android') { t = 'Allow SnowRaven to access this device’s location?'; body = 'Android draws this prompt, in its own words. It offers precise or approximate location, and while using the app or only this time.'; yes = 'While using the app'; no = 'Don’t allow'; }
+  else { t = iosLike() ? 'Allow “SnowRaven” to use your location?' : '“SnowRaven” would like to use your current location.'; body = 'SnowRaven uses your location to center the map on your current position, and to measure distances in its home-screen widgets.'; yes = iosLike() ? 'Allow While Using App' : 'Allow'; no = 'Don’t Allow'; }
+  return '<div class="sim-prompt-root' + (promptFloats() ? ' sim-prompt-root--float' : '') + '"><div class="sim-prompt" role="alertdialog" aria-modal="' + !promptFloats() + '" aria-labelledby="sim-prompt-t"><div class="sim-prompt-tag">Simulated system prompt</div><h2 id="sim-prompt-t">' + t + '</h2><p>' + body + '</p>' +
+    '<button type="button" data-act="prompt-yes" data-k="prompt-yes">' + yes + '</button><button type="button" data-act="prompt-no">' + no + '</button></div></div>';
+}
+
+function docsHtml() {
+  if (!S.docs) return '';
+  return '<div class="sr-help-mock" role="dialog" aria-modal="true" aria-labelledby="sr-help-t"><div class="sr-help-mock-head"><h2 id="sr-help-t">Documentation</h2><button type="button" class="sr-btn-quiet" data-act="docs-close" data-k="docs-close">Close</button></div>' +
+    '<div class="sr-help-mock-body"><div><h3>Getting Started</h3>' +
+    '<p>When you first open SnowRaven, with no keys or files saved yet, setup opens. It walks through your eBird backup, your Macaulay Library export, an eBird API key, and an OpenWeather API key, marking the two SnowRaven needs (the eBird backup and the eBird key), and then offers what exists on your device: location, Alerts, and iCloud Sync.</p>' +
+    '<p>Every step can be passed over with <strong>Not now</strong>, and <strong>Skip setup</strong> closes it from any step and keeps whatever you have already done. Nothing asks again afterward.</p>' +
+    '<p>To open setup again, go to Settings and choose <strong>Run setup again</strong> at the bottom of the page. It shows what is already in place and removes nothing.</p>' +
+    '<div class="mock-note"><strong>Mockup note</strong>A stand-in for the real Help overlay, showing the Getting Started words that would replace the Welcome screen paragraph. It opens above setup; Close or Escape returns to the same step with focus on Documentation.</div></div></div></div>';
+}
+
+var panel = null, shellEl = null, chromeEl = null, overEl = null;
+function build() {
+  app.innerHTML = '<div id="sr-shell-slot"></div><div id="sr-panel-slot"></div><div id="sr-over-slot"></div><div id="sr-chrome-slot" aria-hidden="true"></div>';
+  shellEl = document.getElementById('sr-shell-slot'); overEl = document.getElementById('sr-over-slot'); chromeEl = document.getElementById('sr-chrome-slot');
+}
+function render(stepChanged, wantFocus) {
+  var canFocus = document.hasFocus() || wantFocus;
+  var ae = document.activeElement, key = ae && ae.dataset ? ae.dataset.k : null;
+  root.dataset.theme = cfg.theme;
+  root.style.fontSize = (cfg.scale * 100) + '%';
+  chromeEl.innerHTML = chromeHtml();
+  shellEl.innerHTML = shellHtml();
+  var flowOpen = S.open && cfg.view === 'flow';
+  var slot = document.getElementById('sr-panel-slot');
+  if (flowOpen) {
+    if (!panel) {
+      slot.innerHTML = '<div class="sr-setup-panel" role="dialog" aria-modal="true" aria-label="Set up SnowRaven"><div id="sr-setup-body"></div>' +
+        '<div class="sr-only" role="status" id="sr-live-polite"></div><div class="sr-only" role="alert" id="sr-live-alert"></div></div>';
+      panel = slot.firstChild; live.polite = document.getElementById('sr-live-polite'); live.alert = document.getElementById('sr-live-alert');
+    }
+    S.entering = !!stepChanged;
+    var bodyEl = document.getElementById('sr-setup-body');
+    bodyEl.style.display = 'contents';
+    bodyEl.innerHTML = flowHtml();
+    shellEl.firstChild.setAttribute('inert', '');
+    if (stepChanged) document.getElementById('sr-setup-scroller').scrollTop = 0;
+  } else if (panel) { slot.innerHTML = ''; panel = null; live.polite = live.alert = null; }
+  overEl.innerHTML = flowOpen ? docsHtml() + promptHtml() : '';
+  if (!flowOpen && (cfg.view === 'settings' || S.closed === 'rerun')) { var m = document.getElementById('sr-main'); m.scrollTop = m.scrollHeight; }
+  S.fresh = null;
+  if (!canFocus) return;
+  var target = null;
+  if (flowOpen && S.prompt && !promptFloats()) target = overEl.querySelector('[data-k="prompt-yes"]');
+  else if (flowOpen && S.docs) target = overEl.querySelector('[data-k="docs-close"]');
+  else if (flowOpen) target = stepChanged ? document.getElementById('sr-setup-h') : (key && panel.querySelector('[data-k="' + key + '"]')) || panel.querySelector('[data-k="next"]') || document.getElementById('sr-setup-h');
+  else if (S.closed === 'rerun' || cfg.view === 'settings') target = document.getElementById('sr-run-setup');
+  else target = document.getElementById('sr-main');
+  if (target) target.focus({ preventScroll: !stepChanged && flowOpen });
+}
+
+function tellParent(patch) { Object.assign(cfg, patch); if (window.parent !== window) window.parent.postMessage({ type: 'sync', patch: patch }, '*'); }
+function go(delta) {
+  var L = steps(), n, onIcloud = L[S.idx] === 'icloud';
+  /* With iCloud Sync on and Sync API keys still offered, the forward control is that offer's "Not now". */
+  if (onIcloud && delta > 0 && cfg.icloud === 'ready' && S.sync && !S.keySync) S.keysDeclined = true;
+  if (S.returnTo != null && onIcloud) {
+    /* A detour, opened by "Go to iCloud Sync": forward and Back both return to the step it was opened
+       from. "Not now" is an answer (a yes is one already); Back records none. */
+    if (delta > 0 && cfg.icloud === 'ready') S.icloudAnswered = true;
+    n = S.returnTo; S.returnTo = null; delta = -1;
+  } else {
+    n = S.idx + delta;
+    /* Passing over is a rule on going forward into the step and on nothing else: Back from the closing step still shows it. */
+    if (delta > 0 && L[n] === 'icloud' && passOver()) n += 1;
+  }
+  if (n < 0 || n >= L.length) return; S.idx = n; S.dir = delta; render(true, true);
+}
+/* Typed key text is saved by the forward control, and by the jump to iCloud Sync, the same way. */
+function saveTyped() {
+  var saved = [];
+  ['ebird', 'openweather'].forEach(function (k) { if (S.typed[k].trim()) { S.keys[k] = true; S.added[k + 'Key'] = true; S.typed[k] = ''; saved.push(k === 'ebird' ? 'eBird' : 'OpenWeather'); } });
+  return saved;
+}
+function saidSaved(saved) { if (saved.length) announce(saved.join(' and ') + (saved.length > 1 ? ' keys saved.' : ' key saved.')); }
+function closeFlow() {
+  S.open = false; S.prompt = null; S.docs = false;
+  if (cfg.run === 'rerun') { S.closed = 'rerun'; tellParent({ view: 'settings' }); } else { S.closed = 'first'; }
+  render(false, true);
+}
+
+var ACT = {
+  next: function () { go(1); },
+  back: function () { go(-1); },
+  skip: closeFlow,
+  finish: closeFlow,
+  noop: function () {},
+  docs: function () { S.docs = true; render(false, true); },
+  'docs-close': function () { S.docs = false; render(false, true); var d = panel.querySelector('[data-k="docs"]'); if (d) d.focus(); },
+  retry: function () { tellParent({ host: 'loaded' }); render(true, true); },
+  'loc-yes': function () {
+    /* Windows may answer from its setting with no prompt at all. */
+    if (noRead(cfg) && cfg.osAnswer !== 'prompt') { S.prompt = 'loc'; answer(cfg.osAnswer === 'yes'); return; }
+    S.loc = 'waiting'; S.prompt = 'loc'; render(false, true); announce('Waiting for your answer in the system prompt.');
+  },
+  'sync-yes': function () {
+    S.sync = true; S.fresh = 'sync'; S.arrived = [];
+    if (S.returnTo != null) S.icloudAnswered = true;
+    /* A file already imported here is the newer copy and goes up; an empty slot takes what iCloud holds. */
+    ['ebird', 'ml'].forEach(function (slot) {
+      if (S.files[slot]) { if (!S.files[slot].from) S.files[slot].from = 'From ' + thisDevice() + ', uploaded ' + S.files[slot].date; }
+      else if (cfg.cloudFiles) { S.files[slot] = { name: FILES[slot].name, date: 'Dec 6, 2026 at 9:21 AM', from: 'From ' + otherDevice() + ' (' + otherKind() + '), uploaded Nov 28, 2026 at 6:02 PM' }; S.arrived.push(slot); }
+    });
+    render(false, true); announce('iCloud Sync is on.' + (S.arrived.length ? ' Your files arrived from another device.' : ''));
+  },
+  'keysync-yes': function () {
+    S.keySync = true; S.fresh = 'keysync'; S.keysArrived = false;
+    /* A device with no key takes the shared one; a key saved here is the newer one and goes up. */
+    if (cfg.cloudFiles) ['ebird', 'openweather'].forEach(function (k) { if (!S.keys[k]) { S.keys[k] = true; S.keysArrived = true; } });
+    render(false, true); announce('Sync API keys is on.');
+  },
+  'to-icloud': function () {
+    var L = steps(), i = L.indexOf('icloud'); if (i < 0) return;
+    var saved = /key/.test(L[S.idx]) ? saveTyped() : [];
+    S.returnTo = S.idx; S.idx = i; S.dir = 1; render(true, true); saidSaved(saved);
+  },
+  'alerts-yes': function () { S.prompt = 'notif'; render(false, true); },
+  'prompt-yes': function () { answer(true); },
+  'prompt-no': function () { answer(false); },
+  'import-ebird': function () { doImport('ebird'); },
+  'import-ml': function () { doImport('ml'); },
+  'keys-next': function () { var saved = saveTyped(); go(1); saidSaved(saved); },
+  rerun: function () { tellParent({ run: 'rerun', view: 'flow', loc: hasLocStep(cfg) && cfg.loc === 'ask' ? 'allowed' : cfg.loc, host: 'loaded' }); resetSession(); render(true, true); },
+  'show-settings': function () { tellParent({ view: 'settings' }); render(false, true); },
+  restart: function () { tellParent({ view: 'flow', run: 'first', loc: 'ask', host: 'loaded' }); resetSession(); render(true, true); }
+};
+function answer(yes) {
+  var kind = S.prompt; S.prompt = null;
+  if (kind === 'notif') { S.alerts = true; S.notif = yes ? 'allowed' : 'denied'; S.fresh = 'alerts'; render(false, true); announce(yes ? 'Alerts is on.' : 'Alerts is on. Notifications are off for SnowRaven, so checks fill the inbox but no banner is sent.'); }
+  else { S.loc = yes ? 'granted' : 'refused'; S.fresh = 'loc'; render(false, true); announce(yes ? (cfg.platform === 'windows' ? 'Location is on.' : 'Location is allowed.') : 'Location is off for SnowRaven. ' + locationRefusedSentence(), !yes); }
+}
+function doImport(slot) {
+  if (S.busy[slot]) return;
+  if (slot === 'ebird' && cfg.imp === 'refused') { S.refusal.ebird = REFUSED.ebird; render(false, true); announce(REFUSED.ebird, true); return; }
+  var token = S; S.busy[slot] = true; S.refusal[slot] = null; render(false, true);
+  announce((mobileApp() ? 'Importing ' : 'Uploading ') + FILES[slot].name + '.');
+  if (slot === 'ebird' && cfg.imp === 'busy') return;
+  setTimeout(function () {
+    if (S !== token) return;                 /* the run token: a late result updates nothing */
+    S.busy[slot] = false; S.added[slot] = true; S.files[slot] = { name: FILES[slot].name, date: FILES[slot].date, from: S.sync ? 'From ' + thisDevice() + ', uploaded ' + FILES[slot].date : null };
+    if (!S.open) return;
+    if (steps()[S.idx] === slot) S.fresh = slot;
+    render(false, false); announce(slot === 'ebird' ? 'eBird backup saved.' : 'Macaulay Library export saved.');
+  }, 1100);
+}
+
+app.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  if (el.getAttribute('aria-disabled') === 'true') return;
+  ACT[el.dataset.act]();
+});
+app.addEventListener('input', function (e) {
+  var slot = e.target.dataset && e.target.dataset.slot; if (!slot) return;
+  S.typed[slot] = e.target.value;
+  var b = panel.querySelector('[data-act="keys-next"]'), l = keysLabel(slot);
+  b.classList.toggle('sr-setup-btn--primary', l.primary);
+  b.innerHTML = l.html;
+});
+/* Escape: the innermost layer only. A system prompt keeps the key to itself. */
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && S.open && cfg.view === 'flow') {
+    if (S.prompt && !promptFloats()) return;
+    if (S.docs) { ACT['docs-close'](); return; }
+    closeFlow(); return;
+  }
+  if (e.key !== 'Tab' || !panel) return;
+  var layer = S.prompt && !promptFloats() ? overEl.querySelector('.sim-prompt') : S.docs ? overEl.querySelector('.sr-help-mock') : panel;
+  var f = Array.prototype.filter.call(layer.querySelectorAll('button, a[href], input, [tabindex="0"]'), function (n) { return !n.disabled && n.offsetParent !== null; });
+  if (!f.length) return;
+  var first = f[0], lastEl = f[f.length - 1], a = document.activeElement;
+  if (e.shiftKey && (a === first || !layer.contains(a) || a.id === 'sr-setup-h')) { e.preventDefault(); lastEl.focus(); }
+  else if (!e.shiftKey && (a === lastEl || !layer.contains(a))) { e.preventDefault(); first.focus(); }
+});
+
+function apply(next, goto) {
+  var prev = cfg, prevId = S ? stepsFor(prev)[S.idx] : null;
+  cfg = Object.assign({}, next);
+  var structural = !S || ['platform', 'secure', 'run', 'earlier'].some(function (k) { return prev[k] !== cfg[k]; });
+  var wasOpen = S ? S.open : true;
+  if (structural) { resetSession(); S.open = wasOpen || cfg.view === 'flow'; }
+  if (prev.loc !== cfg.loc || prev.osAnswer !== cfg.osAnswer) { S.loc = null; S.prompt = null; }
+  if (prev.cloudFiles !== cfg.cloudFiles && cfg.run === 'rerun' && !structural) resetSession();
+  if (prev.cloudFiles !== cfg.cloudFiles && cfg.run === 'first') { (S.arrived || []).forEach(function (slot) { S.files[slot] = null; }); S.arrived = null; S.sync = false; S.keySync = false; }
+  if (prev.imp !== cfg.imp) applyImp();
+  if (prev.icloud !== cfg.icloud && cfg.icloud !== 'ready') { S.sync = cfg.run === 'rerun' && cfg.icloud === 'ready'; S.keySync = false; }
+  if (cfg.view === 'flow' && (goto || prev.view !== 'flow') && !S.open) { S.open = true; S.closed = null; }
+  if (cfg.view === 'settings') { S.docs = false; S.prompt = null; }
+  if (goto) S.returnTo = null;
+  var L = steps(), want = goto || prevId, i = findStep(L, want);
+  var before = S.idx; S.idx = i < 0 ? Math.min(structural ? 0 : S.idx, L.length - 1) : i;
+  if (goto === 'ebird' && cfg.imp === 'refused') { render(true); announce(REFUSED.ebird, true); return; }
+  render(structural || !!goto || before !== S.idx || prev.host !== cfg.host);
+}
+window.addEventListener('message', function (e) {
+  if (!e.data) return;
+  if (e.data.type === 'cfg') apply(e.data.cfg, e.data.goto);
+  if (e.data.type === 'restart') { cfg = Object.assign({}, e.data.cfg, { run: 'first', loc: 'ask', host: 'loaded' }); tellParent({ run: 'first', loc: 'ask', host: 'loaded' }); resetSession(); render(true); }
+});
+
+build();
+resetSession();
+render(true);
+if (window.parent !== window) window.parent.postMessage({ type: 'ready' }, '*');
+})();
+</script>
+</body>
+</html>

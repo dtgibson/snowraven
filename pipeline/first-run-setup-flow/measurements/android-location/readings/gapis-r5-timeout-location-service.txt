@@ -1,0 +1,14 @@
+      target service=10144/com.google.android.gms/com.google.android.location.network.NetworkLocationService@2
+      target service=10144/com.google.android.gms/com.google.android.location.fused.FusedLocationService@1
+    12-06 22:02:10.429: fused provider +registration 10213/com.dtgibson.snowraven/ADB03605 -> Request[@0 BALANCED, WorkSource{10213 com.dtgibson.snowraven}]
+    12-06 22:02:10.431: fused provider request = ProviderRequest[@+10m0s0ms, LOW_POWER, WorkSource{10213 com.dtgibson.snowraven}]
+    12-06 22:02:10.434: fused provider -registration 10213/com.dtgibson.snowraven/ADB03605
+    12-06 22:02:10.434: fused provider request = ProviderRequest[OFF]
+    12-06 22:02:10.434: fused provider +registration 10213/com.dtgibson.snowraven/ADB03605 -> Request[@0 BALANCED, WorkSource{10213 com.dtgibson.snowraven}]
+    12-06 22:02:10.437: fused provider request = ProviderRequest[@+10m0s0ms, LOW_POWER, WorkSource{10213 com.dtgibson.snowraven}]
+    12-06 22:02:10.438: fused provider -registration 10213/com.dtgibson.snowraven/ADB03605
+    12-06 22:02:10.438: fused provider request = ProviderRequest[OFF]
+    12-06 22:02:10.438: fused provider +registration 10213/com.dtgibson.snowraven/ADB03605 -> Request[@0 BALANCED, WorkSource{10213 com.dtgibson.snowraven}]
+    12-06 22:02:10.439: fused provider request = ProviderRequest[@+10m0s0ms, LOW_POWER, WorkSource{10213 com.dtgibson.snowraven}]
+    12-06 22:02:20.428: fused provider -registration 10213/com.dtgibson.snowraven/ADB03605
+    12-06 22:02:20.428: fused provider request = ProviderRequest[OFF]

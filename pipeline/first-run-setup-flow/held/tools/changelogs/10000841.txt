@@ -1,0 +1,1 @@
+SnowRaven now opens with a setup guide that walks you through your files, API keys, and location, and the Android app can now use your location.

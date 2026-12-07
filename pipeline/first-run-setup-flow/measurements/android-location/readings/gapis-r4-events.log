@@ -1,0 +1,15 @@
+19:00:59 reading 4 on sdk_gphone64_arm64, app uid 10266, Current WebView package (name, version): (com.google.android.webview, 133.0.6943.137)
+19:01:01 demo data seeded, no key
+19:01:01 gps replaced by a test provider that reports nothing
+19:01:25 resolver cache emptied (radios off and on), network validated, 20 s settle
+19:01:28 am start
+LaunchState: COLD TotalTime: 177 
+19:01:36 Map Explorer opened (My Sightings)
+19:01:48 map settled; pressing the location button
+19:01:57 Android's dialog answered: Precise, While using the app
+19:02:12 twelve seconds past the grant; the app's message: Location request timed out. Try again or enter coordinates manually.|
+19:02:12 permission: granted=true
+19:02:12 location registrations:   12 fused provider +registration;   8 gps provider +registration;
+19:02:32 permission dialogs raised in the reading: 1
+19:02:36 test provider removed
+19:02:36 done: 30 samples, capture 7198797 bytes, 39 new connections logged

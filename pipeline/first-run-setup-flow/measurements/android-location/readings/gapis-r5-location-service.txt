@@ -1,0 +1,11 @@
+      target service=10144/com.google.android.gms/com.google.android.location.network.NetworkLocationService@2
+      target service=10144/com.google.android.gms/com.google.android.location.fused.FusedLocationService@1
+    12-06 22:08:31.675: fused provider +registration 10213/com.dtgibson.snowraven/DD5624B1 -> Request[@0 BALANCED, WorkSource{10213 com.dtgibson.snowraven}]
+    12-06 22:08:31.677: fused provider -registration 10213/com.dtgibson.snowraven/DD5624B1
+    12-06 22:08:31.677: fused provider request = ProviderRequest[OFF]
+    12-06 22:08:31.677: fused provider +registration 10213/com.dtgibson.snowraven/DD5624B1 -> Request[@0 BALANCED, WorkSource{10213 com.dtgibson.snowraven}]
+    12-06 22:08:31.678: fused provider -registration 10213/com.dtgibson.snowraven/DD5624B1
+    12-06 22:08:31.678: fused provider request = ProviderRequest[OFF]
+    12-06 22:08:31.679: fused provider +registration 10213/com.dtgibson.snowraven/DD5624B1 -> Request[@0 BALANCED, WorkSource{10213 com.dtgibson.snowraven}]
+    12-06 22:08:31.691: fused provider -registration 10213/com.dtgibson.snowraven/DD5624B1
+    12-06 22:08:31.691: fused provider request = ProviderRequest[OFF]

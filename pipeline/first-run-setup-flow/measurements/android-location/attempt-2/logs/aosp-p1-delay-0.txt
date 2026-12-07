@@ -1,0 +1,8 @@
+AOSP image (sr-api36-aosp). Probe 1: the button pressed again about 0.1 s after refusing
+reduced from a device log of 358 lines
+
+starts of Android's permission activity: 0
+
+starts and ends of the app's own process: 0
+
+lines about the app or Android's permission controller matching rapidActivityLaunch, has died, FATAL EXCEPTION, ANR in, FORTIFY, Background activity launch blocked: 0

@@ -1,0 +1,118 @@
+P9: Help's Android location passages (docs/HELP.md)
+Not held copy: it lands in the flip commit with the guard frontend/src/lib/helpAndroidLocation.test.ts (QA-105),
+and is shown beside P8 so that the two are approved as one statement. Each paragraph is shown whole.
+Re-read after the fix to the refusal loop (QA-99, 2026-12-06), against what the emulator showed with the fix in:
+"Android asks in its own prompt the first time" holds for a refusal (one prompt, then the refused sentence) and for
+approximate location (one prompt, then a position); a refusal Android has fixed answers later presses with no prompt,
+which the sentence does not contradict, and the restore sentence names where to change it. The text is unchanged.
+Made against the branch with step 5 committed (4f61d323).
+
+== The platform paragraph near the top
+
+BEFORE
+
+On Android there are no location controls (the map's location button, Use my location, My location on Targets and the Weather tab's Current lookup are not there; type coordinates or search for a place instead), no inline Macaulay Library players (Species Detail's Recent Media and a named bird's media show each item's date and links with a View on Macaulay Library button that opens it in your browser), no iCloud Sync, no home-screen widget and no Alerts; the last three are Mac, iPhone, and iPad features. Everything else on this page works the same way. Installing the APK from the GitHub release for the first time asks Android to allow installs from the browser or file manager that opened it; that permission is asked once.
+
+AFTER
+
+On Android there are no inline Macaulay Library players (Species Detail's Recent Media and a named bird's media show each item's date and links with a View on Macaulay Library button that opens it in your browser), no iCloud Sync, no home-screen widget and no Alerts; the last three are Mac, iPhone, and iPad features. Everything else on this page works the same way. Installing the APK from the GitHub release for the first time asks Android to allow installs from the browser or file manager that opened it; that permission is asked once.
+
+== Weather, Current
+
+BEFORE
+
+- **Current** fetches the live weather and tide for where you are right now, in one tap. Your browser or device will ask permission to share your location the first time. Not on Android: the button is not there, so use Plan with a place you choose.
+
+AFTER
+
+- **Current** fetches the live weather and tide for where you are right now, in one tap. Your browser or device will ask permission to share your location the first time.
+
+== Weather, Plan
+
+BEFORE
+
+- **Plan** lets you choose a place (type a place name to search, or tap the map to drop a pin and drag it to fine-tune). On a phone, open the map to drop the pin. The place search and the coordinate fields work without opening it. When no place is set yet, opening Plan also asks your device for your location and, if it gets one, fills in "Your location"; if it cannot, the place stays empty for you to search or tap. On Android it does not ask, and the place starts empty. **Get specific forecast** shows the forecast weather and the predicted tide for the date and time you enter; **See all upcoming weather and tide data** builds the plan described below.
+
+AFTER
+
+- **Plan** lets you choose a place (type a place name to search, or tap the map to drop a pin and drag it to fine-tune). On a phone, open the map to drop the pin. The place search and the coordinate fields work without opening it. When no place is set yet, opening Plan also asks your device for your location and, if it gets one, fills in "Your location"; if it cannot, the place stays empty for you to search or tap. **Get specific forecast** shows the forecast weather and the predicted tide for the date and time you enter; **See all upcoming weather and tide data** builds the plan described below.
+
+== Map Explorer, the button row
+
+BEFORE
+
+**The buttons in the map's bottom-right corner.** Every Map Explorer view shows the same row of three round buttons, all the same size, each carrying a small picture of the thing it acts on. (On My Sightings before your eBird backup is loaded there is no map yet, only the setup instructions, so the row is not there either.) Left to right: a **share button**, a **location button** (a target reticle), and a **fullscreen button**; on Android the row has two, with no location button. On small or mobile screens a **Filters** button sits beside them to open the controls sidebar. Three other maps carry a shorter row in the same corner, with a share button and a fullscreen button and no location button: Species Detail's Sighting Locations map, the Statistics Geographic Stats map, and a Named Birds card map (see "Fullscreen on the other maps" below). The small location-picker map in the Weather tab's Plan form and the map in a Hotspot Reports report have no row in the page; on a phone, opened in fullscreen, each has an **Exit** button there and nothing else.
+
+AFTER
+
+**The buttons in the map's bottom-right corner.** Every Map Explorer view shows the same row of three round buttons, all the same size, each carrying a small picture of the thing it acts on. (On My Sightings before your eBird backup is loaded there is no map yet, only the setup instructions, so the row is not there either.) Left to right: a **share button**, a **location button** (a target reticle), and a **fullscreen button**. On small or mobile screens a **Filters** button sits beside them to open the controls sidebar. Three other maps carry a shorter row in the same corner, with a share button and a fullscreen button and no location button: Species Detail's Sighting Locations map, the Statistics Geographic Stats map, and a Named Birds card map (see "Fullscreen on the other maps" below). The small location-picker map in the Weather tab's Plan form and the map in a Hotspot Reports report have no row in the page; on a phone, opened in fullscreen, each has an **Exit** button there and nothing else.
+
+== Map Explorer, centering on where you are
+
+BEFORE
+
+**Centering on where you are.** A round **location button** (a small target reticle) sits in the middle of that row, on all four views (not on Android, where the row has no location button and the sidebar no Use my location). Press it to center the map on your current position and place a blue pin at the detected location. The Hotspots, Nearby Lifers, and Media Targets views also offer the same thing as a **Use my location** button in the filters sidebar, which does exactly the same job; on those three views, pressing either one also runs that view's search when you have not set a center yet. While it is finding you, the button shows a spinner and a second press does nothing until the first finishes.
+
+AFTER
+
+**Centering on where you are.** A round **location button** (a small target reticle) sits in the middle of that row, on all four views. Press it to center the map on your current position and place a blue pin at the detected location. The Hotspots, Nearby Lifers, and Media Targets views also offer the same thing as a **Use my location** button in the filters sidebar, which does exactly the same job; on those three views, pressing either one also runs that view's search when you have not set a center yet. While it is finding you, the button shows a spinner and a second press does nothing until the first finishes.
+
+== Map Explorer, restoring location
+
+BEFORE
+
+The Mac, Windows, iPhone, and iPad apps use the device's own location service. If location is off or denied, restore it in System Settings → Privacy & Security → Location Services on macOS, Settings → Privacy & security → Location on Windows, or Settings → Privacy & Security → Location Services on iPhone and iPad; in web/Pi mode, use your browser's site permissions. When a location request fails, the exact reason and the fix appear in a red note just above the map's buttons, where a screen reader announces it too. The note clears the next time detection succeeds, and when you switch views. On Android, move the map by searching for a place or by setting a Default Location in Settings.
+
+AFTER
+
+The Mac, Windows, iPhone, iPad, and Android apps use the device's own location service. On Android, Android asks in its own prompt the first time. On recent versions of Android the prompt also lets you choose approximate location, or allow it only this time. If location is off or denied, restore it in System Settings → Privacy & Security → Location Services on macOS, Settings → Privacy & security → Location on Windows, Settings → Privacy & Security → Location Services on iPhone and iPad, or Settings → Apps → SnowRaven → Permissions → Location on Android; in web/Pi mode, use your browser's site permissions. When a location request fails, the exact reason and the fix appear in a red note just above the map's buttons, where a screen reader announces it too. The note clears the next time detection succeeds, and when you switch views.
+
+== Nearby Lifers
+
+BEFORE
+
+Maps where species you have never recorded were reported recently near a chosen point, not just which ones. It opens on your saved Default Location and offers the same controls as the other map sections: **Use my location** (not on Android), a place-name search, and a Radius control, plus a **Time Range** filter to set the window to the last day, last week, or last 30 days. Press **Find Nearby Lifers** to search.
+
+AFTER
+
+Maps where species you have never recorded were reported recently near a chosen point, not just which ones. It opens on your saved Default Location and offers the same controls as the other map sections: **Use my location**, a place-name search, and a Radius control, plus a **Time Range** filter to set the window to the last day, last week, or last 30 days. Press **Find Nearby Lifers** to search.
+
+== Targets, Distance
+
+BEFORE
+
+- **Distance** narrows the list to species last reported within 1, 5, 10, 25 or 50 miles. Distances are measured from your Default Location until you choose another point: press its name in the line below the slider and pick **My location** (not on Android), your **Default Location**, a place you type in (looked up on OpenStreetMap only when you press **Search**, never as you type), or one of the **Places in this list**, which come from the live counts and need no connection.
+
+AFTER
+
+- **Distance** narrows the list to species last reported within 1, 5, 10, 25 or 50 miles. Distances are measured from your Default Location until you choose another point: press its name in the line below the slider and pick **My location**, your **Default Location**, a place you type in (looked up on OpenStreetMap only when you press **Search**, never as you type), or one of the **Places in this list**, which come from the live counts and need no connection.
+
+== Getting Started, the setup paragraph
+
+BEFORE
+
+When you first open SnowRaven, with no keys or files saved yet, setup opens. It walks through your eBird backup, your Macaulay Library export, an eBird API key, and an OpenWeather API key, marking the two SnowRaven needs (the eBird backup and the eBird API key), and then offers what exists on your device: location, Alerts on iPhone and iPad, and iCloud Sync on the Mac, iPhone, and iPad. The Mac, Windows, iPhone, and iPad apps have the location step, and so does the web version when your browser can ask for location; the Android app has none, because on Android there are no location controls. Each step that asks for something can be passed over without it, and **Skip setup** closes setup from any step and keeps whatever you have already done. Nothing asks again afterward. To open setup again, go to Settings and choose **Run setup again** at the bottom of the page. It shows what is already in place and removes nothing.
+
+AFTER
+
+When you first open SnowRaven, with no keys or files saved yet, setup opens. It walks through your eBird backup, your Macaulay Library export, an eBird API key, and an OpenWeather API key, marking the two SnowRaven needs (the eBird backup and the eBird API key), and then offers what exists on your device: location, Alerts on iPhone and iPad, and iCloud Sync on the Mac, iPhone, and iPad. The Mac, Windows, iPhone, iPad, and Android apps have the location step, and so does the web version when your browser can ask for location. Each step that asks for something can be passed over without it, and **Skip setup** closes setup from any step and keeps whatever you have already done. Nothing asks again afterward. To open setup again, go to Settings and choose **Run setup again** at the bottom of the page. It shows what is already in place and removes nothing.
+
+== Settings, Setup
+
+BEFORE
+
+The last section of the Settings tab. **Run setup again** opens the setup you saw at first launch, from its first step. Each step shows what is already in place, and nothing there turns anything off or removes anything. On Windows the location step asks again each time, because SnowRaven cannot see that permission without asking.
+
+AFTER
+
+The last section of the Settings tab. **Run setup again** opens the setup you saw at first launch, from its first step. Each step shows what is already in place, and nothing there turns anything off or removes anything. On Windows and Android the location step asks again each time, because SnowRaven cannot see that permission without asking.
+
+== Settings, Default Location
+
+BEFORE
+
+Set a home location for SnowRaven. Click **Use my location** to fill in your coordinates automatically (the same detection the Map Explorer offers; not on Android, where the button is not there), or enter latitude and longitude by hand. Set a search radius in miles, then click Save. The radius defaults to 5 miles. The Map Explorer uses these coordinates as its starting center and zoom level, including the starting point for the Nearby Lifers section, and the Targets tab measures distances from them until you choose another point. On iPhone and iPad, the home-screen widgets measure from them when your current location is unavailable, and always when a widget's Measure from is set to Default Location, and Alerts' **Fixed place** follows them until you pick a place of your own.
+
+AFTER
+
+Set a home location for SnowRaven. Click **Use my location** to fill in your coordinates automatically (the same detection the Map Explorer offers), or enter latitude and longitude by hand. Set a search radius in miles, then click Save. The radius defaults to 5 miles. The Map Explorer uses these coordinates as its starting center and zoom level, including the starting point for the Nearby Lifers section, and the Targets tab measures distances from them until you choose another point. On iPhone and iPad, the home-screen widgets measure from them when your current location is unavailable, and always when a widget's Measure from is set to Default Location, and Alerts' **Fixed place** follows them until you pick a place of your own.

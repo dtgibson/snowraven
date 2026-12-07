@@ -1,0 +1,9 @@
+AOSP image (sr-api36-aosp). Probe 7: the Back key on the dialog
+reduced from a device log of 992 lines
+
+starts of Android's permission activity: 1
+  12-06 22:35:05.356  permission activity started, from uid 10150
+
+starts and ends of the app's own process: 0
+
+lines about the app or Android's permission controller matching rapidActivityLaunch, has died, FATAL EXCEPTION, ANR in, FORTIFY, Background activity launch blocked: 0

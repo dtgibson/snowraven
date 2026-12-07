@@ -1,0 +1,22 @@
+      target service=1000/com.android.location.fused/.FusedLocationService@0
+    12-06 22:39:32.199: fused provider +registration 10150/com.dtgibson.snowraven/DE13136C -> Request[@0 BALANCED, WorkSource{10150 com.dtgibson.snowraven}]
+    12-06 22:39:32.200: fused provider request = ProviderRequest[@+10m0s0ms, LOW_POWER, WorkSource{10150 com.dtgibson.snowraven}]
+    12-06 22:39:32.201: fused provider -registration 10150/com.dtgibson.snowraven/DE13136C
+    12-06 22:39:32.201: fused provider request = ProviderRequest[OFF]
+    12-06 22:39:32.201: fused provider +registration 10150/com.dtgibson.snowraven/DE13136C -> Request[@0 BALANCED, WorkSource{10150 com.dtgibson.snowraven}]
+    12-06 22:39:32.204: fused provider request = ProviderRequest[@+10m0s0ms, LOW_POWER, WorkSource{10150 com.dtgibson.snowraven}]
+    12-06 22:39:32.205: fused provider -registration 10150/com.dtgibson.snowraven/DE13136C
+    12-06 22:39:32.205: fused provider request = ProviderRequest[OFF]
+    12-06 22:39:32.205: gps provider +registration 1000/com.android.location.fused/B1C6D48A -> Request[@+10m0s0ms LOW_POWER, hiddenFromAppOps, WorkSource{10150 com.dtgibson.snowraven}]
+    12-06 22:39:32.205: fused provider +registration 10150/com.dtgibson.snowraven/DE13136C -> Request[@0 BALANCED, WorkSource{10150 com.dtgibson.snowraven}]
+    12-06 22:39:32.206: fused provider request = ProviderRequest[@+10m0s0ms, LOW_POWER, WorkSource{10150 com.dtgibson.snowraven}]
+    12-06 22:39:32.207: gps provider -registration 1000/com.android.location.fused/B1C6D48A
+    12-06 22:39:32.207: gps provider request = ProviderRequest[OFF]
+    12-06 22:39:32.207: gps provider +registration 1000/com.android.location.fused/B1C6D48A -> Request[@+10m0s0ms LOW_POWER, hiddenFromAppOps, WorkSource{10150 com.dtgibson.snowraven}]
+    12-06 22:39:32.208: gps provider -registration 1000/com.android.location.fused/B1C6D48A
+    12-06 22:39:32.208: gps provider request = ProviderRequest[OFF]
+    12-06 22:39:32.210: gps provider +registration 1000/com.android.location.fused/B1C6D48A -> Request[@+10m0s0ms LOW_POWER, hiddenFromAppOps, WorkSource{10150 com.dtgibson.snowraven}]
+    12-06 22:39:32.217: fused provider -registration 10150/com.dtgibson.snowraven/DE13136C
+    12-06 22:39:32.217: fused provider request = ProviderRequest[OFF]
+    12-06 22:39:32.218: gps provider -registration 1000/com.android.location.fused/B1C6D48A
+    12-06 22:39:32.218: gps provider request = ProviderRequest[OFF]

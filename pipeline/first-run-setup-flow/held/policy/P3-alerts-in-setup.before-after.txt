@@ -1,0 +1,17 @@
+P3: "Your Location", the iPhone and iPad paragraph (Alerts can be turned on in setup)
+
+Applies to PRIVACY_POLICY.md and website/privacy.html, kept identical (the page writes each arrow
+as &rarr;). Each paragraph is shown whole. Applying any policy passage also applies the date line
+(policy/date-line.before-after.txt).
+Only the one clause changes; the whole paragraph is in P2-ios-first-ask.before-after.txt.
+Guard: frontend/src/lib/privacyAlertsSetup1084PublishedClaims.test.ts.
+
+== The changed sentence opening
+
+BEFORE
+
+If you turn on Alerts in Settings (off until you do), SnowRaven checks eBird about hourly or about daily
+
+AFTER
+
+If you turn on Alerts in Settings or in setup (off until you do), SnowRaven checks eBird about hourly or about daily

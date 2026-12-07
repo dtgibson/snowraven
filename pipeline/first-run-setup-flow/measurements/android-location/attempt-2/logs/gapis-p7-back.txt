@@ -1,0 +1,10 @@
+Google APIs image (sr-api36-phone). Probe 7: the Back key on the dialog, then the next press (dialog again, refused)
+reduced from a device log of 2957 lines
+
+starts of Android's permission activity: 2
+  12-06 21:54:44.527  permission activity started, from uid 10213
+  12-06 21:54:53.960  permission activity started, from uid 10213
+
+starts and ends of the app's own process: 0
+
+lines about the app or Android's permission controller matching rapidActivityLaunch, has died, FATAL EXCEPTION, ANR in, FORTIFY, Background activity launch blocked: 0

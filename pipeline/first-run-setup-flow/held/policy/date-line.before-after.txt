@@ -1,0 +1,14 @@
+The policy's effective date (applied with any of P1 to P4, and with P8 in the Android location group)
+
+Both files. The new date is the day the passages are applied: December 7, 2026 (it was December 6, the day the
+copy was drafted, and moved when the user's yes was relayed on December 7; the guard pins agreement
+and movement, not the day).
+Guard: frontend/src/lib/privacyDate1084PublishedClaims.test.ts.
+
+BEFORE
+
+**Effective date:** December 1, 2026
+
+AFTER
+
+**Effective date:** December 7, 2026

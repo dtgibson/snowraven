@@ -1,0 +1,9 @@
+Google APIs image (sr-api36-phone). Probe 3: rotated to landscape with the dialog open, Approximate and While using the app, rotated back
+reduced from a device log of 3755 lines
+
+starts of Android's permission activity: 1
+  12-06 21:52:03.180  permission activity started, from uid 10213
+
+starts and ends of the app's own process: 0
+
+lines about the app or Android's permission controller matching rapidActivityLaunch, has died, FATAL EXCEPTION, ANR in, FORTIFY, Background activity launch blocked: 0

@@ -1,0 +1,843 @@
+diff --git a/.claude/rules/media-embeds.md b/.claude/rules/media-embeds.md
+index 6d5b8cb..fbeb63d 100644
+--- a/.claude/rules/media-embeds.md
++++ b/.claude/rules/media-embeds.md
+@@ -5,6 +5,7 @@ paths:
+   - "frontend/src/components/NamedBirdMedia*.tsx"
+   - "frontend/src/lib/mediaEmbed*.ts"
+   - "frontend/src/lib/mlEmbedGate*.ts"
++  - "frontend/src/lib/platformGates.ts"
+   - "frontend/src/lib/useOnline.ts"
+   - "frontend/src/lib/tauri/mediaService.ts"
+   - "backend/routers/media.py"
+@@ -18,3 +19,4 @@ Moved verbatim from CLAUDE.md (2026-08-26 context restructure). This file auto-l
+ - **Cornell runs an Anubis bot gate in front of `macaulaylibrary.org`, and a mounted player CANNOT pass it — the gate is detected out-of-band and the frame is never mounted while it is up (v0.5.76).** The interstitial needs `Secure; SameSite=None; Partitioned` cookies a cross-site iframe cannot hold, so it renders Cornell's "Missing feature Cookies" card. **The existing give-up timer and `onError` are structurally blind to this** — the interstitial is a same-status HTTP **200** that fires `onLoad` — and `fetch` cannot see it either (no CORS headers on the endpoint), so detection MUST leave the page through the transport seam: `GET /media/embed-status` (`backend/routers/media.py`) with its desktop twin `lib/tauri/mediaService.ts`. **Keep the twins in lockstep**: the same browser User-Agent (the gate only challenges browser-shaped requests — with a default agent the real page comes back and the probe reports "not gated" while every viewer is blocked), the same two independent markers (the interstitial's markup ids AND its `anubis` cookie name, so a change to either alone cannot blind the probe), and the same result shape. Match the page as SERVED, never the visible "Missing feature Cookies" text — that string is not in the HTML, the challenge's own script writes it later. `lib/mlEmbedGate.ts` owns the client side: session-scoped, single-flight, and **NOT** in `CACHED_GET_PATHS` (one caching layer per call). Two properties are load-bearing and must survive any refactor: it **FAILS OPEN** (any probe failure resolves to not-gated, so a probe that cannot run never hides working media), and the signal is **GLOBAL, not per-viewer** (nothing in the page can observe a cross-origin frame's outcome), which is what lets it self-heal with no code change when Cornell lifts the gate. Do NOT "fix" this by rendering media directly from `cdn.download.ams.birds.cornell.edu` — that path works and was deliberately rejected (see DECISIONS.md v0.5.76): this project works alongside Cornell's free services, not around their protection.
+ - **Every inline-media surface consumes the one hydrated App-root eligibility gate before it can mount player machinery (v0.5.72).** `useEmbeddedMediaPreference` owns the durable `disableEmbeddedMedia` setting; its unresolved `null` state and saved `true` both mean `embedAllowed === false`, while only the exact hydrated value `false` opens the gate. Pass `embedAllowed` through any future embed surface and keep `MediaFrame` in `components/MediaEmbed.tsx` as the sole iframe constructor, with an explicit eligibility prop as defense in depth. Disabled content uses the shared neutral `EmbeddedMediaDisabled` status with the exact sentence “Embedded media is disabled in Settings.”; render it only where embed-backed content exists, never a shimmer/error/offline fallback, and keep local metadata plus direct links. The setting itself stays off by default and uses the storage seam, never raw `localStorage` or component-local persistence.
+ - **A slow/broken/offline inline embed degrades via a NON-DESTRUCTIVE overlay — keep the iframe MOUNTED for its lifetime and flip only a `position:absolute` fallback over it; NEVER unmount the frame on a timeout (v0.5.66).** The naive give-up timer that tears down the iframe was caught in review: it kills a slow-but-working embed and latches a permanent "unavailable" state with no recovery. The correct pattern (`MediaFrame` in `NamedBirdMedia.tsx`): a give-up timer (`EMBED_GIVE_UP_MS`, 20s) and the iframe's `onError` only REVEAL the fallback overlay (the item's metadata + a "View on Macaulay Library" `OutboundLink`), and a late `onLoad` CLEARS the latch so a slow embed recovers in place. Offline→online recovery is an online-keyed remount (`key={online ? 'online' : 'offline'}`), NOT `setState`-in-effect. The offline/failed state ALWAYS keeps the item's local metadata (date + `ChecklistLink` + link-out) — it is never a broken or blank frame. Online status comes from the shared `useOnline` hook (`lib/useOnline.ts`, extracted from the `SnowMap` `navigator.onLine` + `online`/`offline`-listener pattern): read `navigator.onLine` in the state initializer and event handlers ONLY, never in a render body or memo (render-purity). NOTE: as of v0.5.71 these frame/fallback/shimmer primitives are SHARED in `components/MediaEmbed.tsx` (constants split to `lib/mediaEmbed.ts` so the component file stays component-only for react-refresh), used by BOTH Named Birds and Species Detail's Recent Media (`components/RecentMediaEmbed.tsx`, extracted so it's unit-testable without SpeciesDetail's maplibre deps). Species Detail's Recent Media also shows an info + attribution row beneath each player — capture date, a Macaulay Library link that opens that asset (its required credit + a way to view/play it), and the eBird checklist — and uses ONE uniform full height for all three formats (`.sr-media-iframe--recent`, 230px / 280px-phone): the compact per-format audio height (116px) clips the Macaulay audio player's controls under the frame's `overflow:hidden`. `MediaFrame` takes a **REQUIRED** `compact` prop so each caller picks its fallback density — required, not defaulted, because a default that encodes a display decision is invisible at the call site and silently hands the next caller a choice they did not make. **The discipline belongs where the display decision is MADE, not on every forwarder in the chain (v0.5.80).** A component that merely passes the prop through to a host that has already decided may default it; making it required all the way up just relocates the same invisible choice into a wrapper's call site and forces unrelated callers to answer a question they have no stake in. Pin Share is the reference: `compact` is required on `SharePin` and `SharePopup` (which render it) and defaulted on `SightingsMap` (which only forwards it). **The Macaulay audio player needs ~230px to expose its transport controls; anything near the old compact 116px clips them under the frame's `overflow:hidden`, so audio anywhere in the app gets the full height (v0.5.75 gave Named Birds' audio the same 230px / 280px-phone as Species Detail).** Named Birds keeps its OWN per-format classes (`.sr-media-iframe--photo/--video/--audio`) rather than adopting `--recent`, so the two surfaces stay independently tunable even where their current values agree; both call sites now pass `compact={false}`. Reuse these shared primitives for any inline ML embed; pick the tile height per surface. **A caller that reaches `MediaFrame` down two independent paths (one it renders directly, one the shared child renders internally) must pass the display choice at BOTH, and each path needs its own test — a single combined test passes on a half-fix.**
++- **The Android app mounts no third-party frame, and its location answer goes only to the app's own origin (first-run-setup-flow, schema 14 item 3, D-44):** wry injects the IPC bridge into every frame, so any new embed surface keeps going through `allowInlineMediaFrame()` in `frontend/src/lib/platformGates.ts`, which shows Macaulay Library media on Android as its link card and mounts no frame. Since branch A turned location on (`ANDROID_LOCATION_BRANCH` in `frontend/src/lib/androidLocation.ts`), the app's location prompt (`LocationPromptClient` and `LocationPrompt` in `src-tauri/gen/android/app/src/main/java/com/dtgibson/snowraven/MainActivity.kt`, in front of wry's chrome client) answers from the app's permission state, and only for the app's own origin: `isAppOrigin` compares a question's scheme, host and port to `APP_ORIGIN` exactly, and any other origin is refused without asking Android. Whether the Android WebView lets a cross-origin frame ask for location at all was not measured.
+diff --git a/.claude/rules/security.md b/.claude/rules/security.md
+index 5129e86..cba53bb 100644
+--- a/.claude/rules/security.md
++++ b/.claude/rules/security.md
+@@ -319,3 +319,4 @@ Moved verbatim from CLAUDE.md (2026-08-26 context restructure). This file auto-l
+     - **A TWINNED DECODER OF AN UPSTREAM BODY IS MEASURED AGAINST EACH PLATFORM'S OWN DECODE (v1.0.69).** The desktop half drives a real `Response` over the body's bytes and the web/Pi half a real `httpx.Response`, and the Python side decodes the bytes as the Fetch spec does (`_decode_answer` in `backend/services/ebird.py`: UTF-8 with replacement after one byte-order mark, `NaN` and `Infinity` refused), so "is this JSON" has one answer on both transports; Node's undici is not that reference, since it strips a second byte-order mark no WebView strips. A structural shape (the body, the observation list, an observation, its species code) fails the answer; a display-only sub-field of the wrong shape (breeding code, media counts) reads as absent on both twins. Before calling a field display-only, check whether it can throw at render: an object reaching a React child does (idea `c5fa8455`).
+ - **A DOCUMENT READ BACK FROM A STORE WITH NO LOAD VALIDATION IS GUARDED AT THE MERGE, PER FIELD, STRINGS INCLUDED, AND THE PROOF IS A RENDER (v1.0.29).** `replayStore` is the one durable store with no per-entry validation on load (CLAUDE.md), so a consumer that merges two replayed halves is the only thing between the document and React. `composePlan` guarded the numeric spine and passed `local`, `date` and every `weather` field through, so a non-string `local` or an object in `weather.emoji` reached React as a non-string child and threw the whole app into `RootErrorBoundary`'s "Something went wrong" until a live fetch overwrote the entry. The guard covers every field the RENDERER dereferences and drops a malformed entry (or reads a malformed sunrise as absent, a malformed window string as empty) rather than throwing, and the proof is `PlanResult.test.tsx`'s twenty-row `it.each` feeding corrupted shapes through the real merge into the real components under jsdom, asserting no throw plus the honest state -- the same "render it, do not read it" rule the IDREF bullet above states, applied to a persisted document rather than to hostile input.
+ - **A change that alters WHICH COMPONENT makes a third-party request is a `PRIVACY_POLICY.md` change, even when the destination host is unchanged (v0.5.76).** The policy describes who talks to whom, so moving a request from the browser to the self-hosted backend (or the reverse), or adding a request the user did not initiate, needs the policy updated in the same change — the same standing rule as adding a new provider. It is easy to conclude no update is needed because the host was already disclosed; that reasoning is wrong.
++- **On Android the location answer goes only to the app's own origin, and the app mounts no third-party frame (first-run-setup-flow, schema 14 item 3, D-44):** once Android has granted SnowRaven its foreground location permission, the app's location prompt (`LocationPromptClient` and `LocationPrompt` in `MainActivity.kt`, in front of wry's chrome client) answers from that grant, so its control is the origin check: `isAppOrigin` compares the question's parsed scheme, host and port to `APP_ORIGIN` exactly, never as a prefix or a substring, and any other origin is refused through the callback, never retained and never sent to Android's prompt. The media-embeds rule that the Android app mounts no third-party frame (`allowInlineMediaFrame()` in `frontend/src/lib/platformGates.ts`) still holds, for the IPC bridge; whether the Android WebView lets a cross-origin frame ask for location at all was not measured. A review of any new frame or in-app navigation on Android reads it against both, and a change to `isAppOrigin` or to the prompt's install owes the emulator refusal and approximate paths again (`androidProjectPins.test.ts` names them).
+diff --git a/.claude/skills/snowraven-release/SKILL.md b/.claude/skills/snowraven-release/SKILL.md
+index 349dffe..0b70f7c 100644
+--- a/.claude/skills/snowraven-release/SKILL.md
++++ b/.claude/skills/snowraven-release/SKILL.md
+@@ -140,6 +140,7 @@ The Android app (`com.dtgibson.snowraven`, Android 8.0 and later) ships two ways
+ - **For line layout, fdroiddata's CI is the reference, not a local fdroidserver (measured 2026-10-07).** Local 2.4.5 accepted a one-line `output:` that CI's `rewritemeta` folded, and a local fdroidserver master folds far more aggressively than CI does. CI's rule is ruamel's 80-column one: a plain value breaks at a space once its line has passed column 80, and a single value too long for its key's line moves to the next line after `key: ` (with that trailing space). The recipe guard's YAML reader reads both forms. When CI's `rewritemeta` or `checkupdates` posts a diff, apply that diff byte for byte; `checkupdates` also wants `AutoName` from the manifest's app label.
+ - **Before the first tag, and before any tag that changes the recipe, run F-Droid's own tools locally** (schema 6.5, checklist 8.4) in a scratch fdroiddata clone holding the recipe at `metadata/com.dtgibson.snowraven.yml` and a `config.yml` naming `sdk_path`, `ndk_paths` (`r27c` mapped to the NDK above) and `java_paths`: `fdroid lint -f --force-yamllint com.dtgibson.snowraven` with no finding and `fdroid rewritemeta -l` listing nothing (fdroiddata's CI runs both on every merge request and fails on any finding or any layout difference, so the committed recipe is kept in rewritemeta's canonical form); `fdroid scanner -e com.dtgibson.snowraven` with no finding; and `fdroid build -v -l com.dtgibson.snowraven` (`-l` is `--latest`; a build is local whenever `--server` is absent), whose local mode proves `prebuild`, the scanner with `scandelete`, and `build` on the Mac's toolchain and NOT the Debian `sudo:` provisioning, which local mode skips (say so beside the result). **`fdroid build` and `fdroid scanner` without `-e` exit 0 even when they fail**, so the evidence is the log line `Successfully built version <v> of com.dtgibson.snowraven`, never the exit code. On a fresh scratch fdroiddata, run the scanner before the build: fdroidserver 2.4.5's local build reads `build/<appid>` before cloning it and dies with a `TypeError` otherwise. **The scanner refuses a `scandelete` path that matches nothing or removes nothing**, which is why the recipe's prebuild ends with `rm -rf frontend/node_modules` and `scandelete` names only `src-tauri/dmg/dmg-DS_Store` (`pipeline/android-release/fdroid-verification.md`). After the tag, `fdroid checkupdates --allow-dirty --auto com.dtgibson.snowraven` must report the tag's version and code.
+ - **Emulator checks are the agent's verification, and the device boundary allows local emulators on the developer Mac and nothing else.** Address every `adb` command to the emulator by serial (`adb -s emulator-5554 ...`, or `-e`), never a bare `adb`, which acts on whatever is attached, a USB phone included. Always a RELEASE-profile build, never debug, because release-only defects are invisible to a debug build (the 1.0.31 class). Before the user's key exists, sign with a THROWAWAY key that an agent may generate for this purpose only: in the session scratchpad, never under the repository or `~/.tauri`, short-lived, with a subject that says what it is (this run's: alias `throwaway-emulator`, 30 days, `CN=THROWAWAY emulator verification only, O=not for release`), its certificate SHA-256 recorded so nothing it signed can pass for a release, a properties file beside it in the scratchpad named through `SNOWRAVEN_ANDROID_KEYSTORE_PROPERTIES`, and nothing it signs ever distributed. Every result is a screenshot or a captured value, never a process check: a live process proves nothing (the UIScene blank-screen lesson). **Read the crash buffer before and after the install (`adb -s emulator-5554 logcat -b crash -d`) and judge it by process name, never by its line count:** the emulator's own system processes write there, and at 1.0.75 its 40 new lines were all one `com.google.android.bluetooth` abort with none naming SnowRaven; the main log is then searched for `FATAL EXCEPTION`, a SnowRaven `AndroidRuntime` line and an ANR. **The outbound-link check is Help's GitHub link,** because Settings links only to the eBird and OpenWeather key pages and the acknowledgments carry none: it leaves the app for Chrome (`topResumedActivity` reads `com.android.chrome`) without asking anything of eBird, and stopping at Chrome's first-run screen still shows the link dispatched (1.0.75). **Start every emulator with `-gpu host`:** under the default SwiftShader software renderer this run saw a band of the webview's green background, then stale duplicated tiles, persist in Settings after the keyboard closed and scroll with the page, and the host GPU rendered the identical sequence cleanly, so a software-GPU screenshot can show a defect the app does not have. On Apple silicon the emulator runs arm64 images only, so the APK's x86_64 slice is exercised by CI building it, not by an install. The images that matter: API 36 phone and tablet (every functional check, and, before the attach, the signed CI artifact itself opened to its first usable screen); API 30, whose stock WebView is Chromium 91, below the 111 floor; and API 26, the floor, whose stock WebView is Chromium 58. **The WebView floor message is checked on BOTH below-floor images, and API 26 is the one that matters:** the launch frame that carries the message first used `inset: 0`, which Chromium 87 introduced, so on WebView 58 the frame collapsed to a zero box and the screen was bare green while API 30 (Chromium 91) showed the message perfectly. The frame now uses nothing an Android 8.0 WebView drops (four offsets, a plain fallback before every `max()` or `env()`), which `launchSplash.test.ts` holds; a check on the newest below-floor WebView alone cannot see this class.
+-- **Regenerating `src-tauri/gen/android` (schema 3.7): never run `tauri android init` against the repository's copy in place.** (1) Move the whole directory aside to scratch. (2) Hash every tracked and untracked file OUTSIDE `gen/android`, run `tauri android init --ci --skip-targets-install` with `src-tauri/tauri.android.conf.json` present (without it the id regenerates as the desktop `com.snowraven`), and hash again: nothing outside `gen/android` may change, and `gen/apple` must be byte-identical to a kept copy. (3) Restore each deliberate edit from the kept copy, by CONTENT: `app/build.gradle.kts` (the signing block and the `minSdk` and `targetSdk` comments), `AndroidManifest.xml` (the permission set of the current location branch, the two application-level WebView meta-data entries `EnableSafeBrowsing=false` and `MetricsOptOut=true`, and the `tools:node="merge"` startup provider that removes AndroidX's `EmojiCompatInitializer`, with the `xmlns:tools` namespace they need), `MainActivity.kt` (the inset injection and the theme listener), the launch resources (`res/drawable/sr_launch_background.xml` and the four theme files under `values`, `values-night`, `values-v31` and `values-night-v31`), the icon tree (copy `src-tauri/icons/android/**` over `res/` and delete the template's two drawable placeholders), `buildSrc/.../BuildTask.kt` (`cargo tauri`), the `gradlew` shim, the absence of `gradlew.bat` and `gradle-wrapper.jar`, and the lines added to `.gitignore`. (4) Diff EVERY file under `gen/android` against the kept copy and read the diff; a changed-file list is not a check (the xcodegen lesson, v1.0.42). (5) Run the Android guards: red is the expected first result after a regeneration that dropped an edit, and green is the exit. A probe of what a fresh init produces runs against a copy of the repository in scratch, never here.
++- **Regenerating `src-tauri/gen/android` (schema 3.7): never run `tauri android init` against the repository's copy in place.** (1) Move the whole directory aside to scratch. (2) Hash every tracked and untracked file OUTSIDE `gen/android`, run `tauri android init --ci --skip-targets-install` with `src-tauri/tauri.android.conf.json` present (without it the id regenerates as the desktop `com.snowraven`), and hash again: nothing outside `gen/android` may change, and `gen/apple` must be byte-identical to a kept copy. (3) Restore each deliberate edit from the kept copy, by CONTENT: `app/build.gradle.kts` (the signing block and the `minSdk` and `targetSdk` comments), `AndroidManifest.xml` (the permission set of the current location branch, the two application-level WebView meta-data entries `EnableSafeBrowsing=false` and `MetricsOptOut=true`, and the `tools:node="merge"` startup provider that removes AndroidX's `EmojiCompatInitializer`, with the `xmlns:tools` namespace they need), `MainActivity.kt` (the inset injection, the theme listener, and, with location branch A, the location prompt in front of wry's chrome client, which keeps a refusal from looping: first-run-setup-flow QA-99), the launch resources (`res/drawable/sr_launch_background.xml` and the four theme files under `values`, `values-night`, `values-v31` and `values-night-v31`), the icon tree (copy `src-tauri/icons/android/**` over `res/` and delete the template's two drawable placeholders), `buildSrc/.../BuildTask.kt` (`cargo tauri`), the `gradlew` shim, the absence of `gradlew.bat` and `gradle-wrapper.jar`, and the lines added to `.gitignore`. (4) Diff EVERY file under `gen/android` against the kept copy and read the diff; a changed-file list is not a check (the xcodegen lesson, v1.0.42). (5) Run the Android guards: red is the expected first result after a regeneration that dropped an edit, and green is the exit. A probe of what a fresh init produces runs against a copy of the repository in scratch, never here.
++- **A wry upgrade re-checks the location prompt's install before it lands (first-run-setup-flow, security F3):** `MainActivity.kt` puts its location client in front of wry's from a block posted in `onWebViewCreate`, which takes only while wry sets its own WebChromeClient before that block runs (wry 0.55.1, `main_pipe.rs`: `setWebView`, then `setWebChromeClient`). If an upgrade moved that, the block would find no client and wry's own handler would answer every location question with no error: the refusal loop back and no origin check. `androidProjectPins.test.ts` goes red when the wry version in `src-tauri/Cargo.lock` leaves the one named in the install comment of `MainActivity.kt`; before moving that comment, re-read the install order in the new wry's `main_pipe.rs`, then re-run the emulator refusal and approximate paths (one Android request per press, the refusal sentence or a position), from the setup flow's location step and the Map Explorer's button.
+ - **The published Google wording rests on a measured WebView, so a new WebView major version re-opens it (NFR-01 carve-out, accepted by the user 2026-10-04).** The listing and the privacy policy say, in the user's words, that SnowRaven's own code makes no request to Google, that the Android System WebView may contact Google on its own, and that SnowRaven turns off the WebView's Safe Browsing and usage statistics and has no setting for the rest. That was measured on WebView 133 (`pipeline/android-release/measurements/safe-browsing/` and `measurements/emoji-initializer/`; the decision and its record are in `pipeline/android-release/decisions.md`, "NFR-01 accepted on a shorter basis"). **At every Android ship, read the API 36 Google APIs image's WebView version** (`adb -s emulator-5554 shell dumpsys package com.google.android.webview | grep versionName`); when its major version is newer than the last measured one, re-run both measurements before the copy is reused: a new contact an app-level setting can stop gets that setting in the manifest (and a pin in `androidProjectPins.test.ts`), and a named setting that no longer works changes the copy before the ship. Otherwise write "WebView <major>, unchanged since the last measurement" in the Android record. Keep `EnableSafeBrowsing=false` and `MetricsOptOut=true` (the two settings the copy names) and the emoji initializer's removal through any regeneration.
+ - **The floor is Android 8.0 (minSdk 26), not Tauri's documented 24, because the locked stack cannot launch below it (decided by the user, 2026-10-03).** Tauri 2.11.2's Android library pins `jackson-databind` 2.15.3, whose `ExceptionUtil.isFatal` references `java.lang.BootstrapMethodError`, a class Android has only from API 26, and `JacksonAnnotationIntrospector`'s static initializer reaches it from `PluginManager` on every device, so the release APK crashed at launch on the API 24 and 25 emulators every time (`NoClassDefFoundError`) and launched on API 30 and 36. Lower it only with a Tauri release that moves off that Jackson, or with a measured API 24 launch under a Gradle constraint on an older `jackson-databind`, each its own build with its own launch check. The WebView floor (Chromium 111, with the app's own message below it) is a separate gate.
+diff --git a/frontend/src/components/WeatherForecastPanel.test.tsx b/frontend/src/components/WeatherForecastPanel.test.tsx
+index 185dc8b..841d4b4 100644
+--- a/frontend/src/components/WeatherForecastPanel.test.tsx
++++ b/frontend/src/components/WeatherForecastPanel.test.tsx
+@@ -57,7 +57,8 @@ vi.mock('../lib/location', () => ({
+ }))
+ 
+ // android-release FR-56: the predicate that hides the Current lookup under
+-// location branch B. True by default (iOS, desktop, web); one test flips it.
++// location branch B. True by default (iOS, desktop, web, and Android under
++// branch A, in force since first-run-setup-flow); one test flips it.
+ const showLocationControlsMock = vi.fn(() => true)
+ vi.mock('../lib/platformGates', async (importOriginal) => ({
+   ...(await importOriginal<typeof import('../lib/platformGates')>()),
+@@ -111,7 +112,8 @@ afterEach(cleanup)
+ describe('WeatherForecastPanel', () => {
+   // android-release FR-56: under location branch B (Android) the Current lookup
+   // is absent, so the card's sentence names only what Plan does there; with
+-  // location controls shown (iOS, desktop, web) the sentence is unchanged.
++  // location controls shown (iOS, desktop, web, Android under branch A) the
++  // sentence is unchanged.
+   it('the "Now, or any time ahead" sentence follows the location predicate', () => {
+     const withCurrent = 'Skip the checklist: get weather and tide for where you are, or for a place and time you choose.'
+     const planOnly = 'Skip the checklist: get weather and tide for a place and time you choose.'
+diff --git a/frontend/src/components/androidLocationSurfaces.test.tsx b/frontend/src/components/androidLocationSurfaces.test.tsx
+index 37608f4..4ec1cbb 100644
+--- a/frontend/src/components/androidLocationSurfaces.test.tsx
++++ b/frontend/src/components/androidLocationSurfaces.test.tsx
+@@ -3,11 +3,11 @@
+ // QA-92 (first-run-setup-flow schema.md sections 20.6 and 23.2): the five
+ // location controls on Android, read through the REAL platform module and the
+ // REAL predicate, with only the os plugin's probe ('android') and the branch
+-// switch mocked. The branch is mocked to each value in turn and the committed
+-// value is never read, so every row here is green on both sides of the flip
+-// and lands with the code it tests. The "as committed" row (the constant is
+-// 'A' and the predicate true with no mock) belongs to the flip commit, not
+-// this file.
++// switch mocked. The branch is mocked to each value in turn, so every row but
++// the last is green on both sides of the flip and landed with the code it
++// tests. The last, "as committed" (the constant is 'A' and the predicate true
++// at it), landed with the flip commit and is the one row that reads the
++// committed value.
+ //
+ // The controls, each rendered through the smallest component that owns it:
+ //   the Map Explorer's location button and its filters' Use my location
+@@ -422,3 +422,17 @@ describe("the Map Explorer's link landing is reached only through the link contr
+     expect(alertsSupported()).toBe(false)
+   })
+ })
++
++// ── As committed (the Android location flip) ────────────────────────────────
++// The one row in this file that reads the real constant rather than the mock:
++// the shipped switch is 'A', and the predicate, read through the real platform
++// module at that value, shows the location controls on Android.
++describe('as committed', () => {
++  it("the shipped switch is 'A', and on Android the predicate is true at it", async () => {
++    const actual = await vi.importActual<typeof import('../lib/androidLocation')>('../lib/androidLocation')
++    expect(actual.ANDROID_LOCATION_BRANCH).toBe('A')
++    branch.value = actual.ANDROID_LOCATION_BRANCH
++    expect(isAndroid()).toBe(true)
++    expect(showLocationControls()).toBe(true)
++  })
++})
+diff --git a/frontend/src/lib/androidLocation.ts b/frontend/src/lib/androidLocation.ts
+index d6036ae..290b901 100644
+--- a/frontend/src/lib/androidLocation.ts
++++ b/frontend/src/lib/androidLocation.ts
+@@ -1,8 +1,11 @@
+-// The FR-55 switch (android-release schema 4.6 and 5.3). 'B' (every location
+-// control absent on Android) until the emulator measurement recorded in
+-// pipeline/android-release/decisions.md under "FR-55 measurement" lifts it to
+-// 'A' (the Android System WebView's own navigator.geolocation). Read by
+-// platformGates.showLocationControls(), by location.ts, and by
+-// androidProjectPins.test.ts, which pins the manifest's permission set to it, so
+-// the frontend and the manifest cannot disagree.
+-export const ANDROID_LOCATION_BRANCH: 'A' | 'B' = 'B'
++// The FR-55 switch (android-release schema 4.6 and 5.3). 'A' (the Android
++// System WebView's own navigator.geolocation) is in force by the user's
++// decision of 2026-12-06 (first-run-setup-flow, PRD section K). The
++// re-measurement of what the app's process asks for during a fix is recorded
++// in pipeline/first-run-setup-flow/measurements/android-location/, and the
++// first measurement in pipeline/android-release/decisions.md under "FR-55
++// measurement". 'B' (every location control absent on Android) stays
++// compiled, mocked and tested. Read by platformGates.showLocationControls(),
++// by location.ts, and by androidProjectPins.test.ts, which pins the manifest's
++// permission set to it, so the frontend and the manifest cannot disagree.
++export const ANDROID_LOCATION_BRANCH: 'A' | 'B' = 'A'
+diff --git a/frontend/src/lib/androidProjectPins.test.ts b/frontend/src/lib/androidProjectPins.test.ts
+index 5910dab..24f342c 100644
+--- a/frontend/src/lib/androidProjectPins.test.ts
++++ b/frontend/src/lib/androidProjectPins.test.ts
+@@ -10,6 +10,11 @@
+ // first, so a commented-out permission or pin can neither satisfy nor fail it,
+ // and it runs on the Linux CI runner with no Android tooling.
+ //
++// The manifest's permission set is pinned to ANDROID_LOCATION_BRANCH. Branch A
++// is in force since first-run-setup-flow (the user's decision of 2026-12-06):
++// INTERNET and the two foreground location permissions, never background
++// location (QA-96).
++//
+ // What it cannot see: the MERGED manifest of a real build, which adds library
+ // entries (androidx.core's signature-level DYNAMIC_RECEIVER_NOT_EXPORTED
+ // permission, and the activity and receiver the linked libraries declare).
+@@ -153,7 +158,7 @@ function expectedPermissions(branch: 'A' | 'B'): string[] {
+ }
+ 
+ describe('the manifest (FR-24, NFR-05, QA-24, QA-56)', () => {
+-  it('declares exactly the permission set of the location branch in force (INTERNET only under B)', () => {
++  it('declares exactly the permission set of the location branch in force (branch A: INTERNET and the two foreground location permissions)', () => {
+     expect(permissions(manifest)).toEqual(expectedPermissions(ANDROID_LOCATION_BRANCH))
+   })
+ 
+@@ -290,10 +295,10 @@ describe('MainActivity.kt: the native half of the inset and theme contracts (des
+   const css = readRepo('frontend/src/globals.css')
+   const theme = readRepo('frontend/src/lib/theme.ts')
+ 
+-  it('installs both hooks in onWebViewCreate, after edge-to-edge', () => {
++  it('installs the three hooks in onWebViewCreate, after edge-to-edge', () => {
+     expect(mainActivity).toMatch(/enableEdgeToEdge\(\)\s*\n\s*super\.onCreate/)
+     const hook = kotlinBlock(mainActivity, 'override fun onWebViewCreate(webView: WebView)')
+-    expect(kotlinStatements(hook)).toEqual(['installInsets(webView)', 'installThemeChannel(webView)'])
++    expect(kotlinStatements(hook)).toEqual(['installInsets(webView)', 'installThemeChannel(webView)', 'installLocationPrompt(webView)'])
+   })
+ 
+   // The token rows below cannot see a registration that is present but never
+@@ -325,6 +330,9 @@ describe('MainActivity.kt: the native half of the inset and theme contracts (des
+     const hook = kotlinBlock(mainActivity, 'override fun onWebViewCreate(webView: WebView)')
+     expect(before(hook, /installInsets\(webView\)/)).not.toMatch(/\breturn\b/)
+     expect(before(hook, /installThemeChannel\(webView\)/)).not.toMatch(/\breturn\b/)
++    expect(before(hook, /installLocationPrompt\(webView\)/)).not.toMatch(/\breturn\b/)
++    const prompt = kotlinBlock(mainActivity, 'private fun installLocationPrompt(webView: WebView)')
++    expect(before(prompt, /webView\.webChromeClient = LocationPromptClient\(wry, locationPrompt\)/)).not.toMatch(/\breturn\b/)
+     const insets = kotlinBlock(mainActivity, 'private fun installInsets(webView: WebView)')
+     expect(before(insets, /ViewCompat\.setOnApplyWindowInsetsListener\(webView\)/)).not.toMatch(/\breturn\b/)
+     const channel = kotlinBlock(mainActivity, 'private fun installThemeChannel(webView: WebView)')
+@@ -347,7 +355,8 @@ describe('MainActivity.kt: the native half of the inset and theme contracts (des
+   })
+ 
+   it('the theme channel: the name theme.ts posts to, the app origin only, light or dark only, main frame only', () => {
+-    expect(mainActivity).toMatch(/addWebMessageListener\(\s*webView,\s*"srAndroid",\s*setOf\("http:\/\/tauri\.localhost"\)/)
++    // APP_ORIGIN's value is held to the config in the location rows below.
++    expect(mainActivity).toMatch(/addWebMessageListener\(\s*webView,\s*"srAndroid",\s*setOf\(APP_ORIGIN\)/)
+     expect(theme).toContain('window.srAndroid?.postMessage(effective)')
+     expect(mainActivity).toContain('if (!isMainFrame) return')
+     expect(mainActivity).toContain('if (theme != "light" && theme != "dark") return')
+@@ -355,6 +364,197 @@ describe('MainActivity.kt: the native half of the inset and theme contracts (des
+   })
+ })
+ 
++// ── The location question, answered once per press (first-run-setup-flow QA-99) ──
++// Android's permission prompt is an activity, so asking pauses MainActivity,
++// and WryActivity pauses the WebView with it; Chromium drops the page's pending
++// location request while the page is hidden and asks again when it is visible.
++// wry 0.55.1's handler answered each repeat by asking Android again, and one
++// refusal looped until Android killed the app. MainActivity puts a client in
++// front of wry's that hands every WebChromeClient call to wry's client except
++// the location question, which LocationPrompt answers. These rows pin that
++// shape; the behavior itself was measured on the emulator (decisions.md,
++// QA-99), and a change to these classes owes that measurement again.
++
++// Every public method of android.webkit.WebChromeClient at compileSdk 36, as
++// name and parameter count, read with `javap` from the SDK's android.jar. A
++// compileSdk that adds a method owes it here and in ForwardingChromeClient.
++const WEB_CHROME_CLIENT_METHODS = [
++  'getDefaultVideoPoster/0', 'getVideoLoadingProgressView/0', 'getVisitedHistory/1', 'onCloseWindow/1',
++  'onConsoleMessage/1', 'onConsoleMessage/3', 'onCreateWindow/4', 'onExceededDatabaseQuota/6',
++  'onGeolocationPermissionsHidePrompt/0', 'onGeolocationPermissionsShowPrompt/2', 'onHideCustomView/0',
++  'onJsAlert/4', 'onJsBeforeUnload/4', 'onJsConfirm/4', 'onJsPrompt/5', 'onJsTimeout/0',
++  'onPermissionRequest/1', 'onPermissionRequestCanceled/1', 'onProgressChanged/2', 'onReceivedIcon/2',
++  'onReceivedTitle/2', 'onReceivedTouchIconUrl/3', 'onRequestFocus/1', 'onShowCustomView/2', 'onShowCustomView/3',
++  'onShowFileChooser/3',
++].sort()
++
++const FORWARDING_HEADER = 'private open class ForwardingChromeClient(protected val inner: WebChromeClient) : WebChromeClient()'
++
++/** Each override of a class body as name/arity, its parameter names and its expression body. */
++function overrides(body: string): Array<{ key: string; name: string; params: string[]; expr: string }> {
++  const out: Array<{ key: string; name: string; params: string[]; expr: string }> = []
++  const re = /override fun (\w+)\(([^)]*)\)[^={]*(=|\{)/g
++  const starts = [...body.matchAll(re)]
++  starts.forEach((m, i) => {
++    const params = m[2]!.trim() === '' ? [] : m[2]!.split(',').map(p => p.trim().split(':')[0]!.trim())
++    const end = i + 1 < starts.length ? starts[i + 1]!.index : body.length
++    out.push({ key: `${m[1]}/${params.length}`, name: m[1]!, params, expr: body.slice(m.index + m[0].length, end).trim().replace(/\s+/g, ' ') })
++  })
++  return out
++}
++
++/** Every way ForwardingChromeClient fails to hand each WebChromeClient method to `inner` unchanged. */
++function forwardingProblems(src: string): string[] {
++  const out: string[] = []
++  const body = kotlinBlock(src, FORWARDING_HEADER)
++  const found = overrides(body)
++  const keys = found.map(o => o.key).sort()
++  for (const k of WEB_CHROME_CLIENT_METHODS) if (!keys.includes(k)) out.push(`${k} is not overridden`)
++  for (const k of keys) if (!WEB_CHROME_CLIENT_METHODS.includes(k)) out.push(`${k} is not a WebChromeClient method`)
++  for (const o of found) {
++    const getter = /^get(DefaultVideoPoster|VideoLoadingProgressView)$/.exec(o.name)
++    const want = getter ? `inner.${getter[1]![0]!.toLowerCase()}${getter[1]!.slice(1)}` : `inner.${o.name}(${o.params.join(', ')})`
++    if (o.expr !== want) out.push(`${o.key} does "${o.expr}", not "${want}"`)
++  }
++  return out
++}
++
++/** The branches of LocationPrompt.show, in order, as their conditions. */
++function showBranches(src: string): string[] {
++  const prompt = kotlinBlock(src, 'private class LocationPrompt(private val activity: Activity, private val ask: () -> Unit)')
++  const show = kotlinBlock(prompt, 'fun show(origin: String, callback: GeolocationPermissions.Callback)').replace(/\s+/g, ' ').trim()
++  return [...show.matchAll(/(?:^|\} )(if|else if|else) ?(\((?:[^()]|\([^()]*\)|\((?:[^()]|\([^()]*\))*\))*\))? ?\{/g)].map(m => `${m[1]}${m[2] ? ' ' + m[2] : ''}`)
++}
++
++/** The app-origin test the location client applies, whitespace-normalized. */
++function originCheck(src: string): string {
++  return kotlinBlock(src, 'private fun isAppOrigin(origin: String): Boolean').replace(/\s+/g, ' ').trim()
++}
++
++/** The bodies of LocationPrompt.show's branches, in order, each as its statements. */
++function showBodies(src: string): string[][] {
++  const prompt = kotlinBlock(src, 'private class LocationPrompt(private val activity: Activity, private val ask: () -> Unit)')
++  const show = kotlinBlock(prompt, 'fun show(origin: String, callback: GeolocationPermissions.Callback)')
++  const out: string[][] = []
++  let depth = 0
++  let start = 0
++  for (let i = 0; i < show.length; i += 1) {
++    if (show[i] === '{' && depth++ === 0) start = i + 1
++    else if (show[i] === '}' && --depth === 0) out.push(kotlinStatements(show.slice(start, i)))
++  }
++  return out
++}
++
++describe('MainActivity.kt: the location question answered once per press (first-run-setup-flow QA-99)', () => {
++  it('ForwardingChromeClient hands every WebChromeClient method of compileSdk 36 to wry\'s client unchanged', () => {
++    expect(forwardingProblems(mainActivity)).toEqual([])
++    expect(gradlePins(gradle).compileSdk).toBe(36)
++  })
++
++  it('LocationPromptClient takes only the location question, and gives it to LocationPrompt', () => {
++    const client = kotlinBlock(mainActivity, 'private class LocationPromptClient(wry: WebChromeClient, private val prompt: LocationPrompt) : ForwardingChromeClient(wry)')
++    const found = overrides(client)
++    expect(found.map(o => o.key)).toEqual(['onGeolocationPermissionsShowPrompt/2'])
++    expect(found[0]!.expr).toBe('if (origin == null || callback == null) return if (isAppOrigin(origin)) prompt.show(origin, callback) else callback.invoke(origin, false, false) }')
++  })
++
++  it('only the app\'s own origin reaches LocationPrompt, and that origin follows the config (D-44)', () => {
++    // Tauri serves the Android app at http://tauri.localhost, or https with
++    // useHttpsScheme on the window lib.rs builds; the Android overlay sets nothing.
++    const conf = JSON.parse(readRepo('src-tauri/tauri.conf.json')) as { app: { windows: Array<{ useHttpsScheme?: boolean }> } }
++    const scheme = conf.app.windows[0]!.useHttpsScheme === true ? 'https' : 'http'
++    expect(JSON.stringify(androidConf)).not.toMatch(/useHttpsScheme|use-https-scheme/)
++    expect(mainActivity).toContain(`private const val APP_ORIGIN = "${scheme}://tauri.localhost"`)
++    // parsed, and scheme, host and port compared exactly (security F1): never a
++    // prefix or a substring, and nothing beyond an origin admitted
++    expect(mainActivity).toContain('private val APP_ORIGIN_URI: Uri = Uri.parse(APP_ORIGIN)')
++    expect(originCheck(mainActivity)).toBe(
++      'val asked = Uri.parse(origin) return asked.scheme == APP_ORIGIN_URI.scheme && asked.host == APP_ORIGIN_URI.host && asked.port == APP_ORIGIN_URI.port && ' +
++      'asked.userInfo == null && (asked.path.isNullOrEmpty() || asked.path == "/") && asked.query == null && asked.fragment == null',
++    )
++  })
++
++  it('no answer given to the WebView is retained, so every decision stays in this file (security F2)', () => {
++    const answers = [...mainActivity.matchAll(/callback\.invoke\(([^)]*)\)/g)].map(m => m[1]!.replace(/\s+/g, ' '))
++    expect(answers).toHaveLength(4)
++    expect(answers.filter(a => !a.endsWith(', false'))).toEqual([])
++  })
++
++  it('the install was read against the wry that Cargo.lock resolves (security F3)', () => {
++    const wry = [...readRepo('src-tauri/Cargo.lock').matchAll(/\[\[package\]\]\nname = "wry"\nversion = "([^"]+)"/g)].map(m => m[1])
++    const raw = readRepo(`${APP}/src/main/java/com/dtgibson/snowraven/MainActivity.kt`)
++    const named = /\/\/ wry (\d+\.\d+\.\d+) sets its own WebChromeClient after this hook returns/.exec(raw)?.[1]
++    expect(wry).toHaveLength(1)
++    expect(wry[0], `wry is ${wry[0]} in Cargo.lock and ${named} in MainActivity.kt's install comment. The location client goes in front of wry's only while wry sets its WebChromeClient before the posted install runs, and if it does not, wry's own handler answers with no error. Re-read the install order in the new wry's main_pipe.rs, re-run the emulator refusal and approximate paths from the setup flow's location step and the Map Explorer's button (release skill, Android section), then move the version in that comment.`).toBe(named)
++  })
++
++  it('the client goes in front of wry\'s after wry sets it, once, and Android is asked through a launcher registered in onCreate', () => {
++    const install = kotlinStatements(kotlinBlock(mainActivity, 'private fun installLocationPrompt(webView: WebView)'))
++    expect(install).toEqual(['webView.post { webView.webChromeClient?.let { wry -> if (wry !is LocationPromptClient) webView.webChromeClient = LocationPromptClient(wry, locationPrompt) } }'])
++    const create = kotlinStatements(kotlinBlock(mainActivity, 'override fun onCreate(savedInstanceState: Bundle?)'))
++    expect(create).toEqual([
++      'enableEdgeToEdge()',
++      'super.onCreate(savedInstanceState)',
++      'locationAsk = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { locationPrompt.answered() }',
++    ])
++    expect(mainActivity).toContain('private val locationPrompt = LocationPrompt(this) { locationAsk.launch(LOCATION_PERMISSIONS) }')
++    expect(mainActivity).toContain('private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)')
++    expect(kotlinStatements(kotlinBlock(mainActivity, 'override fun onResume()'))).toEqual(['super.onResume()', 'locationPrompt.resumed()'])
++  })
++
++  it('LocationPrompt: granted first (the approximate permission is enough), then a request in flight, then a refusal waiting, and Android asked only last', () => {
++    expect(showBranches(mainActivity)).toEqual([
++      'if (granted())',
++      'else if (asking)',
++      'else if (refusalWaiting && (resumedAfterAnswer < 0 || SystemClock.uptimeMillis() - resumedAfterAnswer <= REASK_WINDOW_MS))',
++      'else',
++    ])
++    const prompt = kotlinBlock(mainActivity, 'private class LocationPrompt(private val activity: Activity, private val ask: () -> Unit)')
++    expect([...prompt.matchAll(/\bask\(\)/g)]).toHaveLength(1)
++    // What each branch tells the page (test-report attempt 2, finding 7): a grant
++    // is never retained by the WebView, a waiting refusal is a no, and only the
++    // last branch asks Android.
++    expect(showBodies(mainActivity)).toEqual([
++      ['callback.invoke(origin, true, false)'],
++      ['waiting.add(origin to callback)'],
++      ['refusalWaiting = false', 'callback.invoke(origin, false, false)'],
++      ['refusalWaiting = false', 'asking = true', 'waiting.add(origin to callback)', 'ask()'],
++    ])
++    expect(prompt.replace(/\s+/g, ' ')).toContain('ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED')
++    expect(kotlinStatements(kotlinBlock(prompt, 'fun answered()'))).toEqual([
++      'asking = false',
++      'val allow = granted()',
++      'for ((origin, callback) in waiting) callback.invoke(origin, allow, false)',
++      'waiting.clear()',
++      'refusalWaiting = !allow',
++      'resumedAfterAnswer = -1L',
++    ])
++    // The window starts at the first resume after a refusal, and a later resume does not restart it.
++    expect(kotlinStatements(kotlinBlock(prompt, 'fun resumed()'))).toEqual(['if (refusalWaiting && resumedAfterAnswer < 0) resumedAfterAnswer = SystemClock.uptimeMillis()'])
++    const windowMs = Number(/private const val REASK_WINDOW_MS = ([\d_]+)L/.exec(mainActivity)?.[1]?.replace(/_/g, ''))
++    expect(windowMs).toBeGreaterThanOrEqual(100)
++    expect(windowMs).toBeLessThanOrEqual(5_000)
++  })
++
++  it('guard-the-guard: a dropped, an added or a changed forward is caught, and so is Android asked before the in-flight check', () => {
++    const dropped = mainActivity.replace(/\n\s*override fun onShowFileChooser\([^)]*\): Boolean =\s*\n\s*inner\.onShowFileChooser\([^)]*\)/, '')
++    expect(dropped).not.toBe(mainActivity)
++    expect(forwardingProblems(dropped)).toEqual(['onShowFileChooser/3 is not overridden'])
++    const changed = mainActivity.replace('= inner.onConsoleMessage(consoleMessage)', '= true')
++    expect(changed).not.toBe(mainActivity)
++    expect(forwardingProblems(changed)).toEqual(['onConsoleMessage/1 does "true", not "inner.onConsoleMessage(consoleMessage)"'])
++    const added = mainActivity.replace('  override fun onHideCustomView() = inner.onHideCustomView()', '  override fun onHideCustomView() = inner.onHideCustomView()\n  override fun onSomethingNew(view: WebView?) = inner.onHideCustomView()')
++    expect(forwardingProblems(added)).toEqual(['onSomethingNew/1 is not a WebChromeClient method', 'onSomethingNew/1 does "inner.onHideCustomView()", not "inner.onSomethingNew(view)"'])
++    const swapped = mainActivity.replace('    } else if (asking) {', '    } else if (true) {\n      ask()\n    } else if (asking) {')
++    expect(swapped).not.toBe(mainActivity)
++    expect(showBranches(swapped)).not.toEqual(showBranches(mainActivity))
++    // a prefix test in place of the parsed comparison (security F1)
++    const prefix = mainActivity.replace(/(private fun isAppOrigin\(origin: String\): Boolean \{)[\s\S]*?\n\}/, '$1\n  return origin.startsWith(APP_ORIGIN)\n}')
++    expect(prefix).not.toBe(mainActivity)
++    expect(originCheck(prefix)).toBe('return origin.startsWith(APP_ORIGIN)')
++  })
++})
++
+ describe('capabilities (FR-23, NFR-05, QA-23)', () => {
+   const cap = (name: string) => JSON.parse(readRepo(`src-tauri/capabilities/${name}.json`)) as {
+     platforms?: string[]; windows: string[]; permissions: unknown[]
+@@ -668,6 +868,23 @@ describe('the pins reject the shapes a regeneration or a slip would produce', ()
+     expect(expectedPermissions('A')).not.toEqual(expectedPermissions('B'))
+   })
+ 
++  it('QA-96: on fixtures, A without the two, B with them, and a background permission are each not the set', () => {
++    const LOCATION_TAG = /\s*<uses-permission android:name="android\.permission\.ACCESS_(?:COARSE|FINE)_LOCATION" \/>/g
++    const bShape = manifest.replace(LOCATION_TAG, '')
++    const aShape = bShape.replace('<application', '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <application')
++    // The two shapes are built from the committed manifest, whichever it holds.
++    expect(permissions(aShape)).toEqual(expectedPermissions('A'))
++    expect(permissions(bShape)).toEqual(expectedPermissions('B'))
++    // Branch A with the two absent, and branch B with them present, are each red.
++    expect(permissions(bShape)).not.toEqual(expectedPermissions('A'))
++    expect(permissions(aShape)).not.toEqual(expectedPermissions('B'))
++    // A background location permission is in neither set.
++    const background = aShape.replace('<application', '<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />\n    <application')
++    expect(permissions(background)).toContain('android.permission.ACCESS_BACKGROUND_LOCATION')
++    expect(permissions(background)).not.toEqual(expectedPermissions('A'))
++    expect(permissions(background)).not.toEqual(expectedPermissions('B'))
++  })
++
+   it('the startup-provider pin fails closed on a manifest without the removal (the HEAD shape before M2)', () => {
+     const without = manifest.replace(/\n\s*<!-- AndroidX's startup provider[\s\S]*?<\/provider>\n/, '\n')
+     expect(without).not.toContain('androidx.startup.InitializationProvider')
+diff --git a/frontend/src/lib/androidReadings.test.ts b/frontend/src/lib/androidReadings.test.ts
+index 0e51bea..2d0fa2c 100644
+--- a/frontend/src/lib/androidReadings.test.ts
++++ b/frontend/src/lib/androidReadings.test.ts
+@@ -120,23 +120,31 @@ describe('FR-11, one row per call site, on Android', () => {
+     expect(maxUploadBytes('ml')).toBe(MAX_UPLOAD_BYTES)
+   })
+ 
+-  // Branch B, the shipped switch (lib/androidLocation.ts): the honest generic
+-  // 'unavailable', reached WITHOUT invoking the desktop-only get_location
+-  // command and without the geolocation plugin, which is iOS-only. Branch A's
+-  // reading is pinned in location.android.test.ts with the switch mocked.
+-  it('location.getCurrentLocation: rejects unavailable and invokes nothing (branch B)', async () => {
+-    await expect(getCurrentLocation()).rejects.toEqual({ code: 'unavailable', platform: 'tauri' })
+-    expect(invokeMock).not.toHaveBeenCalled()
+-    expect(geo.checkPermissions).not.toHaveBeenCalled()
+-    expect(geo.requestPermissions).not.toHaveBeenCalled()
+-    expect(geo.getCurrentPosition).not.toHaveBeenCalled()
++  // Branch A, the shipped switch since first-run-setup-flow
++  // (lib/androidLocation.ts): the Android System WebView's own geolocation,
++  // asked once, WITHOUT invoking the desktop-only get_location command and
++  // without the geolocation plugin, which is iOS-only. Branch B's reading is
++  // pinned in location.android.test.ts with the switch mocked.
++  it('location.getCurrentLocation: asks the WebView once and invokes nothing (branch A)', async () => {
++    const getCurrentPosition = vi.fn((ok: PositionCallback) => ok({ coords: { latitude: 12.5, longitude: -45.25 } } as GeolocationPosition))
++    Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true })
++    try {
++      await expect(getCurrentLocation()).resolves.toEqual({ lat: 12.5, lng: -45.25 })
++      expect(getCurrentPosition).toHaveBeenCalledTimes(1)
++      expect(invokeMock).not.toHaveBeenCalled()
++      expect(geo.checkPermissions).not.toHaveBeenCalled()
++      expect(geo.requestPermissions).not.toHaveBeenCalled()
++      expect(geo.getCurrentPosition).not.toHaveBeenCalled()
++    } finally {
++      delete (navigator as unknown as Record<string, unknown>).geolocation
++    }
+   })
+ 
+   // first-run-setup-flow S-7: the location step follows showLocationControls,
+-  // so on Android under the committed branch B there is no step; the
++  // so on Android under the committed branch A the step is there; the
+   // capability read is the same answer it gives any WebView.
+-  it('platformGates.showSetupLocationStep: false under branch B; browserCanAskForLocation a capability read', () => {
+-    expect(showSetupLocationStep()).toBe(false)
++  it('platformGates.showSetupLocationStep: true under branch A; browserCanAskForLocation a capability read', () => {
++    expect(showSetupLocationStep()).toBe(true)
+     expect(browserCanAskForLocation()).toBe(window.isSecureContext === true && 'geolocation' in navigator)
+   })
+ 
+diff --git a/frontend/src/lib/location.android.test.ts b/frontend/src/lib/location.android.test.ts
+index c41fe76..36d3ae6 100644
+--- a/frontend/src/lib/location.android.test.ts
++++ b/frontend/src/lib/location.android.test.ts
+@@ -2,7 +2,9 @@
+ // Android location, both branches (android-release schema 4.6 and 5.3, FR-17,
+ // FR-18, FR-55, FR-56). The real platform module runs with the os plugin's
+ // platform() probe reporting 'android'; only the branch switch is mocked, each
+-// way, so the two readings are pinned against the same code that ships.
++// way, so the two readings are pinned against the same code that ships. Branch
++// A is the one in force since first-run-setup-flow; the last row is the one
++// that reads the real constant.
+ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+ 
+ vi.mock('@tauri-apps/plugin-os', () => ({ platform: vi.fn(() => 'android') }))
+@@ -40,7 +42,7 @@ function expectNoNativeCall() {
+   Object.values(geoPlugin).forEach(f => expect(f).not.toHaveBeenCalled())
+ }
+ 
+-describe('branch B (the default): every location control absent, unavailable to any caller', () => {
++describe('branch B (the other arm, mocked): every location control absent, unavailable to any caller', () => {
+   it('showLocationControls() is false', () => {
+     expect(showLocationControls()).toBe(false)
+   })
+@@ -134,3 +136,12 @@ describe('the setup flow\'s location step on Android', () => {
+     expect(describeLocationError(refusedLocationError())).not.toMatch(/Privacy & Security|Windows Settings|System Settings|browser/)
+   })
+ })
++
++// As committed (first-run-setup-flow, the flip commit): the one row in this
++// file that reads the real constant rather than the mock above.
++describe('as committed', () => {
++  it('the shipped switch is branch A', async () => {
++    const actual = await vi.importActual<typeof import('./androidLocation')>('./androidLocation')
++    expect(actual.ANDROID_LOCATION_BRANCH).toBe('A')
++  })
++})
+diff --git a/frontend/src/lib/location.ts b/frontend/src/lib/location.ts
+index 096f147..8c81c9b 100644
+--- a/frontend/src/lib/location.ts
++++ b/frontend/src/lib/location.ts
+@@ -181,10 +181,11 @@ async function getCurrentLocationIOS(): Promise<Location> {
+   }
+ }
+ 
+-// Android, branch A: the Android System WebView's own geolocation, served by
+-// wry's RustWebChromeClient (onGeolocationPermissionsShowPrompt requests the two
+-// manifest permissions and grants the callback) and answered by the platform
+-// LocationManager through Chromium's LocationProviderAndroid (schema 4.6). No
++// Android, branch A: the Android System WebView's own geolocation. Its
++// permission question goes to MainActivity.kt's LocationPrompt, which requests
++// the two manifest permissions once per press and answers the callback (wry's
++// own handler looped on a refusal, QA-99), and the position comes from the
++// platform LocationManager through Chromium's LocationProviderAndroid (schema 4.6). No
+ // plugin, no native command, nothing of Google's. enableHighAccuracy is true on
+ // purpose: a WebView carrying Chromium's approximate-geolocation feature refuses
+ // a low-accuracy request from an app that holds the precise permission, and with
+diff --git a/frontend/src/lib/platformGates.test.ts b/frontend/src/lib/platformGates.test.ts
+index c030228..12f8d0b 100644
+--- a/frontend/src/lib/platformGates.test.ts
++++ b/frontend/src/lib/platformGates.test.ts
+@@ -133,13 +133,14 @@ describe('Android readings of the four gates (android-release FR-11)', () => {
+ })
+ 
+ // android-release FR-56: showLocationControls() is false only for Android under
+-// location branch B (the shipped constant; location.android.test.ts mocks the
+-// switch both ways against the real platform module).
++// location branch B. The shipped constant is branch A since first-run-setup-flow,
++// so Android reads true here; location.android.test.ts mocks the switch both
++// ways against the real platform module and keeps branch B's reading.
+ describe('showLocationControls (FR-56)', () => {
+-  it('is false on Android under branch B', () => {
++  it('is true on Android as committed (branch A)', () => {
+     vi.mocked(isTauri).mockReturnValue(true)
+     vi.mocked(isAndroid).mockReturnValue(true)
+-    expect(showLocationControls()).toBe(false)
++    expect(showLocationControls()).toBe(true)
+   })
+ 
+   it('is true on iOS, desktop and web', () => {
+@@ -239,7 +240,7 @@ describe('showSetupLocationStep and browserCanAskForLocation (first-run-setup-fl
+     ['Mac app', 'mac', true],
+     ['Windows app', 'windows', true],
+     ['iPhone and iPad apps', 'ios', true],
+-    ['Android app (committed branch B)', 'android', false],
++    ['Android app (committed branch A)', 'android', true],
+   ] as const)('%s: %s', (_label, c, expected) => {
+     platform(c)
+     // An app's step does not depend on the page's own context.
+diff --git a/frontend/src/lib/statementsPublishedClaims.test.ts b/frontend/src/lib/statementsPublishedClaims.test.ts
+index 5f9dc6f..78b27b1 100644
+--- a/frontend/src/lib/statementsPublishedClaims.test.ts
++++ b/frontend/src/lib/statementsPublishedClaims.test.ts
+@@ -105,9 +105,9 @@ describe('H-P2: the location paragraph lists the Weather tab\'s Plan form', () =
+   it('is true of the code: pressing Plan with no place reads the location, labels it "Your location", and sends nothing', () => {
+     const panel = code('components/WeatherForecastPanel.tsx')
+     // android-release FR-56: the read is skipped where showLocationControls()
+-    // is false (Android under location branch B, which has no location control
+-    // for this paragraph to describe); it is true on every platform the
+-    // paragraph names (platformGates.test.ts).
++    // is false, which is Android under location branch B only. Branch A is in
++    // force since first-run-setup-flow, so it is true on every platform the
++    // paragraph names and on Android (platformGates.test.ts).
+     expect(panel).toContain("if (!presetError && !coordRef.current && showLocationControls()) {\n      try { const c = await getCurrentLocation(); setCoord(c); setPlace('Your location') } catch")
+     // The read runs only from the Plan button, and the opening itself fetches nothing.
+     expect(panel).toContain('onClick={() => void openPredict()}')
+diff --git a/src-tauri/gen/android/app/src/main/AndroidManifest.xml b/src-tauri/gen/android/app/src/main/AndroidManifest.xml
+index 9d95d46..1f33f53 100644
+--- a/src-tauri/gen/android/app/src/main/AndroidManifest.xml
++++ b/src-tauri/gen/android/app/src/main/AndroidManifest.xml
+@@ -3,14 +3,19 @@
+     xmlns:tools="http://schemas.android.com/tools">
+     <!-- The permission set follows the location branch (android-release schema
+          3.4 and 4.6; frontend/src/lib/androidLocation.ts), and
+-         androidProjectPins.test.ts pins it to ANDROID_LOCATION_BRANCH. Branch B
+-         (in force): INTERNET only, for the provider requests the user asks for.
+-         With the geolocation plugin out of the Android build, nothing merges a
+-         location permission in. Branch A would add ACCESS_COARSE_LOCATION and
+-         ACCESS_FINE_LOCATION here, explicitly, because wry's chrome client
+-         requests both at runtime and Android refuses an undeclared one. Never
+-         background location, storage, media, camera or notifications. -->
++         androidProjectPins.test.ts pins it to ANDROID_LOCATION_BRANCH. Branch A
++         (in force since first-run-setup-flow, the user's decision of
++         2026-12-06): INTERNET, for the provider requests the user asks for, and
++         ACCESS_COARSE_LOCATION and ACCESS_FINE_LOCATION, declared here
++         explicitly because the app's location prompt (MainActivity.kt)
++         requests both at runtime when the page asks for a position and
++         Android refuses an undeclared one.
++         The geolocation plugin stays out of the Android build, so nothing else
++         merges a location permission in. Branch B would declare INTERNET only.
++         Never background location, storage, media, camera or notifications. -->
+     <uses-permission android:name="android.permission.INTERNET" />
++    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
++    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+ 
+     <application
+         android:icon="@mipmap/ic_launcher"
+diff --git a/src-tauri/gen/android/app/src/main/java/com/dtgibson/snowraven/MainActivity.kt b/src-tauri/gen/android/app/src/main/java/com/dtgibson/snowraven/MainActivity.kt
+index a7d95bc..ed30f54 100644
+--- a/src-tauri/gen/android/app/src/main/java/com/dtgibson/snowraven/MainActivity.kt
++++ b/src-tauri/gen/android/app/src/main/java/com/dtgibson/snowraven/MainActivity.kt
+@@ -1,10 +1,27 @@
+ package com.dtgibson.snowraven
+ 
++import android.Manifest
++import android.app.Activity
++import android.content.pm.PackageManager
++import android.graphics.Bitmap
+ import android.net.Uri
+ import android.os.Bundle
++import android.os.Message
++import android.os.SystemClock
+ import android.view.View
++import android.webkit.ConsoleMessage
++import android.webkit.GeolocationPermissions
++import android.webkit.JsPromptResult
++import android.webkit.JsResult
++import android.webkit.PermissionRequest
++import android.webkit.ValueCallback
++import android.webkit.WebChromeClient
++import android.webkit.WebStorage
+ import android.webkit.WebView
+ import androidx.activity.enableEdgeToEdge
++import androidx.activity.result.ActivityResultLauncher
++import androidx.activity.result.contract.ActivityResultContracts
++import androidx.core.content.ContextCompat
+ import androidx.core.view.ViewCompat
+ import androidx.core.view.WindowCompat
+ import androidx.core.view.WindowInsetsCompat
+@@ -17,26 +34,56 @@ import java.util.Locale
+ // SnowRaven's one hand-edited Kotlin file (android-release, design-spec
+ // sections 2 and 4). Everything here is plumbing for the shipped frontend, not
+ // a feature: it tells the page where the system bars are and keeps the
+-// keyboard off a focused field, and it lets the page say which theme it has
+-// painted so the bar glyphs contrast with it. A regeneration of the Android
+-// project overwrites this file; restore it by content (the release skill's
+-// Android section, "Regenerating the Android project").
++// keyboard off a focused field, it lets the page say which theme it has
++// painted so the bar glyphs contrast with it, and it answers the page's
++// location question once per press (first-run-setup-flow QA-99; the classes
++// at the end of this file). A regeneration of the Android project overwrites
++// this file; restore it by content (the release skill's Android section,
++// "Regenerating the Android project").
+ class MainActivity : TauriActivity() {
+   // The last inset script, re-sent when the page announces it is live (its
+   // first theme report), because a script evaluated before the document exists
+   // is lost.
+   private var lastInsetsScript: String? = null
+ 
++  // Android's location permission request, registered in onCreate because an
++  // activity result launcher must be registered before the activity starts.
++  private lateinit var locationAsk: ActivityResultLauncher<Array<String>>
++  private val locationPrompt = LocationPrompt(this) { locationAsk.launch(LOCATION_PERMISSIONS) }
++
+   override fun onCreate(savedInstanceState: Bundle?) {
+     enableEdgeToEdge()
+     super.onCreate(savedInstanceState)
++    locationAsk = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { locationPrompt.answered() }
++  }
++
++  override fun onResume() {
++    super.onResume()
++    locationPrompt.resumed()
+   }
+ 
+-  // wry calls this from setWebView, before the first page load, so both
++  // wry calls this from setWebView, before the first page load, so all three
+   // registrations exist when the document starts.
+   override fun onWebViewCreate(webView: WebView) {
+     installInsets(webView)
+     installThemeChannel(webView)
++    installLocationPrompt(webView)
++  }
++
++  // wry 0.55.1 sets its own WebChromeClient after this hook returns, in the same
++  // main thread task (main_pipe.rs: setWebView, then setWebChromeClient), so the
++  // posted step runs once wry's client is in place. It puts LocationPromptClient
++  // in front of that client: the page's location question goes to
++  // locationPrompt, and every other call goes to wry's client. If a wry upgrade
++  // moved that order, the step would find no client and wry's own handler would
++  // answer, with no error; androidProjectPins.test.ts holds the version named
++  // here to Cargo.lock's, and a change owes the re-check it names.
++  private fun installLocationPrompt(webView: WebView) {
++    webView.post {
++      webView.webChromeClient?.let { wry ->
++        if (wry !is LocationPromptClient) webView.webChromeClient = LocationPromptClient(wry, locationPrompt)
++      }
++    }
+   }
+ 
+   // System bars and display cutout reach the page as four CSS custom
+@@ -83,8 +130,8 @@ class MainActivity : TauriActivity() {
+   // (decisions.md, decided at the Stage 4 review): dark glyphs over the light
+   // in-app theme, light over dark. The page sends exactly "light" or "dark"
+   // from applyTheme() (lib/theme.ts, reportPaintedTheme). The origin allowlist
+-  // is the whole trust argument: only the app's own document can post here,
+-  // and anything but those two strings from the main frame is ignored.
++  // (APP_ORIGIN) is the whole trust argument: only the app's own document can
++  // post here, and anything but those two strings from the main frame is ignored.
+   // Both setters take effect on every supported version (the floor is API 26,
+   // where navigation bar glyph appearance arrived).
+   private fun installThemeChannel(webView: WebView) {
+@@ -92,7 +139,7 @@ class MainActivity : TauriActivity() {
+     WebViewCompat.addWebMessageListener(
+       webView,
+       "srAndroid",
+-      setOf("http://tauri.localhost"),
++      setOf(APP_ORIGIN),
+       object : WebViewCompat.WebMessageListener {
+         override fun onPostMessage(
+           view: WebView,
+@@ -113,3 +160,136 @@ class MainActivity : TauriActivity() {
+     )
+   }
+ }
++
++// The app's own origin in the Android WebView. Tauri serves the app on Android
++// at http://tauri.localhost, and at https://tauri.localhost only when the
++// window sets useHttpsScheme, which tauri.conf.json does not (tauri 2.11,
++// manager/mod.rs, tauri_protocol_url). A `tauri android dev` build loads the
++// dev server instead, so there the theme channel is ignored and every location
++// question is refused.
++private const val APP_ORIGIN = "http://tauri.localhost"
++
++// The app's origin, parsed once. A location question's origin is the app's own
++// exactly when its scheme, host and port equal these (the default port is -1
++// on both), and nothing beyond an origin is present: no user, no path but "/",
++// no query and no fragment. Chromium names the origin with a trailing slash
++// (seen in the device log on the API 36 emulator, WebView 133). Never a prefix
++// or substring test: http://tauri.localhost.example.org begins with the app's.
++private val APP_ORIGIN_URI: Uri = Uri.parse(APP_ORIGIN)
++
++private fun isAppOrigin(origin: String): Boolean {
++  val asked = Uri.parse(origin)
++  return asked.scheme == APP_ORIGIN_URI.scheme && asked.host == APP_ORIGIN_URI.host && asked.port == APP_ORIGIN_URI.port &&
++    asked.userInfo == null && (asked.path.isNullOrEmpty() || asked.path == "/") && asked.query == null && asked.fragment == null
++}
++
++// Both location permissions, asked together: Android 12 and later then offer
++// precise or approximate in one prompt, and earlier versions grant both or neither.
++private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
++
++// How long after the activity resumes Chromium's repeat question can be taken
++// for the one that follows an answer. Measured on the API 36 emulator with
++// WebView 133: the question came 2 to 10 ms after the resume, 46 times in 46
++// (pipeline/first-run-setup-flow/decisions.md, QA-99). Past this, a refusal is
++// no longer waiting, and the next question asks Android again.
++private const val REASK_WINDOW_MS = 1_000L
++
++// The page's location question, answered once per press (first-run-setup-flow
++// QA-99). Android's permission prompt is an activity, so asking pauses this
++// one, and WryActivity pauses the WebView with it, which the page sees as
++// hidden. Chromium drops the page's pending location request while the page is
++// hidden and asks again the moment it is visible, so an answer given to the
++// first question reaches no one. wry 0.55.1's handler answered each repeat by
++// asking Android again, which paused the page again: one refusal, or an
++// approximate grant, looped until Android killed the app. Here a repeat that
++// follows an answer gets that answer, Android is asked only when no request is
++// in flight and no refusal is waiting, and an approximate grant is a grant.
++private class LocationPrompt(private val activity: Activity, private val ask: () -> Unit) {
++  private val waiting = mutableListOf<Pair<String, GeolocationPermissions.Callback>>()
++  private var asking = false
++  private var refusalWaiting = false
++  private var resumedAfterAnswer = -1L
++
++  // The approximate permission is held whenever the precise one is, so it alone says granted.
++  private fun granted(): Boolean =
++    ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
++
++  fun show(origin: String, callback: GeolocationPermissions.Callback) {
++    if (granted()) {
++      callback.invoke(origin, true, false)
++    } else if (asking) {
++      waiting.add(origin to callback)
++    } else if (refusalWaiting && (resumedAfterAnswer < 0 || SystemClock.uptimeMillis() - resumedAfterAnswer <= REASK_WINDOW_MS)) {
++      refusalWaiting = false
++      callback.invoke(origin, false, false)
++    } else {
++      refusalWaiting = false
++      asking = true
++      waiting.add(origin to callback)
++      ask()
++    }
++  }
++
++  fun answered() {
++    asking = false
++    val allow = granted()
++    for ((origin, callback) in waiting) callback.invoke(origin, allow, false)
++    waiting.clear()
++    refusalWaiting = !allow
++    resumedAfterAnswer = -1L
++  }
++
++  fun resumed() {
++    if (refusalWaiting && resumedAfterAnswer < 0) resumedAfterAnswer = SystemClock.uptimeMillis()
++  }
++}
++
++// Every WebChromeClient method of API 36, passed to wry's client unchanged, so
++// wry keeps its file chooser, its full-screen and JavaScript dialog handling,
++// its console log, its page title and its camera and microphone requests.
++@Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
++private open class ForwardingChromeClient(protected val inner: WebChromeClient) : WebChromeClient() {
++  override fun getDefaultVideoPoster(): Bitmap? = inner.defaultVideoPoster
++  override fun getVideoLoadingProgressView(): View? = inner.videoLoadingProgressView
++  override fun getVisitedHistory(callback: ValueCallback<Array<String>>?) = inner.getVisitedHistory(callback)
++  override fun onCloseWindow(window: WebView?) = inner.onCloseWindow(window)
++  override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean = inner.onConsoleMessage(consoleMessage)
++  override fun onConsoleMessage(message: String?, lineNumber: Int, sourceID: String?) = inner.onConsoleMessage(message, lineNumber, sourceID)
++  override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean =
++    inner.onCreateWindow(view, isDialog, isUserGesture, resultMsg)
++  override fun onExceededDatabaseQuota(url: String?, databaseIdentifier: String?, quota: Long, estimatedDatabaseSize: Long, totalQuota: Long, quotaUpdater: WebStorage.QuotaUpdater?) =
++    inner.onExceededDatabaseQuota(url, databaseIdentifier, quota, estimatedDatabaseSize, totalQuota, quotaUpdater)
++  override fun onGeolocationPermissionsHidePrompt() = inner.onGeolocationPermissionsHidePrompt()
++  override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) =
++    inner.onGeolocationPermissionsShowPrompt(origin, callback)
++  override fun onHideCustomView() = inner.onHideCustomView()
++  override fun onJsAlert(view: WebView?, url: String?, message: String?, result: JsResult?): Boolean = inner.onJsAlert(view, url, message, result)
++  override fun onJsBeforeUnload(view: WebView?, url: String?, message: String?, result: JsResult?): Boolean = inner.onJsBeforeUnload(view, url, message, result)
++  override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: JsResult?): Boolean = inner.onJsConfirm(view, url, message, result)
++  override fun onJsPrompt(view: WebView?, url: String?, message: String?, defaultValue: String?, result: JsPromptResult?): Boolean =
++    inner.onJsPrompt(view, url, message, defaultValue, result)
++  override fun onJsTimeout(): Boolean = inner.onJsTimeout()
++  override fun onPermissionRequest(request: PermissionRequest?) = inner.onPermissionRequest(request)
++  override fun onPermissionRequestCanceled(request: PermissionRequest?) = inner.onPermissionRequestCanceled(request)
++  override fun onProgressChanged(view: WebView?, newProgress: Int) = inner.onProgressChanged(view, newProgress)
++  override fun onReceivedIcon(view: WebView?, icon: Bitmap?) = inner.onReceivedIcon(view, icon)
++  override fun onReceivedTitle(view: WebView?, title: String?) = inner.onReceivedTitle(view, title)
++  override fun onReceivedTouchIconUrl(view: WebView?, url: String?, precomposed: Boolean) = inner.onReceivedTouchIconUrl(view, url, precomposed)
++  override fun onRequestFocus(view: WebView?) = inner.onRequestFocus(view)
++  override fun onShowCustomView(view: View?, callback: CustomViewCallback?) = inner.onShowCustomView(view, callback)
++  override fun onShowCustomView(view: View?, requestedOrientation: Int, callback: CustomViewCallback?) =
++    inner.onShowCustomView(view, requestedOrientation, callback)
++  override fun onShowFileChooser(webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: FileChooserParams?): Boolean =
++    inner.onShowFileChooser(webView, filePathCallback, fileChooserParams)
++}
++
++// wry's client with the location question taken by LocationPrompt; the
++// Hide call and everything else still reach wry's client. Only the app's own
++// document is answered by LocationPrompt: a question from any other origin is
++// refused here, and Android is never asked for it (first-run-setup-flow D-44).
++private class LocationPromptClient(wry: WebChromeClient, private val prompt: LocationPrompt) : ForwardingChromeClient(wry) {
++  override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
++    if (origin == null || callback == null) return
++    if (isAppOrigin(origin)) prompt.show(origin, callback) else callback.invoke(origin, false, false)
++  }
++}

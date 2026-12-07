@@ -1,0 +1,28 @@
+      target service=10144/com.google.android.gms/com.google.android.location.network.NetworkLocationService@2
+      target service=10144/com.google.android.gms/com.google.android.location.fused.FusedLocationService@1
+    12-06 19:00:05.779: fused provider +registration 10266/com.dtgibson.snowraven/653CB230 -> Request[@0 BALANCED, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:00:05.781: fused provider request = ProviderRequest[@0, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:00:05.783: fused provider -registration 10266/com.dtgibson.snowraven/653CB230
+    12-06 19:00:05.787: fused provider +registration 10266/com.dtgibson.snowraven/653CB230 -> Request[@0 HIGH_ACCURACY, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:00:05.789: fused provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:00:05.790: fused provider -registration 10266/com.dtgibson.snowraven/653CB230
+    12-06 19:00:05.790: fused provider +registration 10266/com.dtgibson.snowraven/653CB230 -> Request[@0 HIGH_ACCURACY, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:00:05.792: fused provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:00:05.827: gps provider +registration 10144/com.google.android.gms[fused_location_provider]/7BB4A558 -> Request[@0 HIGH_ACCURACY, hiddenFromAppOps, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:00:05.831: gps provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:00:05.857: gps provider +registration 10144/com.google.android.gms[fused_location_provider]/7BB4A558 -> Request[@0 HIGH_ACCURACY, hiddenFromAppOps, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:00:05.859: gps provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:00:10.310: fused provider -registration 10266/com.dtgibson.snowraven/653CB230
+    12-06 19:01:57.889: fused provider +registration 10266/com.dtgibson.snowraven/653CB230 -> Request[@0 BALANCED, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:01:57.890: fused provider request = ProviderRequest[@0, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:01:57.890: fused provider -registration 10266/com.dtgibson.snowraven/653CB230
+    12-06 19:01:57.890: fused provider +registration 10266/com.dtgibson.snowraven/653CB230 -> Request[@0 HIGH_ACCURACY, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:01:57.892: fused provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:01:57.892: fused provider -registration 10266/com.dtgibson.snowraven/653CB230
+    12-06 19:01:57.892: fused provider +registration 10266/com.dtgibson.snowraven/653CB230 -> Request[@0 HIGH_ACCURACY, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:01:57.899: fused provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:01:57.936: gps provider +registration 10144/com.google.android.gms[fused_location_provider]/7BB4A558 -> Request[@0 HIGH_ACCURACY, hiddenFromAppOps, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:01:57.936: gps provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:01:57.954: gps provider +registration 10144/com.google.android.gms[fused_location_provider]/7BB4A558 -> Request[@0 HIGH_ACCURACY, hiddenFromAppOps, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:01:57.956: gps provider request = ProviderRequest[@0, HIGH_ACCURACY, WorkSource{10266 com.dtgibson.snowraven}]
+    12-06 19:02:07.888: fused provider -registration 10266/com.dtgibson.snowraven/653CB230

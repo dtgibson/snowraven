@@ -1,0 +1,21 @@
+P5: appstore/REVIEW_NOTES.md, STEP 1: IMPORT THE DEMO DATA, item 2
+
+A fresh install opens on setup, so the reviewer is sent through its two file steps. The notes keep
+their plain-text style ("Import file..." with three dots, lines wrapped as before). What is entered
+into App Store Connect's review notes field follows this file when the record is made.
+Guard: frontend/src/lib/reviewNotesSetup1084PublishedClaims.test.ts.
+
+BEFORE
+
+2. In SnowRaven's Settings, under Default Files, choose "Import file..." for
+   the eBird backup and pick snowraven-demo-ebird-backup.csv. Repeat for the
+   ML export with snowraven-demo-ml-export.csv.
+
+AFTER
+
+2. Open SnowRaven. A fresh install opens on setup. On its eBird backup step,
+   choose "Import file..." and pick snowraven-demo-ebird-backup.csv; on the
+   Macaulay Library export step, do the same with
+   snowraven-demo-ml-export.csv. Then choose "Skip setup", which keeps both
+   files. (If setup was skipped first, import the two files in SnowRaven's
+   Settings, under Default Files, with "Import file..." for each.)

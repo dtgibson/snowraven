@@ -1,0 +1,14 @@
+P4: "iCloud Sync", first paragraph (sync can be turned on in setup)
+
+Applies to PRIVACY_POLICY.md and website/privacy.html, kept identical (the page writes each arrow
+as &rarr;). Each paragraph is shown whole. Applying any policy passage also applies the date line
+(policy/date-line.before-after.txt).
+Guard: frontend/src/lib/privacyICloudSetup1084PublishedClaims.test.ts.
+
+BEFORE
+
+On the Mac, iPhone, and iPad apps, SnowRaven can keep your data files (your eBird backup, your Macaulay Library export, and any eBird bar-chart files you have added on the Targets tab) the same across your own devices through iCloud. This is off until you turn it on in Settings, and it is a different thing from the iOS device backup described above: it is sync between your own devices, under your own account.
+
+AFTER
+
+On the Mac, iPhone, and iPad apps, SnowRaven can keep your data files (your eBird backup, your Macaulay Library export, and any eBird bar-chart files you have added on the Targets tab) the same across your own devices through iCloud. This is off until you turn it on in Settings or in setup, and it is a different thing from the iOS device backup described above: it is sync between your own devices, under your own account.

@@ -1,0 +1,18 @@
+P7: fastlane/metadata/android/en-US/changelogs/10000841.txt, 10000842.txt, 10000844.txt (new files)
+
+Version code 1000084 for 1.0.84; each file holds the sentence and one newline; none under the
+unsplit code. They must exist at the tag, and they land in the version-bump commit, not before:
+fastlaneMetadata.test.ts has a row that expects the next version code to have no changelogs, so
+apply-held.sh refuses P7 until src-tauri/tauri.conf.json carries versionCode 1000084.
+Guard: frontend/src/lib/setupGuideWhatsNew1084PublishedClaims.test.ts.
+
+BEFORE
+
+(no files for 1.0.84; 1.0.83's three read: "The Family Tree's tree now stays readable at every zoom.")
+
+AFTER
+
+SnowRaven now opens with a setup guide that walks you through your files, API keys, and location, and the Android app can now use your location.
+
+(Sentence B, chosen for F-Droid; the user's choice relayed by the coordinator on December 7, 2026.
+The text was A until then.)

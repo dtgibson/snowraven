@@ -1,0 +1,7 @@
+18:56:42 reading 1 on sdk_gphone64_arm64, app uid 10266, Current WebView package (name, version): (com.google.android.webview, 133.0.6943.137)
+18:57:05 resolver cache emptied (radios off and on), network validated, 20 s settle
+18:57:09 am start
+LaunchState: COLD TotalTime: 184 
+18:57:09 touching nothing for 34 s
+18:57:43 permission dialogs raised in the reading: 0
+18:57:46 done: 16 samples, capture 24765 bytes, 23 new connections logged

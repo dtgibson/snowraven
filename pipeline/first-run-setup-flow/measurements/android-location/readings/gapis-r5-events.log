@@ -1,0 +1,15 @@
+22:07:33 reading 5 on sdk_gphone64_arm64, app uid 10213, Current WebView package (name, version): (com.google.android.webview, 133.0.6943.137)
+22:07:35 demo data seeded, no key
+22:07:35 emulator sending the made-up point 40.6500,-73.8000 every second
+22:07:58 resolver cache emptied (radios off and on), network validated, 20 s settle
+22:08:01 am start
+LaunchState: COLD TotalTime: 340 
+22:08:09 Map Explorer opened (My Sightings)
+22:08:21 map settled; pressing the location button
+22:08:31 Android's dialog answered: Approximate, While using the app
+22:08:36 permission: fine granted=false, coarse granted=true
+22:08:38 the app's message, if any: 
+22:08:38 location registrations:   54 fused provider +registration;  14 gps provider +registration;
+22:08:38 sampling 30 s past the pin
+22:09:09 permission dialogs raised in the reading: 1
+22:09:12 done: 31 samples, capture 7214169 bytes, 39 new connections logged

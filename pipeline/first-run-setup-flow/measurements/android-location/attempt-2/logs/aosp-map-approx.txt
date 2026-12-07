@@ -1,0 +1,10 @@
+AOSP image (sr-api36-aosp). Map Explorer button: Approximate, While using the app, then a second press
+reduced from a device log of 5036 lines
+
+starts of Android's permission activity: 1
+  12-06 22:25:03.320  permission activity started, from uid 10150
+
+starts and ends of the app's own process: 1
+  12-06 22:24:42.233 660 719 I ActivityManager: Start proc 8859:com.dtgibson.snowraven/u0a150 for next-top-activity {com.dtgibson.snowraven/com.dtgibson.snowraven.MainActivity}
+
+lines about the app or Android's permission controller matching rapidActivityLaunch, has died, FATAL EXCEPTION, ANR in, FORTIFY, Background activity launch blocked: 0

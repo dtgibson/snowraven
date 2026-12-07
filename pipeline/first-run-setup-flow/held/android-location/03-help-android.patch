@@ -1,0 +1,141 @@
+diff --git a/frontend/src/lib/helpAndroidLocation.test.ts b/frontend/src/lib/helpAndroidLocation.test.ts
+new file mode 100644
+index 0000000..144f7c5
+--- /dev/null
++++ b/frontend/src/lib/helpAndroidLocation.test.ts
+@@ -0,0 +1,99 @@
++/// <reference types="node" />
++// first-run-setup-flow QA-105 (P9, FR-93): Help's Android location passages,
++// held to the committed branch. This file lands in the flip commit and reads
++// ANDROID_LOCATION_BRANCH as committed, never a mock: with 'A' in force, no
++// location passage may still say that the Android app has no location
++// controls, that a location control is not on Android, or that Plan does not
++// ask on Android, and the sentence on restoring location names Android's path.
++// Each passage is read from its own heading to the next, so a sentence about
++// another surface (inline players are still not on Android) is outside it.
++import { describe, it, expect } from 'vitest'
++import { readFileSync } from 'node:fs'
++import { ANDROID_LOCATION_BRANCH } from './androidLocation'
++import { locationAskItem } from './setup/setupFlowCopy'
++
++const help = readFileSync(new URL('../../../docs/HELP.md', import.meta.url), 'utf8')
++const lines = help.split('\n')
++const EM_DASH = '\u2014'
++const ARROW = '\u2192'
++
++/** The text before the first `## ` heading: the platform paragraph lives there. */
++function preamble(): string {
++  const at = lines.findIndex(l => l.startsWith('## '))
++  return lines.slice(0, at).join('\n')
++}
++
++/** From the one line equal to `heading` to the next heading of the same or a higher level. */
++function section(heading: string): string {
++  const at = lines.flatMap((l, i) => (l === heading ? [i] : []))
++  if (at.length !== 1) throw new Error(`docs/HELP.md: expected one "${heading}", found ${at.length}`)
++  const level = heading.indexOf(' ')
++  const rest = lines.slice(at[0]! + 1)
++  const end = rest.findIndex(l => /^#{1,6} /.test(l) && l.indexOf(' ') <= level)
++  return [heading, ...(end < 0 ? rest : rest.slice(0, end))].join('\n')
++}
++
++/** From `heading` to the next heading of any level: the part of a long section before its first subsection. */
++function lead(heading: string): string {
++  const s = section(heading).split('\n')
++  const end = s.slice(1).findIndex(l => /^#{1,6} /.test(l))
++  return (end < 0 ? s : s.slice(0, end + 1)).join('\n')
++}
++
++const PASSAGES: Array<[string, () => string]> = [
++  ['the platform paragraph', preamble],
++  ['Getting Started', () => section('## Getting Started')],
++  ['Current and Plan', () => section('### Current and Plan')],
++  ['Map Explorer, before its first subsection', () => lead('## Map Explorer')],
++  ['Nearby Lifers', () => section('### Nearby Lifers')],
++  ['Targets, sorting and filtering', () => section('### Sorting and filtering')],
++  ['Settings, Default Location', () => section('### Default Location')],
++  ['Settings, Setup', () => section('### Setup')],
++]
++
++describe('Help\'s Android location passages hold against the committed branch (QA-105)', () => {
++  it('the branch in force is A: this file lands with the flip', () => {
++    expect(ANDROID_LOCATION_BRANCH).toBe('A')
++  })
++
++  it.each(PASSAGES)('%s says nothing of location being absent on Android', (name, read) => {
++    const text = read()
++    expect(text.length, name).toBeGreaterThan(200)
++    for (const phrase of ['no location controls', 'not on Android', 'does not ask']) {
++      expect(text.includes(phrase), `${name}: "${phrase}"`).toBe(false)
++    }
++  })
++
++  it('Getting Started gives the Android app the location step', () => {
++    const gs = section('## Getting Started')
++    const s = gs.split('\n').find(l => l.includes('have the location step'))
++    expect(s).toBeDefined()
++    expect(s).toContain('The Mac, Windows, iPhone, iPad, and Android apps have the location step')
++    expect(gs).not.toContain('the Android app has none')
++  })
++
++  it('the Settings Setup entry says the Android step asks again each time, as the step itself does', () => {
++    expect(section('### Setup')).toContain('On Windows and Android the location step asks again each time')
++    expect(locationAskItem('android', false).text).toContain('asks each time setup runs')
++  })
++
++  it('the sentence on restoring location names Android\'s path', () => {
++    const para = lead('## Map Explorer').split('\n').find(l => l.includes('If location is off or denied'))
++    expect(para).toBeDefined()
++    expect(para).toContain(`Settings ${ARROW} Apps ${ARROW} SnowRaven ${ARROW} Permissions ${ARROW} Location on Android`)
++    expect(para).toContain('The Mac, Windows, iPhone, iPad, and Android apps')
++  })
++
++  it('the Android prompt sentence promises no choice an older Android lacks', () => {
++    expect(help).toContain('On Android, Android asks in its own prompt the first time. On recent versions of Android the prompt also lets you choose approximate location, or allow it only this time.')
++  })
++
++  it('the passages hold no em dash', () => {
++    for (const [name, read] of PASSAGES) expect(read().includes(EM_DASH), name).toBe(false)
++  })
++
++  it('the reader can fail: a passage that says "not on Android" is seen', () => {
++    expect('**Use my location** (not on Android)'.includes('not on Android')).toBe(true)
++    expect(() => section('## No such heading')).toThrow()
++  })
++})
+diff --git a/docs/HELP.md b/docs/HELP.md
+index 771c531..99ad126 100644
+--- a/docs/HELP.md
++++ b/docs/HELP.md
+@@ -5 +5 @@ SnowRaven is a toolkit for birders who use eBird. It runs as a native Mac, Windo
+-On Android there are no location controls (the map's location button, Use my location, My location on Targets and the Weather tab's Current lookup are not there; type coordinates or search for a place instead), no inline Macaulay Library players (Species Detail's Recent Media and a named bird's media show each item's date and links with a View on Macaulay Library button that opens it in your browser), no iCloud Sync, no home-screen widget and no Alerts; the last three are Mac, iPhone, and iPad features. Everything else on this page works the same way. Installing the APK from the GitHub release for the first time asks Android to allow installs from the browser or file manager that opened it; that permission is asked once.
++On Android there are no inline Macaulay Library players (Species Detail's Recent Media and a named bird's media show each item's date and links with a View on Macaulay Library button that opens it in your browser), no iCloud Sync, no home-screen widget and no Alerts; the last three are Mac, iPhone, and iPad features. Everything else on this page works the same way. Installing the APK from the GitHub release for the first time asks Android to allow installs from the browser or file manager that opened it; that permission is asked once.
+@@ -11 +11 @@ This documentation covers every tab, how to obtain the API keys the app requires
+-When you first open SnowRaven, with no keys or files saved yet, setup opens. It walks through your eBird backup, your Macaulay Library export, an eBird API key, and an OpenWeather API key, marking the two SnowRaven needs (the eBird backup and the eBird API key), and then offers what exists on your device: location, Alerts on iPhone and iPad, and iCloud Sync on the Mac, iPhone, and iPad. The Mac, Windows, iPhone, and iPad apps have the location step, and so does the web version when your browser can ask for location; the Android app has none, because on Android there are no location controls. Each step that asks for something can be passed over without it, and **Skip setup** closes setup from any step and keeps whatever you have already done. Nothing asks again afterward. To open setup again, go to Settings and choose **Run setup again** at the bottom of the page. It shows what is already in place and removes nothing.
++When you first open SnowRaven, with no keys or files saved yet, setup opens. It walks through your eBird backup, your Macaulay Library export, an eBird API key, and an OpenWeather API key, marking the two SnowRaven needs (the eBird backup and the eBird API key), and then offers what exists on your device: location, Alerts on iPhone and iPad, and iCloud Sync on the Mac, iPhone, and iPad. The Mac, Windows, iPhone, iPad, and Android apps have the location step, and so does the web version when your browser can ask for location. Each step that asks for something can be passed over without it, and **Skip setup** closes setup from any step and keeps whatever you have already done. Nothing asks again afterward. To open setup again, go to Settings and choose **Run setup again** at the bottom of the page. It shows what is already in place and removes nothing.
+@@ -145,2 +145,2 @@ At the bottom of the Weather tab, two buttons let you look up weather and tide d
+-- **Current** fetches the live weather and tide for where you are right now, in one tap. Your browser or device will ask permission to share your location the first time. Not on Android: the button is not there, so use Plan with a place you choose.
+-- **Plan** lets you choose a place (type a place name to search, or tap the map to drop a pin and drag it to fine-tune). On a phone, open the map to drop the pin. The place search and the coordinate fields work without opening it. When no place is set yet, opening Plan also asks your device for your location and, if it gets one, fills in "Your location"; if it cannot, the place stays empty for you to search or tap. On Android it does not ask, and the place starts empty. **Get specific forecast** shows the forecast weather and the predicted tide for the date and time you enter; **See all upcoming weather and tide data** builds the plan described below.
++- **Current** fetches the live weather and tide for where you are right now, in one tap. Your browser or device will ask permission to share your location the first time.
++- **Plan** lets you choose a place (type a place name to search, or tap the map to drop a pin and drag it to fine-tune). On a phone, open the map to drop the pin. The place search and the coordinate fields work without opening it. When no place is set yet, opening Plan also asks your device for your location and, if it gets one, fills in "Your location"; if it cannot, the place stays empty for you to search or tap. **Get specific forecast** shows the forecast weather and the predicted tide for the date and time you enter; **See all upcoming weather and tide data** builds the plan described below.
+@@ -302 +302 @@ The Map Explorer tab provides four views of your birding locations and nearby ac
+-**The buttons in the map's bottom-right corner.** Every Map Explorer view shows the same row of three round buttons, all the same size, each carrying a small picture of the thing it acts on. (On My Sightings before your eBird backup is loaded there is no map yet, only the setup instructions, so the row is not there either.) Left to right: a **share button**, a **location button** (a target reticle), and a **fullscreen button**; on Android the row has two, with no location button. On small or mobile screens a **Filters** button sits beside them to open the controls sidebar. Three other maps carry a shorter row in the same corner, with a share button and a fullscreen button and no location button: Species Detail's Sighting Locations map, the Statistics Geographic Stats map, and a Named Birds card map (see "Fullscreen on the other maps" below). The small location-picker map in the Weather tab's Plan form and the map in a Hotspot Reports report have no row in the page; on a phone, opened in fullscreen, each has an **Exit** button there and nothing else.
++**The buttons in the map's bottom-right corner.** Every Map Explorer view shows the same row of three round buttons, all the same size, each carrying a small picture of the thing it acts on. (On My Sightings before your eBird backup is loaded there is no map yet, only the setup instructions, so the row is not there either.) Left to right: a **share button**, a **location button** (a target reticle), and a **fullscreen button**. On small or mobile screens a **Filters** button sits beside them to open the controls sidebar. Three other maps carry a shorter row in the same corner, with a share button and a fullscreen button and no location button: Species Detail's Sighting Locations map, the Statistics Geographic Stats map, and a Named Birds card map (see "Fullscreen on the other maps" below). The small location-picker map in the Weather tab's Plan form and the map in a Hotspot Reports report have no row in the page; on a phone, opened in fullscreen, each has an **Exit** button there and nothing else.
+@@ -310 +310 @@ The **fullscreen button** expands the map to fill the entire window: the app hea
+-**Centering on where you are.** A round **location button** (a small target reticle) sits in the middle of that row, on all four views (not on Android, where the row has no location button and the sidebar no Use my location). Press it to center the map on your current position and place a blue pin at the detected location. The Hotspots, Nearby Lifers, and Media Targets views also offer the same thing as a **Use my location** button in the filters sidebar, which does exactly the same job; on those three views, pressing either one also runs that view's search when you have not set a center yet. While it is finding you, the button shows a spinner and a second press does nothing until the first finishes.
++**Centering on where you are.** A round **location button** (a small target reticle) sits in the middle of that row, on all four views. Press it to center the map on your current position and place a blue pin at the detected location. The Hotspots, Nearby Lifers, and Media Targets views also offer the same thing as a **Use my location** button in the filters sidebar, which does exactly the same job; on those three views, pressing either one also runs that view's search when you have not set a center yet. While it is finding you, the button shows a spinner and a second press does nothing until the first finishes.
+@@ -312 +312 @@ The **fullscreen button** expands the map to fill the entire window: the app hea
+-The Mac, Windows, iPhone, and iPad apps use the device's own location service. If location is off or denied, restore it in System Settings → Privacy & Security → Location Services on macOS, Settings → Privacy & security → Location on Windows, or Settings → Privacy & Security → Location Services on iPhone and iPad; in web/Pi mode, use your browser's site permissions. When a location request fails, the exact reason and the fix appear in a red note just above the map's buttons, where a screen reader announces it too. The note clears the next time detection succeeds, and when you switch views. On Android, move the map by searching for a place or by setting a Default Location in Settings.
++The Mac, Windows, iPhone, iPad, and Android apps use the device's own location service. On Android, Android asks in its own prompt the first time. On recent versions of Android the prompt also lets you choose approximate location, or allow it only this time. If location is off or denied, restore it in System Settings → Privacy & Security → Location Services on macOS, Settings → Privacy & security → Location on Windows, Settings → Privacy & Security → Location Services on iPhone and iPad, or Settings → Apps → SnowRaven → Permissions → Location on Android; in web/Pi mode, use your browser's site permissions. When a location request fails, the exact reason and the fix appear in a red note just above the map's buttons, where a screen reader announces it too. The note clears the next time detection succeeds, and when you switch views.
+@@ -416 +416 @@ With shading on, a **Use Textures** toggle (off by default) adds a distinct hatc
+-Maps where species you have never recorded were reported recently near a chosen point, not just which ones. It opens on your saved Default Location and offers the same controls as the other map sections: **Use my location** (not on Android), a place-name search, and a Radius control, plus a **Time Range** filter to set the window to the last day, last week, or last 30 days. Press **Find Nearby Lifers** to search.
++Maps where species you have never recorded were reported recently near a chosen point, not just which ones. It opens on your saved Default Location and offers the same controls as the other map sections: **Use my location**, a place-name search, and a Radius control, plus a **Time Range** filter to set the window to the last day, last week, or last 30 days. Press **Find Nearby Lifers** to search.
+@@ -601 +601 @@ With your eBird API key, the tab asks eBird for the species reported in the coun
+-- **Distance** narrows the list to species last reported within 1, 5, 10, 25 or 50 miles. Distances are measured from your Default Location until you choose another point: press its name in the line below the slider and pick **My location** (not on Android), your **Default Location**, a place you type in (looked up on OpenStreetMap only when you press **Search**, never as you type), or one of the **Places in this list**, which come from the live counts and need no connection.
++- **Distance** narrows the list to species last reported within 1, 5, 10, 25 or 50 miles. Distances are measured from your Default Location until you choose another point: press its name in the line below the slider and pick **My location**, your **Default Location**, a place you type in (looked up on OpenStreetMap only when you press **Search**, never as you type), or one of the **Places in this list**, which come from the live counts and need no connection.
+@@ -887 +887 @@ Your choice is remembered across sessions and takes effect immediately, includin
+-Set a home location for SnowRaven. Click **Use my location** to fill in your coordinates automatically (the same detection the Map Explorer offers; not on Android, where the button is not there), or enter latitude and longitude by hand. Set a search radius in miles, then click Save. The radius defaults to 5 miles. The Map Explorer uses these coordinates as its starting center and zoom level, including the starting point for the Nearby Lifers section, and the Targets tab measures distances from them until you choose another point. On iPhone and iPad, the home-screen widgets measure from them when your current location is unavailable, and always when a widget's Measure from is set to Default Location, and Alerts' **Fixed place** follows them until you pick a place of your own.
++Set a home location for SnowRaven. Click **Use my location** to fill in your coordinates automatically (the same detection the Map Explorer offers), or enter latitude and longitude by hand. Set a search radius in miles, then click Save. The radius defaults to 5 miles. The Map Explorer uses these coordinates as its starting center and zoom level, including the starting point for the Nearby Lifers section, and the Targets tab measures distances from them until you choose another point. On iPhone and iPad, the home-screen widgets measure from them when your current location is unavailable, and always when a widget's Measure from is set to Default Location, and Alerts' **Fixed place** follows them until you pick a place of your own.
+@@ -937 +937 @@ The section just above Setup, near the end of the Settings tab, holds the app's
+-The last section of the Settings tab. **Run setup again** opens the setup you saw at first launch, from its first step. Each step shows what is already in place, and nothing there turns anything off or removes anything. On Windows the location step asks again each time, because SnowRaven cannot see that permission without asking.
++The last section of the Settings tab. **Run setup again** opens the setup you saw at first launch, from its first step. Each step shows what is already in place, and nothing there turns anything off or removes anything. On Windows and Android the location step asks again each time, because SnowRaven cannot see that permission without asking.

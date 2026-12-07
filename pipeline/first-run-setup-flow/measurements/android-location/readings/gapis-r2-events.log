@@ -1,0 +1,8 @@
+18:57:47 reading 2 on sdk_gphone64_arm64, app uid 10266, Current WebView package (name, version): (com.google.android.webview, 133.0.6943.137)
+18:57:49 demo data seeded, no key
+18:58:12 resolver cache emptied (radios off and on), network validated, 20 s settle
+18:58:16 am start
+LaunchState: COLD TotalTime: 340 
+18:58:24 Map Explorer opened (My Sightings)
+18:58:56 permission dialogs raised in the reading: 0
+18:59:00 done: 19 samples, capture 7215431 bytes, 32 new connections logged
