@@ -1,0 +1,1 @@
+The stat tiles on Statistics now fill their boxes at every window size.

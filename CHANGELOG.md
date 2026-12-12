@@ -2,6 +2,18 @@
 
 All notable changes to SnowRaven are documented here.
 
+## [1.0.85] - 2026-12-12
+
+### Fixed
+- **Statistics' stat tiles fill their boxes.** In Effort & Outings, Key metrics and Totals drew their tiles in the left part of their gray box and left the rest of it empty (four Key metrics tiles took 40% of the box from a 1200px window up), and from 1200px Life List Totals left a blank column at the right. Every row of tiles in those strips, and in Breeding Stats, now spans the full width at every window size and text size, and a box too narrow for one row wraps into even rows (four tiles go 2 + 2, five go 3 + 2), never one tile beside empty space. The layout had been this way since well before 1.0.84.
+- At 320px with 200% text, Breeding Stats' "Confirmed" ran into "Probable". Its three tiles now wrap below their narrowest width instead.
+- In Effort & Outings' Notable outings and in Highlights & Records, the cards now wrap into even rows and fill their row: four cards go two and two where they had gone three and then one alone, five Notable outings cards go three and two, and two or three Highlights & Records cards no longer sit beside empty space on a wide window.
+
+### Internal
+- These strips and the Notable outings and Highlights & Records cards share one class, `.sr-tile-strip` in `frontend/src/globals.css`, which counts its own tiles and needs no breakpoint. `.claude/rules/ui.md` scopes `.sr-grid-auto` to open-ended lists and names the new class for a fixed set of tiles.
+- A real-engine check, `website/tools/verify/verify-stats-tile-strips.mjs`, measures every strip on that class, Notable outings at three, four and five cards and Highlights & Records at one to four included, in Chromium and WebKit, in Inter and the fallback face, from 320 to 1920px at four text scales. It joins the `rest` shard with a 1,500 s budget, and that shard's GitHub timeout moves from 50 to 75 minutes.
+- The F-Droid changelog for this release is three identical files (`10000851.txt`, `10000852.txt`, `10000854.txt`), pinned word for word by `statsTilesWhatsNew1085PublishedClaims.test.ts`, and the in-repo F-Droid recipe names 1.0.85.
+
 ## [1.0.84] - 2026-12-07
 
 ### Added
