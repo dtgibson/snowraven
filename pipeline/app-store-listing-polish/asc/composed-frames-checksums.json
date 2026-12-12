@@ -67,9 +67,9 @@
     "family": "ipad-13",
     "position": 2,
     "file": "appstore/screenshots/ipad-13/02-statistics.png",
-    "bytes": 579161,
-    "md5": "4973ef6370e9de3b66b688b9e81ea5d5",
-    "sha256": "e4c34f3f78522b963a9b370eae676204a2b2b882db1506cbe3c768d52db9232e"
+    "bytes": 585063,
+    "md5": "9f13c037a1c771af793954e4f53b967c",
+    "sha256": "0fe6dfa5e614656191f43bcf128313aa6e9775eb2a09ef7a8be185187fc7d6cb"
   },
   {
     "family": "ipad-13",
@@ -123,9 +123,9 @@
     "family": "iphone-duo",
     "position": 2,
     "file": "appstore/screenshots/iphone-duo/02-statistics.png",
-    "bytes": 469729,
-    "md5": "0e4ca4daf9ae7d600e81596427e8601a",
-    "sha256": "4c05432d6a2aefebd7ff057349b3d24bf18b42e345bf58c233cbd4a2f845dea0"
+    "bytes": 471607,
+    "md5": "496d654c53e56785197db033f5d8d2ab",
+    "sha256": "78098235f2f7cf034d30868ba103ec19ec4cbe3c18512dff2b298dd6b9e92fdf"
   },
   {
     "family": "iphone-duo",
