@@ -63,6 +63,7 @@ const ORDER = [
   'verify-named-birds-header.mjs',
   'verify-named-bird-media-links.mjs',
   'verify-weather-species-rows.mjs',
+  'verify-stats-tile-strips.mjs',
   'verify-plan-daylabels.mjs',
   'verify-plan-readout.mjs',
   'verify-family-tree.mjs',
@@ -189,6 +190,12 @@ const BUDGET_MS = {
   // four times the larger reading rounded up to 300 s, the margin the other
   // budgeted harnesses carry for a shared runner.
   'verify-setup-flow.mjs': 2_100_000,
+  // Statistics' stat tile strips (stats-key-metrics-layout): four strips at 68
+  // widths and the four text scales, both step orders, two datasets, in both
+  // engines, once per face the machine has. MEASURED 199 s on the dev Mac with
+  // Inter served and SF both drawn, so 900 s is four times it rounded up to
+  // 300 s, the margin the other budgeted harnesses carry for a shared runner.
+  'verify-stats-tile-strips.mjs': 900_000,
 }
 const rawTimeout = Number(process.env.SR_VERIFY_TIMEOUT_MS)
 const OVERRIDE_MS = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : null

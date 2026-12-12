@@ -1547,8 +1547,68 @@ h1, h2, h3, h4, h5, h6 {
 .sr-action-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
 
 /* Self-collapsing grid: as many columns as fit at --sr-grid-min (default 220px),
-   no breakpoint math. Best default for card/tile grids. */
+   no breakpoint math. For an open-ended list of cards; a fixed handful of
+   tiles that must fill its box takes .sr-tile-strip below, because auto-fill
+   keeps a track for every --sr-grid-min of width whether or not a tile sits
+   in it. */
 .sr-grid-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--sr-grid-min, 220px), 100%), 1fr)); gap: var(--sr-grid-gap, 14px); }
+
+/* A fixed handful of tiles that fills its box (stats-key-metrics-layout): the
+   Statistics stat strips (Life List Totals, Effort & Outings' Totals and Key
+   metrics, Breeding Stats' three tiers). As auto-fill grids, four Key metrics
+   tiles drew in the left 40% of their painted box from a 1200px window up.
+
+   Every row's tiles share the box's full width at every width and text size.
+   A box too narrow for one row wraps into balanced rows: n tiles sit n to a
+   row, then ceil(n/2), then ceil(n/3), then one, stepping down only when a
+   tile in the fuller row would be narrower than --sr-tile-min. So four tiles
+   go 4, then 2 + 2, then one per row, never 3 + 1; five go 5, 3 + 2, 2 + 2 + 1;
+   and a short last row's tiles widen to fill it, so no row has an empty cell.
+
+   The strip counts its own tiles (the :has() rules; :has() is in every engine
+   the apps ship on, and without it a strip falls back to one tile per row), so
+   a tile rendered conditionally needs no class change. A count outside 2 to 6
+   keeps the defaults: one tile per row. Two inputs, set inline where the strip
+   is drawn: --sr-tile-min, the narrowest a tile may be (rem, so it tracks Text
+   size), and --sr-tile-gap (default 0), which a painted box sets to 1px so its
+   background shows through as the hairline between tiles.
+
+   How the row size is chosen with no breakpoint: a tile's flex-basis is a
+   chain of steps. clamp(SMALL, (T - 100%) * 100000, LARGE) is SMALL while the
+   strip is at least T wide and LARGE once it is narrower: the multiplier makes
+   the difference a step, and the band where it is neither is far under a
+   layout unit. T for a row of k tiles is k minimums plus the gaps between
+   them; SMALL and LARGE are the shares for k and for the next row size, each
+   half a pixel under 1/k of the line so exactly k fit. Each step's result is
+   the next step's SMALL, ending at a whole line per tile. */
+.sr-tile-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sr-tile-gap, 0px);
+  --sr-tile-n: 1;
+  --sr-tile-k2: 1;
+  --sr-tile-k3: 1;
+}
+.sr-tile-strip:has(> :nth-child(2):last-child) { --sr-tile-n: 2; }
+.sr-tile-strip:has(> :nth-child(3):last-child) { --sr-tile-n: 3; --sr-tile-k2: 2; }
+.sr-tile-strip:has(> :nth-child(4):last-child) { --sr-tile-n: 4; --sr-tile-k2: 2; --sr-tile-k3: 2; }
+.sr-tile-strip:has(> :nth-child(5):last-child) { --sr-tile-n: 5; --sr-tile-k2: 3; --sr-tile-k3: 2; }
+.sr-tile-strip:has(> :nth-child(6):last-child) { --sr-tile-n: 6; --sr-tile-k2: 3; --sr-tile-k3: 2; }
+.sr-tile-strip > :not(.sr-only) {
+  min-width: 0;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: clamp(
+    clamp(
+      clamp(
+        calc(100% / var(--sr-tile-n) - var(--sr-tile-gap, 0px) - 0.5px),
+        calc((var(--sr-tile-n) * (var(--sr-tile-min, 6rem) + var(--sr-tile-gap, 0px)) - var(--sr-tile-gap, 0px) - 100%) * 100000),
+        calc(100% / var(--sr-tile-k2) - var(--sr-tile-gap, 0px) - 0.5px)),
+      calc((var(--sr-tile-k2) * (var(--sr-tile-min, 6rem) + var(--sr-tile-gap, 0px)) - var(--sr-tile-gap, 0px) - 100%) * 100000),
+      calc(100% / var(--sr-tile-k3) - var(--sr-tile-gap, 0px) - 0.5px)),
+    calc((var(--sr-tile-k3) * (var(--sr-tile-min, 6rem) + var(--sr-tile-gap, 0px)) - var(--sr-tile-gap, 0px) - 100%) * 100000),
+    100%);
+}
 
 /* Calendar tab — the twelve big month cards: self-collapsing (like sr-grid-auto)
    at a 230px min, tiling 4–5 across on desktop and down to one column on a phone

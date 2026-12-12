@@ -851,7 +851,7 @@ export function BirdingStats({ onGoToSettings, onGoToWeather, onOpenSpecies }: {
 
       {/* ── Section 1: Life List Totals ─────────────────────────────────────── */}
       <SectionCard title="Life List Totals" icon={<BarChart2 size={16} />}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(7.5rem, 1fr))', gap: 0 }}>
+        <div className="sr-tile-strip" style={{ ['--sr-tile-min' as string]: '7.5rem' }}>
           {[
             { label: 'Species', value: speciesShown, settling: provenance.status.kind === 'in-progress' },
             { label: 'Checklists', value: totals.checklistCount },
@@ -1622,7 +1622,7 @@ export function BirdingStats({ onGoToSettings, onGoToWeather, onOpenSpecies }: {
         {(effort.totalHours !== null || effort.totalDistanceMi !== null || effort.totalAreaAcres !== null) && (
           <>
             <SubLabel>Totals</SubLabel>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(6rem, 1fr))', gap: 1, background: 'var(--sr-border-subtle)', border: '1px solid var(--sr-border-subtle)', borderRadius: 8, overflow: 'hidden' }}>
+            <div className="sr-tile-strip" style={{ ['--sr-tile-min' as string]: '6rem', ['--sr-tile-gap' as string]: '1px', background: 'var(--sr-border-subtle)', border: '1px solid var(--sr-border-subtle)', borderRadius: 8, overflow: 'hidden' }}>
               {[
                 { label: 'Time Afield', value: effort.totalHours !== null ? `${fmt(effort.totalHours, 0)} h` : '-', sub: effort.durationCount > 0 ? `${fmt(effort.durationCount)} lists` : '' },
                 { label: 'Distance', value: effort.totalDistanceMi !== null ? `${fmt(effort.totalDistanceMi, 0)} mi` : '-', sub: effort.distanceCount > 0 ? `${fmt(effort.distanceCount)} lists` : '' },
@@ -1731,7 +1731,7 @@ export function BirdingStats({ onGoToSettings, onGoToWeather, onOpenSpecies }: {
 
         <Divider />
         <SubLabel>Key metrics</SubLabel>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(5rem, 1fr))', gap: 1, background: 'var(--sr-border-subtle)', border: '1px solid var(--sr-border-subtle)', borderRadius: 8, overflow: 'hidden' }}>
+        <div className="sr-tile-strip" style={{ ['--sr-tile-min' as string]: '5rem', ['--sr-tile-gap' as string]: '1px', background: 'var(--sr-border-subtle)', border: '1px solid var(--sr-border-subtle)', borderRadius: 8, overflow: 'hidden' }}>
           {[
             { label: 'Average duration', value: effort.avgDurationMin !== null ? `${fmt(effort.avgDurationMin, 0)} min` : '-' },
             { label: 'Average distance', value: effort.avgDistanceMi !== null ? `${fmt(effort.avgDistanceMi, 1)} mi` : '-' },
@@ -2157,10 +2157,12 @@ export function BirdingStats({ onGoToSettings, onGoToWeather, onOpenSpecies }: {
           </p>
         ) : (
           <>
-            {/* Fixed 3-up: three short stat numbers fit at every width down to
-                320px, and the per-cell divider borders stay coherent (a
-                collapsing grid would leave a dangling border on a wrapped row). */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 0, marginBottom: 20 }}>
+            {/* Three up wherever a tile keeps --sr-tile-min, which holds down to
+                320px at 100% and 125% text; 4rem is the word "Confirmed" plus the
+                tile's padding with a little to spare. Below it the strip wraps and
+                every row fills, so the per-cell divider borders stay coherent. A
+                fixed 3-up ran "Confirmed" into "Probable" at 320px with 200% text. */}
+            <div className="sr-tile-strip" style={{ ['--sr-tile-min' as string]: '4rem', marginBottom: 20 }}>
               {[
                 // -fg text tokens (not the raw tier fills) so the colored stat
                 // numbers meet AA on the card surface in both themes (F003/F017).
