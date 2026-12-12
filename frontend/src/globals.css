@@ -1555,10 +1555,11 @@ h1, h2, h3, h4, h5, h6 {
 
 /* A fixed handful of tiles that fills its box (stats-key-metrics-layout): the
    Statistics stat strips (Life List Totals, Effort & Outings' Totals and Key
-   metrics, Breeding Stats' three tiers) and Effort & Outings' Notable outings
-   cards. As auto-fill grids, four Key metrics tiles drew in the left 40% of
-   their painted box from a 1200px window up; as an auto-fit grid, four
-   Notable outings cards wrapped as three and then one alone.
+   metrics, Breeding Stats' three tiers) and two sets of cards, Effort &
+   Outings' Notable outings and Highlights & Records. As auto-fill grids, four
+   Key metrics tiles drew in the left 40% of their painted box from a 1200px
+   window up; as grids, four cards of either set wrapped as three and then
+   one alone.
 
    Every row's tiles share the box's full width at every width and text size.
    A box too narrow for one row wraps into balanced rows: n tiles sit n to a
@@ -1574,7 +1575,8 @@ h1, h2, h3, h4, h5, h6 {
    is drawn: --sr-tile-min, the narrowest a tile may be (rem, so it tracks Text
    size), and --sr-tile-gap (default 0), the space between tiles and between
    rows: a painted box sets 1px so its background shows through as the hairline
-   between tiles, and cards that draw their own border set a real gap.
+   between tiles, and cards that draw their own border or fill set a real
+   gap.
 
    How the row size is chosen with no breakpoint: a tile's flex-basis is a
    chain of steps. clamp(SMALL, (T - 100%) * 100000, LARGE) is SMALL while the

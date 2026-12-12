@@ -192,11 +192,14 @@ const BUDGET_MS = {
   'verify-setup-flow.mjs': 2_100_000,
   // Statistics' stat tile strips (stats-key-metrics-layout): every strip on
   // .sr-tile-strip at 68 widths and the four text scales, both step orders, two
-  // datasets, plus a shorter sweep of three Notable outings cards, in both
-  // engines, once per face the machine has. MEASURED 235 s on the dev Mac with
-  // Inter served and SF both drawn, so 1,200 s is four times it rounded up to
-  // 300 s, the margin the other budgeted harnesses carry for a shared runner.
-  'verify-stats-tile-strips.mjs': 1_200_000,
+  // datasets, plus shorter sweeps of the card sets on three more (Notable
+  // outings at three cards, Highlights & Records at three, two and one), in
+  // both engines, once per face the machine has. MEASURED on the dev Mac with
+  // Inter served and SF both drawn: 303 s at SR_VERIFY_SLOW_MS=300 and 297 s
+  // at full speed (235 s before the Highlights & Records cards joined), so
+  // 1,500 s is four times the larger reading rounded up to 300 s, the margin
+  // the other budgeted harnesses carry for a shared runner.
+  'verify-stats-tile-strips.mjs': 1_500_000,
 }
 const rawTimeout = Number(process.env.SR_VERIFY_TIMEOUT_MS)
 const OVERRIDE_MS = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : null

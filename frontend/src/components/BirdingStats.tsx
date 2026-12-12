@@ -2019,7 +2019,13 @@ export function BirdingStats({ onGoToSettings, onGoToWeather, onOpenSpecies }: {
 
       {/* ── Highlights & Records ───────────────────────────────────────────── */}
       <SectionCard title="Highlights & Records" icon={<Award size={16} />}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 16 }}>
+        {/* One to four cards, so a fixed handful: .sr-tile-strip wraps them
+            into even rows (four go 2 + 2) where the auto-fill grid drew four
+            as three and one, and left empty tracks beside two or three. The
+            minimum is the grid's 200px at 100% text, in rem so it tracks Text
+            size; the gap is the grid's 16px, since each card draws its own
+            fill. */}
+        <div className="sr-tile-strip" style={{ ['--sr-tile-min' as string]: '12.5rem', ['--sr-tile-gap' as string]: '16px' }}>
           {funStats.busiestDay && (
             <div style={{ padding: '12px 16px', background: 'var(--sr-surface-subtle)', borderRadius: 8 }}>
               <p style={{ fontSize: '0.6875rem', color: 'var(--sr-text-muted)', margin: '0 0 4px' }}>Biggest single day</p>

@@ -1,9 +1,9 @@
 // Real-engine verification of Statistics' fixed strips of tiles (Life List
 // Totals, Effort & Outings' Totals, Key metrics and Notable outings cards,
-// Breeding Stats' three tiers): that every row of tiles fills its box at every
-// window width and text size, that a box too narrow for one row wraps into
-// balanced rows, and that every figure and label stays inside its own tile
-// (stats-key-metrics-layout).
+// Breeding Stats' three tiers, the Highlights & Records cards): that every row
+// of tiles fills its box at every window width and text size, that a box too
+// narrow for one row wraps into balanced rows, and that every figure and label
+// stays inside its own tile (stats-key-metrics-layout).
 //
 // WHY IT EXISTS. The first three strips were `repeat(auto-fill, minmax(<rem>,
 // 1fr))` grids. Auto-fill keeps a track for every minimum's worth of width
@@ -14,7 +14,10 @@
 // three-up ran "Confirmed" into "Probable" at 320px with 200% text. Notable
 // outings was a `repeat(auto-fit, minmax(190px, 1fr))` grid: its cards filled
 // the box, but four of them wrapped as three and then one alone, and five as
-// four and one. None of it is visible to the unit suite: jsdom has no layout,
+// four and one. Highlights & Records was a `repeat(auto-fill, minmax(200px,
+// 1fr))` grid: four cards wrapped as three and one from about an 800px window
+// to 1160px, and two or three sat beside empty tracks on a wide box. None of
+// it is visible to the unit suite: jsdom has no layout,
 // and a stylesheet guard can say a class exists but not that a row reaches the
 // box's edge. The strips now share `.sr-tile-strip` in
 // `frontend/src/globals.css`.
@@ -22,13 +25,19 @@
 // LEG 1, THE STRIPS, swept across the band (320 to 1500px every 20px, the
 // named phone and tablet widths, and 1600 and 1920) at the app's four text
 // scales, once per dataset: the synthetic demo export (Key metrics 4 tiles,
-// Totals 2, Life List Totals 6, Breeding 3, Notable outings 4 cards) and the
-// same export with three Area checklists added (Key metrics 5, Totals 3,
-// Notable outings 5, the Largest area card naming a made-up place long enough
-// to truncate). A third dataset, the demo export with every count an "X" (no
-// Most individuals card), measures Notable outings alone at 3 cards over a
-// shorter sweep (every 40px, the scale set first). Per strip and
-// configuration:
+// Totals 2, Life List Totals 6, Breeding 3, Notable outings 4 cards,
+// Highlights & Records 4) and the same export with three Area checklists added
+// (Key metrics 5, Totals 3, Notable outings 5, the Largest area card naming a
+// made-up place long enough to truncate, Highlights & Records still 4). Three
+// more datasets run a shorter sweep (every 40px, the scale set first) over the
+// card sets alone: the demo export with every count an "X" (Notable outings 3
+// cards with no Most individuals, Highlights & Records 3 with no Shannon
+// diversity), and two built only from made-up checklists, one checklist of
+// one species on one day (Highlights & Records 2: Biggest single day and
+// Longest streak) and one checklist of a single spuh (Highlights & Records 1:
+// Longest streak alone, since a spuh is not counted while Include spuh is off,
+// its default). Those are the four counts the block can draw: any data at all
+// draws the streak. Per strip and configuration:
 //   * FILLS: every row runs from the box's left content edge to its right one,
 //     neighbouring tiles meet at the strip's own gap, rows meet at it too, the
 //     first row starts at the top and the last ends at the bottom, and no tile
@@ -52,8 +61,10 @@
 //     the name is seen cut with an ellipsis somewhere in the sweep, so the
 //     ink check above has measured a truncated name inside its card.
 // Each strip must also be seen in EVERY arrangement its chain allows (one row,
-// each wrapped form, one per row) somewhere in the sweep, so a run that never
-// reaches a wrapped form cannot read as clean. An arrangement no measured box
+// each wrapped form, one per row; for one tile, that one row) somewhere in the
+// sweep, so a run that never reaches a wrapped form cannot read as clean. At
+// 320px and 200% text, Breeding Stats' labels and every Highlights & Records
+// card's text are also checked on their own. An arrangement no measured box
 // is wide enough for is printed with the widest box and what it needs, not
 // required: the section never gets wide enough for five Notable outings cards
 // on one row, so five go 3 + 2 at the widest.
@@ -64,8 +75,8 @@
 // after a text-scale change on another surface.
 //
 // LEG 2, SCOPE: exactly the strips above carry `.sr-tile-strip`, and the grids
-// this change must not touch (the milestone badges, Highlights & Records, the
-// Frivolous Lists name columns) are still grids outside every strip. With
+// this change must not touch (the milestone badges and the Frivolous Lists
+// name columns) are still grids outside every strip. With
 // `--baseline=<pre-fix dist>` it also MEASURES them: every other grid on
 // Statistics and the Calendar's month grid, by container-relative child boxes
 // and resolved tracks, at six widths and two text scales, against the baseline
@@ -80,18 +91,20 @@
 // sweep runs again in the fallback, the face a shipped platform draws.
 //
 // HERMETIC: the dist is served as files and the backend is answered here. The
-// eBird export is the tracked synthetic demo file (`website/demo/`), the three
-// added checklists reuse one of its own rows under made-up S9 ids at a made-up
-// place whose L9 id sits above eBird's numbering, no key is set, every
-// eBird-backed path is answered 404 here and counted, and every other host is
-// refused in the browser and counted.
+// eBird export is the tracked synthetic demo file (`website/demo/`), every
+// added or made-up checklist reuses one of its own rows under a made-up S9 id
+// at a made-up place whose L9 id sits above eBird's numbering, no key is set,
+// every eBird-backed path is answered 404 here and counted, and every other
+// host is refused in the browser and counted.
 //
 // `--expect-broken` runs against a pre-fix dist and must see, for every strip
 // that build still draws without `.sr-tile-strip`, that strip's own defect:
 // the fill check failing on Key metrics, Totals and Life List Totals, the ink
-// check on Breeding Stats at 320px and 200%, and the balance check on Notable
-// outings (three cards and one, four and one). A build in which every strip
-// already carries the class is not a pre-fix build, and fails the mode.
+// check on Breeding Stats at 320px and 200%, the balance check on Notable
+// outings (three cards and one, four and one), and on Highlights & Records
+// both the balance check (three and one) and the fill check (cards beside
+// empty tracks). A build in which every strip already carries the class is
+// not a pre-fix build, and fails the mode.
 //
 //   node verify-stats-tile-strips.mjs [dist] [--expect-broken] [--face=first]
 //        [--baseline=<preFixDist>] [--engine=chromium|webkit]
@@ -149,11 +162,8 @@ const LONG_PLACE_ID = 'L9000900001'
  *  the protocol, distance, area and place changed. */
 function withArea(lines) {
   const [ID, LOC_ID, LOC, PROTOCOL, KM, HA] = ['Submission ID', 'Location ID', 'Location', 'Protocol', 'Distance Traveled (km)', 'Area Covered (ha)'].map(col)
-  const src = lines.slice(1).find(l => !l.includes('"') && l.split(',')[PROTOCOL] === 'Traveling')
-  if (!src) throw new Error('the demo export has no unquoted Traveling row to copy')
   const extra = [0, 1, 2].map(i => {
-    const f = src.split(',')
-    if (f.length !== HEAD.length) throw new Error('the copied demo row does not split into the header\'s columns')
+    const f = sourceRow(lines)
     f[ID] = `S90009${String(i).padStart(5, '0')}`
     f[LOC_ID] = LONG_PLACE_ID
     f[LOC] = LONG_PLACE
@@ -165,8 +175,35 @@ function withArea(lines) {
   return [...lines, ...extra]
 }
 
+/** The fields of the demo's first unquoted Traveling row, a fresh array per
+ *  call, for a made-up checklist to start from. */
+function sourceRow(lines) {
+  const src = lines.slice(1).find(l => !l.includes('"') && l.split(',')[col('Protocol')] === 'Traveling')
+  if (!src) throw new Error('the demo export has no unquoted Traveling row to copy')
+  const f = src.split(',')
+  if (f.length !== HEAD.length) throw new Error('the copied demo row does not split into the header\'s columns')
+  return f
+}
+
+/** An export of one made-up checklist and nothing else, for the Highlights &
+ *  Records counts the demo export cannot reach: one species on one day draws
+ *  Biggest single day and Longest streak (one species gives no Shannon
+ *  diversity, one day no dry spell), and with `spuh` its one row is a spuh,
+ *  which draws Longest streak alone (a spuh is not counted while Include spuh
+ *  is off, so no day has a biggest count). */
+function oneChecklist(lines, { spuh = false } = {}) {
+  const [ID, COMMON, SCI, LOC_ID, LOC] = ['Submission ID', 'Common Name', 'Scientific Name', 'Location ID', 'Location'].map(col)
+  const f = sourceRow(lines)
+  f[ID] = 'S90009100000'
+  f[LOC_ID] = LONG_PLACE_ID
+  f[LOC] = LONG_PLACE
+  if (spuh) { f[COMMON] = 'duck sp.'; f[SCI] = 'Anatidae sp.' }
+  return [lines[0], f.join(',')]
+}
+
 /** The demo export with every count an "X", so no checklist has a counted
- *  individual and Notable outings drops its Most individuals card (3). The
+ *  individual: Notable outings drops its Most individuals card (3) and
+ *  Highlights & Records its Shannon diversity, which reads counts (3). The
  *  Count column comes before any quoted field in every row (checked), so a
  *  plain split and join rewrites that one field and leaves the rest of each
  *  line byte for byte. */
@@ -180,15 +217,25 @@ function withoutCounts(lines) {
   })]
 }
 
+// The last Highlights & Records card on the demo export, its prime escaped.
+const SHANNON = 'Shannon diversity (H\u2032)'
+// The first card when Biggest single day is not drawn.
+const STREAK = 'Longest streak'
+
 const DATASETS = [
-  { id: 'demo', csv: DEMO.join('\n') + '\n', n: { 'life-list-totals': 6, totals: 2, 'key-metrics': 4, breeding: 3, 'notable-outings': 4 }, lastTotals: 'Distance', lastNotable: 'Most individuals' },
-  { id: 'demo+area', csv: withArea(DEMO).join('\n') + '\n', n: { 'life-list-totals': 6, totals: 3, 'key-metrics': 5, breeding: 3, 'notable-outings': 5 }, lastTotals: 'Area Covered', lastNotable: 'Most individuals', truncates: true },
-  { id: 'demo-x', csv: withoutCounts(DEMO).join('\n') + '\n', n: { 'notable-outings': 3 }, lastTotals: 'Distance', lastNotable: 'Most species', short: true },
+  { id: 'demo', csv: DEMO.join('\n') + '\n', n: { 'life-list-totals': 6, totals: 2, 'key-metrics': 4, breeding: 3, 'notable-outings': 4, 'highlights-records': 4 }, lastTotals: 'Distance', lastNotable: 'Most individuals', lastHighlights: SHANNON },
+  { id: 'demo+area', csv: withArea(DEMO).join('\n') + '\n', n: { 'life-list-totals': 6, totals: 3, 'key-metrics': 5, breeding: 3, 'notable-outings': 5, 'highlights-records': 4 }, lastTotals: 'Area Covered', lastNotable: 'Most individuals', lastHighlights: SHANNON, truncates: true },
+  { id: 'demo-x', csv: withoutCounts(DEMO).join('\n') + '\n', n: { 'notable-outings': 3, 'highlights-records': 3 }, lastTotals: 'Distance', lastNotable: 'Most species', lastHighlights: 'Longest dry spell', short: true },
+  // Exports of one made-up checklist draw too little for the default waits
+  // (Breeding Stats, Key metrics), so they wait for the card they measure.
+  { id: 'one-species', csv: oneChecklist(DEMO).join('\n') + '\n', n: { 'highlights-records': 2 }, lastHighlights: STREAK, short: true, ready: STREAK },
+  { id: 'one-spuh', csv: oneChecklist(DEMO, { spuh: true }).join('\n') + '\n', n: { 'highlights-records': 1 }, firstHighlights: STREAK, lastHighlights: STREAK, short: true, ready: STREAK },
 ]
 
 /** Each strip by the section it sits in and the labels of its first and last
  *  tiles: the strip is the smallest element holding both, which finds it in a
- *  pre-fix build (a grid with no class) exactly as in a fixed one. `probe` is
+ *  pre-fix build (a grid with no class) exactly as in a fixed one; a strip of
+ *  one tile, whose two labels are one, is that label's card's parent. `probe` is
  *  the rem-sized figure the text-scale wait reads: a child of the first tile
  *  and its declared size. A dataset measures the strips its `n` names. */
 const stripSpecs = ds => [
@@ -197,6 +244,7 @@ const stripSpecs = ds => [
   { key: 'key-metrics', name: 'Key metrics', section: 'effort-outings', first: 'Average duration', last: 'Species per mile', probe: { child: 0, rem: 1.375 } },
   { key: 'breeding', name: 'Breeding Stats tiers', section: 'breeding-stats', first: 'Confirmed species', last: 'Possible species' },
   { key: 'notable-outings', name: 'Notable outings', section: 'effort-outings', first: 'Longest', last: ds.lastNotable, probe: { child: 1, rem: 1.25 } },
+  { key: 'highlights-records', name: 'Highlights & Records', section: 'highlights-records', first: ds.firstHighlights ?? 'Biggest single day', last: ds.lastHighlights, probe: { child: 1, rem: 1.125 } },
 ].filter(s => s.key in ds.n)
 
 let ebirdBacked = 0
@@ -253,7 +301,8 @@ async function setScale(page, scale) {
       const el = window.__srRemProbe
       const fig = el && el.isConnected ? parseFloat(getComputedStyle(el).fontSize) : NaN
       // The probe is a strip's figure (a Key metrics value, declared 1.375rem,
-      // or a Notable outings metric, 1.25rem), set by MEASURE with its size.
+      // a Notable outings metric, 1.25rem, or a Highlights & Records figure,
+      // 1.125rem), set by MEASURE with its size.
       if (Math.abs(root - 16 * s) < 0.6 && Math.abs(fig - 16 * window.__srRemProbeRem * s) < 0.6) return done(true)
       if (++n > 240) return done(false)
       frame(tick)
@@ -299,7 +348,8 @@ const MEASURE = ({ specs }) => {
       const sec = document.getElementById(s.section)
       if (!sec) { strips[s.key] = { why: `no #${s.section} on the page` }; continue }
       for (const a of leafs(sec, s.first)) for (const b of leafs(sec, s.last)) {
-        const c = lca(a, b)
+        // One tile: its label is both leaves, its card the label's parent.
+        const c = a === b ? a.parentElement?.parentElement : lca(a, b)
         if (c && (!box || depth(c) > depth(box))) box = c
       }
       if (!box) { strips[s.key] = { why: `"${s.first}" and "${s.last}" are not both on screen` }; continue }
@@ -364,7 +414,6 @@ const SCOPE = () => {
   const ms = document.querySelector('.sr-ms-grid')
   const named = {
     'milestone badges': ms ? [ms] : [],
-    'Highlights & Records': gridsIn('highlights-records').slice(0, 1),
     'Frivolous Lists name columns': gridsIn('frivolous-lists', e => e.tagName === 'UL'),
   }
   return {
@@ -481,11 +530,15 @@ function analyse(st) {
 
 // ── Leg 1 ────────────────────────────────────────────────────────────────────
 
-async function openStatistics(page, base) {
+async function openStatistics(page, base, ds) {
   await page.goto(base, { waitUntil: 'domcontentloaded' })
   const layer = setupDialog(page)
   if (await layer.waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false)) await dismissSetup(layer)
   await selectTab(page, 'Statistics')
+  if (ds.ready) {
+    await page.locator('#highlights-records').getByText(ds.ready, { exact: true }).waitFor({ timeout: 90_000 })
+    return
+  }
   await page.locator('#breeding-stats').getByText('Confirmed species', { exact: true }).waitFor({ timeout: 90_000 })
   await page.locator('#effort-outings').getByText('Species per mile', { exact: true }).waitFor({ timeout: 30_000 })
 }
@@ -502,7 +555,7 @@ async function sweep(page, tag, ds, totals) {
     ink: { fail: 0, worst: 0, first: '' },
     seen: new Set(),
     lltOneRow: { measured: 0, fail: 0 },
-    breeding320x2: null,
+    ink320x2: null,
     cut: 0,
     classed: false,
     // The widest box seen, against the narrowest row of k tiles: an
@@ -573,13 +626,13 @@ async function sweep(page, tag, ds, totals) {
         p.lltOneRow.measured++
         if (a.sizes.join('+') !== String(n)) p.lltOneRow.fail++
       }
-      if (s.key === 'breeding' && c.width === 320 && c.scale === 2 && c.order === 'scale-first') p.breeding320x2 = st.inkOver
+      if (c.width === 320 && c.scale === 2 && c.order === 'scale-first') p.ink320x2 = st.inkOver
     }
   }
 
   for (const s of specs) {
     const p = per[s.key], n = ds.n[s.key]
-    const name = `${tag} ${ds.id} ${s.name} (${n} tiles)`
+    const name = `${tag} ${ds.id} ${s.name} (${n} tile${n === 1 ? '' : 's'})`
     check(`${name}: every configuration was measured`,
       p.measured === configs.length,
       `${p.measured}/${configs.length}${p.wrongCount ? `, ${p.wrongCount} without ${n} tiles` : ''}${p.scaleMiss ? `, ${p.scaleMiss} where the scale did not apply` : ''}`)
@@ -595,19 +648,20 @@ async function sweep(page, tag, ds, totals) {
     // box was at least 1px wider than that row's tiles need at their minimum
     // (the smallest, at 100% text). Five Notable outings cards never fit one
     // row: the section's box stays narrower than five minimums at every width.
+    // A strip of one tile has the one arrangement, which is enough.
     const room = k => k === 1 || p.roomiest.W >= (p.roomiest.need[k] ?? Infinity) + 1
     const want = chainOf(n).filter(room).map(k => rowsFor(n, k).join('+'))
     const never = chainOf(n).filter(k => !room(k)).map(k => `${rowsFor(n, k).join('+')} (the box reaches ${p.roomiest.W.toFixed(1)}px, ${Number.isFinite(p.roomiest.need[k]) ? `${k} tiles need ${p.roomiest.need[k].toFixed(1)}px` : 'and the strip declares no readable --sr-tile-min'})`)
     const missing = want.filter(w => !p.seen.has(w))
-    check(`${name}: the sweep reached every arrangement the box allows`, missing.length === 0 && want.length > 1,
+    check(`${name}: the sweep reached every arrangement the box allows`, missing.length === 0 && (want.length > 1 || n === 1),
       `${missing.length === 0 ? want.join(', ') : `never saw ${missing.join(', ')}`}${never.length ? `; no box could hold ${never.join(', ')}` : ''}`)
     if (s.key === 'life-list-totals') {
       check(`${name}: all six on one row from 1200px at 100%`, p.lltOneRow.measured > 0 && p.lltOneRow.fail === 0,
         `${p.lltOneRow.measured - p.lltOneRow.fail}/${p.lltOneRow.measured} widths`)
     }
-    if (s.key === 'breeding') {
-      const v = p.breeding320x2
-      check(`${name}: the tier labels stay inside their tiles at 320px and 200%`, v !== null && v <= 0.5,
+    if (s.key === 'breeding' || s.key === 'highlights-records') {
+      const v = p.ink320x2
+      check(`${name}: ${s.key === 'breeding' ? 'the tier labels stay inside their tiles' : 'every card\'s text stays inside its card'} at 320px and 200%`, v !== null && v <= 0.5,
         v === null ? 'not measured' : `ink ${v.toFixed(2)}px outside`)
     }
     if (s.key === 'notable-outings' && ds.truncates) {
@@ -619,7 +673,7 @@ async function sweep(page, tag, ds, totals) {
     if (p.measured > 0 && !p.classed) t.unclassed = true
     t.fill += p.fill.fail
     t.balance += p.balance.fail
-    if (s.key === 'breeding') t.breedingInk.push(p.breeding320x2)
+    if (s.key === 'breeding') t.breedingInk.push(p.ink320x2)
     totals.configs += p.measured
   }
 }
@@ -636,7 +690,7 @@ async function fingerprints(type, base, specs) {
     await ctx.route('**/*', r => (new URL(r.request().url()).origin === base ? r.continue() : (refusedHosts++, r.abort())))
     const page = await ctx.newPage()
     current = DATASETS[0]
-    await openStatistics(page, base)
+    await openStatistics(page, base, current)
     await page.evaluate(MEASURE, { specs })
     const out = {}
     const take = async (tab, selector) => {
@@ -701,15 +755,15 @@ try {
         const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } })
         await ctx.route('**/*', r => (new URL(r.request().url()).origin === base ? r.continue() : (refusedHosts++, r.abort())))
         const page = await ctx.newPage()
-        await openStatistics(page, base)
-        const face = await page.evaluate(FACE_TEST, { sel: '#effort-outings', first: STACK.first })
+        await openStatistics(page, base, ds)
+        const face = await page.evaluate(FACE_TEST, { sel: '#highlights-records', first: STACK.first })
         const has = face?.available === true
         if (!has) console.log(`MEASURE ${engine} face: ${STACK.first} is not available here${ASK_FIRST ? ', though the run was asked for it' : ', and the run was not asked for it'}, so the sweep measured the fallback only`)
         const passes = has && FALLBACK_SHIPPED ? ['first', 'fallback'] : ['first']
         for (const pass of passes) {
           const style = pass === 'fallback' ? await page.addStyleTag({ content: FALLBACK_CSS }) : null
           await settle(page)
-          const f = await page.evaluate(FACE_TEST, { sel: '#effort-outings', first: STACK.first })
+          const f = await page.evaluate(FACE_TEST, { sel: '#highlights-records', first: STACK.first })
           const drew = f?.drawn ? STACK.first : 'the fallback'
           console.log(`MEASURE ${engine} face ${pass}: ${drew} (${pass === 'first' ? `stack ${STACK.first}, ${STACK.rest}` : `stack ${STACK.rest}`})`)
           if (pass === 'first' && ASK_FIRST) check(`${engine} ${ds.id}: the sweep drew ${STACK.first}, the face the run was asked for`, f?.drawn === true)
@@ -767,6 +821,7 @@ if (MODE === 'fixed') {
     'key-metrics': ['an empty cell', t => t.fill > 0],
     breeding: ['a label past its tile at 320px and 200%', t => t.breedingInk.some(v => v !== null && v > 0.5)],
     'notable-outings': ['an uneven wrap', t => t.balance > 0],
+    'highlights-records': ['an uneven wrap and an empty cell', t => t.balance > 0 && t.fill > 0],
   }
   const verdicts = Object.entries(totals.strip).map(([key, t]) => {
     const [defect, seen] = DEFECT[key]

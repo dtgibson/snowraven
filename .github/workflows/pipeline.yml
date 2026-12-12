@@ -124,7 +124,7 @@ jobs:
   #   hotspot-reports-pigeon          1,800 s + 480 s + 600 s = 48 min, 50
   #   setup-flow                      2,100 s + 600 s = 45 min
   #   rest                            six at 180 s, two at 600 s and one at
-  #                                   1,200 s, 3,480 s, + 600 s = 68 min, 70
+  #                                   1,500 s, 3,780 s, + 600 s = 73 min, 75
   # Recompute a row when a harness is added or a budget changes; the test
   # above refuses a row that was not.
   #
@@ -133,7 +133,8 @@ jobs:
   # 733 s, about 14 min; family-tree-webkit-legs-1-11 about 680 s, 13 min;
   # family-tree-webkit-legs-12-17 about 520 s, 10 min; hotspot-reports-pigeon
   # 512 s + 106 s, 12 min; rest 580 s, 11 min, before the stat tile strips
-  # harness joined it (235 s on the dev Mac in two faces). The two WebKit figures are read
+  # harness joined it (303 s on the dev Mac in two faces with frames delayed,
+  # 297 s at full speed). The two WebKit figures are read
   # from that log's timestamps, not timed apart. family-tree-leg-18 (the
   # always-readable leg, D-112, in both engines) has not run here yet: by that
   # run's ratios to the dev Mac it should take about 651 s, 12 min, so it
@@ -164,7 +165,7 @@ jobs:
           - shard: setup-flow
             timeout: 45
           - shard: rest
-            timeout: 70
+            timeout: 75
     timeout-minutes: ${{ matrix.timeout }}
     defaults:
       run:
