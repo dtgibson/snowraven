@@ -1861,7 +1861,12 @@ export function BirdingStats({ onGoToSettings, onGoToWeather, onOpenSpecies }: {
           <>
             <Divider />
             <SubLabel>Notable outings</SubLabel>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+            {/* One to five cards, so a fixed handful: .sr-tile-strip wraps them
+                into even rows (four go 2 + 2, five 3 + 2) where the auto-fit
+                grid drew four as three and one. The minimum is the grid's
+                190px at 100% text, in rem so it tracks Text size; the gap is
+                the grid's 10px, since each card draws its own border. */}
+            <div className="sr-tile-strip" style={{ ['--sr-tile-min' as string]: '11.875rem', ['--sr-tile-gap' as string]: '10px' }}>
               {[
                 effort.longest && effort.longest.duration !== null ? { label: 'Longest', metric: `${fmt(effort.longest.duration / 60, 1)} h`, c: effort.longest } : null,
                 effort.farthest && effort.farthest.distance !== null ? { label: 'Farthest', metric: `${fmt(effort.farthest.distance * KM_TO_MI, 1)} mi`, c: effort.farthest } : null,
