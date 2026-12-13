@@ -1,0 +1,50 @@
+--- a/website/demo/snowraven-demo-ebird-backup.csv
++++ b/website/demo/snowraven-demo-ebird-backup.csv
+@@ -273,6 +273,7 @@
+ S9000000013,Northern Mockingbird,Mimus polyglottos,4790,3,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2024-02-07,07:15 AM,Traveling,105,1,3.83,,4,,,,
+ S9000000013,Ruddy Duck,Oxyura jamaicensis,460,1,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2024-02-07,07:15 AM,Traveling,105,1,3.83,,4,,,,
+ S9000000013,American Crow,Corvus brachyrhynchos,4050,24,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2024-02-07,07:15 AM,Traveling,105,1,3.83,,4,,,,
++S9000000013,Downy/Hairy Woodpecker,Dryobates pubescens/villosus,3560,1,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2024-02-07,07:15 AM,Traveling,105,1,3.83,,4,,,,
+ S9000000014,American Robin,Turdus migratorius,4700,4,US-NY,New York,L191106,Central Park,40.7813,-73.9665,2024-02-11,07:15 AM,Traveling,141,1,3.35,,3,,Feeding young just out of the nest.,,
+ S9000000014,Carolina Wren,Thryothorus ludovicianus,4450,14,US-NY,New York,L191106,Central Park,40.7813,-73.9665,2024-02-11,07:15 AM,Traveling,141,1,3.35,,3,,,,
+ S9000000014,House Sparrow,Passer domesticus,4900,22,US-NY,New York,L191106,Central Park,40.7813,-73.9665,2024-02-11,07:15 AM,Traveling,141,1,3.35,,3,,,,
+@@ -2503,6 +2504,7 @@
+ S9000000116,Canada Goose,Branta canadensis,257,21,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2024-10-18,09:20 AM,Traveling,64,1,1.42,,1,,,,
+ S9000000116,Northern Harrier,Circus hudsonius,3050,6,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2024-10-18,09:20 AM,Traveling,64,1,1.42,,1,,,,
+ S9000000116,Red-breasted Nuthatch,Sitta canadensis,4320,2,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2024-10-18,09:20 AM,Traveling,64,1,1.42,,1,,,,
++S9000000116,Sharp-shinned/Cooper's Hawk,Accipiter striatus/Astur cooperii,3095,1,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2024-10-18,09:20 AM,Traveling,64,1,1.42,,1,,,,
+ S9000000117,House Sparrow,Passer domesticus,4900,29,US-NY,Queens,L152773,Jamaica Bay Wildlife Refuge,40.6188,-73.8233,2024-10-18,07:45 AM,Traveling,131,1,5.29,,3,,,"Quiet midday walk, mostly residents.",
+ S9000000117,Rock Pigeon,Columba livia,1000,1,US-NY,Queens,L152773,Jamaica Bay Wildlife Refuge,40.6188,-73.8233,2024-10-18,07:45 AM,Traveling,131,1,5.29,,3,,,"Quiet midday walk, mostly residents.",
+ S9000000117,American Robin,Turdus migratorius,4700,17,US-NY,Queens,L152773,Jamaica Bay Wildlife Refuge,40.6188,-73.8233,2024-10-18,07:45 AM,Traveling,131,1,5.29,,3,,,"Quiet midday walk, mostly residents.",
+@@ -2783,6 +2785,7 @@
+ S9000000128,Red-shouldered Hawk,Buteo lineatus,3200,1,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2024-11-15,03:00 PM,Traveling,62,0,2.68,,1,,,"Cool, clear morning after the front came through.",
+ S9000000128,Northern Harrier,Circus hudsonius,3050,5,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2024-11-15,03:00 PM,Traveling,62,0,2.68,,1,,,"Cool, clear morning after the front came through.",
+ S9000000128,Purple Finch,Haemorhous purpureus,4960,4,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2024-11-15,03:00 PM,Traveling,62,0,2.68,,1,,,"Cool, clear morning after the front came through.",
++S9000000128,Downy/Hairy Woodpecker,Dryobates pubescens/villosus,3560,1,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2024-11-15,03:00 PM,Traveling,62,0,2.68,,1,,,"Cool, clear morning after the front came through.",
+ S9000000129,Great Black-backed Gull,Larus marinus,2490,2,US-NY,New York,L191106,Central Park,40.7813,-73.9665,2024-11-15,10:05 AM,Stationary,69,1,,,1,,,,
+ S9000000129,Dark-eyed Junco,Junco hyemalis,5160,1,US-NY,New York,L191106,Central Park,40.7813,-73.9665,2024-11-15,10:05 AM,Stationary,69,1,,,1,,,,
+ S9000000129,Song Sparrow,Melospiza melodia,5230,2,US-NY,New York,L191106,Central Park,40.7813,-73.9665,2024-11-15,10:05 AM,Stationary,69,1,,,1,,,,
+@@ -4171,6 +4174,7 @@
+ S9000000188,Song Sparrow,Melospiza melodia,5230,6,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2025-03-28,07:40 AM,Traveling,117,1,5.12,,4,,Mixed flock with chickadees and titmice.,,
+ S9000000188,Killdeer,Charadrius vociferus,1900,2,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2025-03-28,07:40 AM,Traveling,117,1,5.12,,4,,,,
+ S9000000188,Brown-headed Cowbird,Molothrus ater,5570,X,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2025-03-28,07:40 AM,Traveling,117,1,5.12,,4,,,,
++S9000000188,Northern Cardinal/Pyrrhuloxia,Cardinalis cardinalis/sinuatus,6155,1,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2025-03-28,07:40 AM,Traveling,117,1,5.12,,4,,,,
+ S9000000189,Northern Harrier,Circus hudsonius,3050,1,US-NY,Suffolk,L139721,Montauk Point SP,41.0717,-71.8567,2025-03-28,01:50 PM,Traveling,76,1,1.32,,2,,,,
+ S9000000189,Swamp Sparrow,Melospiza georgiana,5250,1,US-NY,Suffolk,L139721,Montauk Point SP,41.0717,-71.8567,2025-03-28,01:50 PM,Traveling,76,1,1.32,,2,,,,
+ S9000000189,Mute Swan,Cygnus olor,278,8,US-NY,Suffolk,L139721,Montauk Point SP,41.0717,-71.8567,2025-03-28,01:50 PM,Traveling,76,1,1.32,,2,,,,
+@@ -4523,6 +4527,7 @@
+ S9000000205,Song Sparrow,Melospiza melodia,5230,1,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2025-04-29,08:20 AM,Traveling,58,1,1.9,,2,,,Incoming tide concentrated the shorebirds.,
+ S9000000205,Red-breasted Nuthatch,Sitta canadensis,4320,4,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2025-04-29,08:20 AM,Traveling,58,1,1.9,,2,,,Incoming tide concentrated the shorebirds.,
+ S9000000205,Swamp Sparrow,Melospiza georgiana,5250,12,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2025-04-29,08:20 AM,Traveling,58,1,1.9,,2,,,Incoming tide concentrated the shorebirds.,
++S9000000205,woodpecker sp.,Picidae sp.,3600,1,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2025-04-29,08:20 AM,Traveling,58,1,1.9,,2,,,Incoming tide concentrated the shorebirds.,
+ S9000000206,American Coot,Fulica americana,1700,X,US-NY,Rockland,L444485,Doodletown,41.3079,-73.9912,2025-04-29,09:10 AM,Traveling,69,1,3.01,,1,,,,
+ S9000000206,Downy Woodpecker,Dryobates pubescens,3550,16,US-NY,Rockland,L444485,Doodletown,41.3079,-73.9912,2025-04-29,09:10 AM,Traveling,69,1,3.01,,1,,,,
+ S9000000206,Ring-billed Gull,Larus delawarensis,2450,20,US-NY,Rockland,L444485,Doodletown,41.3079,-73.9912,2025-04-29,09:10 AM,Traveling,69,1,3.01,,1,,,,
+@@ -5100,6 +5105,7 @@
+ S9000000232,Rock Pigeon,Columba livia,1000,16,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2025-07-16,07:45 AM,Traveling,56,1,2.36,,1,,,Steady warbler movement all morning.,612000326
+ S9000000232,Great Blue Heron,Ardea herodias,2800,8,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2025-07-16,07:45 AM,Traveling,56,1,2.36,,1,,,Steady warbler movement all morning.,
+ S9000000232,Scarlet Tanager,Piranga olivacea,6100,3,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2025-07-16,07:45 AM,Traveling,56,1,2.36,,1,,,Steady warbler movement all morning.,
++S9000000232,gull sp.,Larinae sp.,2460,4,US-NY,Orange,L207471,Sterling Forest SP,41.1976,-74.2549,2025-07-16,07:45 AM,Traveling,56,1,2.36,,1,,,Steady warbler movement all morning.,
+ S9000000233,Barn Swallow,Hirundo rustica,4150,1,US-NJ,Monmouth,L295658,Sandy Hook,40.4376,-73.9916,2025-07-19,04:45 PM,Traveling,58,1,2.34,,1,,"Heard only, never came into view.",,
+ S9000000233,Rock Pigeon,Columba livia,1000,16,US-NJ,Monmouth,L295658,Sandy Hook,40.4376,-73.9916,2025-07-19,04:45 PM,Traveling,58,1,2.34,,1,P,,,
+ S9000000233,Hairy Woodpecker,Dryobates villosus,3570,X,US-NJ,Monmouth,L295658,Sandy Hook,40.4376,-73.9916,2025-07-19,04:45 PM,Traveling,58,1,2.34,,1,,,,

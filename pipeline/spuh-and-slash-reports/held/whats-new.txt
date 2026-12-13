@@ -1,0 +1,1 @@
+Species Detail now lists the slashes and spuhs in your backup, and a species' page shows the slash reports that could have been it.

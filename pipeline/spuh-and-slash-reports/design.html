@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SnowRaven slashes and spuhs: design direction 1</title>
+<script>
+  /* One file, two roles (the house mockup convention). Opened plainly it is the
+     review page; it then loads itself with ?frame=1 inside the stage, where it
+     is the app. A real frame gives real viewport queries and real rem text
+     scaling, which a div pretending to be a phone cannot. Nothing here loads
+     from anywhere else: no CDN, no web font, no remote icon. Every bird name is
+     from eBird's public taxonomy; every count, county, and date is made up. */
+  var IS_FRAME = new URLSearchParams(location.search).has('frame');
+  document.documentElement.className = IS_FRAME ? 'is-app' : 'is-review';
+</script>
+<style>
+/* ───────────────────────── Shared reset ───────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+button, select, input { font: inherit; color: inherit; margin: 0; }
+h1, h2, h3, p, ol, ul, dl, dd { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+.is-review #app { display: none; }
+.is-app #review { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* ═════════════════════ REVIEW PAGE (not the product) ═════════════════════
+   Slate and amber, monospace labels: deliberately nothing like SnowRaven. */
+.is-review body { background: #dfe3ea; color: #1b2130; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; }
+.rv-bar { background: #161b26; color: #d9e0ee; padding: 12px 16px 14px; border-bottom: 3px solid #f1c453; }
+.rv-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 10px; }
+.rv-title { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; color: #f4f6fb; }
+.rv-sub { color: #9aa6bf; }
+.rv-row { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-end; }
+.rv-ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rv-ctl--state { flex: 1 1 280px; max-width: 560px; }
+.rv-label { color: #9aa6bf; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; }
+.rv-seg { display: flex; flex-wrap: wrap; gap: 3px; }
+.rv-opt, .rv-step, .rv-select {
+  appearance: none; -webkit-appearance: none; border: 1px solid #3a455e; background: #222a3a; color: #d9e0ee;
+  border-radius: 4px; padding: 6px 10px; min-height: 32px; cursor: pointer; text-align: left;
+  transition: background-color 0.12s ease-out, border-color 0.12s ease-out;
+}
+.rv-select { flex: 1 1 0; min-width: 0; width: 0; max-width: 100%; padding-right: 26px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, #d9e0ee 50%), linear-gradient(135deg, #d9e0ee 50%, transparent 50%);
+  background-position: calc(100% - 14px) 14px, calc(100% - 9px) 14px; background-size: 5px 5px; background-repeat: no-repeat; }
+.rv-stepper { display: flex; gap: 3px; min-width: 0; overflow: hidden; padding: 4px; margin: -4px; }
+.rv-step { flex: none; }
+@media (hover: hover) { .rv-opt:hover, .rv-step:hover { background: #2c3650; } }
+.rv-opt[aria-pressed="true"] { background: #f1c453; border-color: #f1c453; color: #1a1408; font-weight: 700; }
+.rv-opt:focus-visible, .rv-step:focus-visible, .rv-select:focus-visible { outline: 2px solid #f4f6fb; outline-offset: 2px; }
+.rv-caption { padding: 12px 16px; background: #eef1f6; border-bottom: 1px solid #c6cddb; }
+.rv-caption-name { font-size: 13px; font-weight: 700; color: #161b26; }
+.rv-caption-text { margin-top: 3px; max-width: 96ch; color: #3a4458; }
+.rv-stage { padding: 18px 16px 26px; display: flex; justify-content: center; }
+.rv-device { width: 100%; max-width: 1240px; background: #f4f6fb; border: 1px solid #b9c1d1; border-radius: 6px; overflow: hidden; }
+.rv-device.is-phone { width: auto; padding: 11px; border: 0; border-radius: 36px; background: #161b26; box-shadow: 0 10px 30px rgba(22, 27, 38, 0.25); }
+.rv-device.is-phone .rv-frame { border-radius: 26px; }
+.rv-frame { display: block; width: 100%; height: 720px; border: 0; background: #f4f6fb; }
+@media (max-width: 720px) { .rv-stage { padding: 10px 0 20px; } .rv-device { border-left: 0; border-right: 0; border-radius: 0; } }
+
+.rv-choices { padding: 6px 16px 40px; max-width: 1100px; margin: 0 auto; }
+.rv-h { font-size: 15px; font-weight: 700; color: #161b26; padding: 14px 0 4px; border-top: 3px solid #161b26; }
+.rv-lede { max-width: 92ch; color: #3a4458; margin-bottom: 14px; }
+.rv-choice { background: #f4f6fb; border: 1px solid #c6cddb; border-left: 4px solid #f1c453; border-radius: 4px; padding: 12px 14px; margin-bottom: 10px; }
+.rv-choice h3 { font-size: 12.5px; font-weight: 700; color: #161b26; margin-bottom: 6px; }
+.rv-choice dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; }
+.rv-choice dt { font-weight: 700; color: #5a4a12; }
+.rv-choice dt.is-alt { color: #46526b; }
+.rv-choice .rv-seg { margin-top: 9px; }
+.rv-choice .rv-opt { background: #e3e7ef; border-color: #b9c1d1; color: #1b2130; }
+.rv-choice .rv-opt[aria-pressed="true"] { background: #161b26; border-color: #161b26; color: #f4f6fb; }
+.rv-choice .rv-opt:focus-visible { outline-color: #161b26; }
+.rv-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.rv-table th, .rv-table td { text-align: left; vertical-align: top; padding: 6px 10px 6px 0; border-top: 1px solid #c6cddb; }
+.rv-table th { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #46526b; border-top: 0; }
+.rv-table td:first-child { font-weight: 700; white-space: nowrap; }
+.rv-table q { quotes: none; font-size: 12px; color: #161b26; }
+@media (max-width: 720px) {
+  .rv-choice dl { grid-template-columns: minmax(0, 1fr); }
+  .rv-table, .rv-table tbody, .rv-table tr, .rv-table td { display: block; }
+  .rv-table thead { display: none; }
+  .rv-table td { border-top: 0; padding: 2px 0; }
+  .rv-table td:first-child { border-top: 1px solid #c6cddb; padding-top: 8px; white-space: normal; }
+  .rv-table td[data-k]::before { content: attr(data-k) ": "; font-weight: 700; color: #46526b; }
+}
+
+/* ═════════════════════════ THE APP (the mockup) ═════════════════════════
+   Token values are lifted from frontend/src/globals.css for both themes. */
+.is-app {
+  --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sr-ctl-floor: 16px;
+  --sr-bg: #F9FAFB; --sr-surface: #FFFFFF; --sr-surface-subtle: #F4F4F5; --sr-surface-faint: #FAFAFA;
+  --sr-text: #0F1117; --sr-text-muted: #6B6B74; --sr-text-gray: #676D7B;
+  --sr-border: #E4E4E7; --sr-border-subtle: #F4F4F5; --sr-border-medium: #C4C4CE; --sr-border-input: #8A8A91;
+  --sr-accent: #277448; --sr-accent-bg: #E8F5EE;
+  --sr-accent-border: rgba(39,116,72,0.25); --sr-accent-border-strong: rgba(39,116,72,0.7);
+  --sr-gray-400: #8E8E96; --sr-switch-thumb: #FFFFFF;
+  --sr-card-shadow: 0 1px 4px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+  --sr-focus-halo: rgba(45,134,83,0.12);
+}
+.is-app[data-theme="dark"] {
+  --sr-bg: #09090B; --sr-surface: #18181B; --sr-surface-subtle: #27272A; --sr-surface-faint: #1C1C1F;
+  --sr-text: #F4F4F5; --sr-text-muted: #A1A1AA; --sr-text-gray: #8F8F97;
+  --sr-border: #27272A; --sr-border-subtle: #1F1F23; --sr-border-medium: #3F3F46; --sr-border-input: #707078;
+  --sr-accent: #34D399; --sr-accent-bg: #052E16;
+  --sr-accent-border: rgba(52,211,153,0.2); --sr-accent-border-strong: rgba(52,211,153,0.5);
+  --sr-gray-400: #6E6E78;
+  --sr-card-shadow: 0 1px 4px rgba(0,0,0,0.4), 0 4px 16px rgba(0,0,0,0.25);
+}
+html.is-app { font-size: calc(100% * var(--mock-scale, 1)); }
+.is-app body { font-family: var(--font-sans); font-size: 0.84375rem; line-height: 1.55; color: var(--sr-text); background: var(--sr-bg); -webkit-font-smoothing: antialiased; }
+.is-app svg { flex: none; }
+.sr-ico { display: inline-block; }
+
+/* The global focus ring, as the app draws it. */
+.is-app button:focus-visible, .is-app [tabindex]:focus-visible, .sr-detail.is-ring {
+  outline: 3px solid var(--sr-accent); outline-offset: 3px; box-shadow: 0 0 0 6px var(--sr-focus-halo);
+}
+.is-app input:focus-visible, .is-app select:focus-visible {
+  outline: 2px solid var(--sr-accent); outline-offset: 0; border-color: var(--sr-accent) !important; box-shadow: 0 0 0 4px var(--sr-focus-halo);
+}
+.sr-detail:focus { outline: none; }
+.sr-detail:focus-visible, .sr-detail.is-ring { outline: 3px solid var(--sr-accent); border-radius: 12px; }
+
+/* Shell: a slim bar so the tab reads as part of the app. */
+.sr-appbar { display: flex; align-items: center; gap: 10px; padding: 10px 28px; background: var(--sr-surface); border-bottom: 1px solid var(--sr-border); }
+.sr-appbar-glyph { width: 22px; height: 22px; color: var(--sr-accent); }
+.sr-appbar-name { font-size: 0.875rem; font-weight: 700; letter-spacing: -0.01em; }
+.sr-appbar-tab { font-size: 0.75rem; color: var(--sr-text-muted); padding-left: 10px; border-left: 1px solid var(--sr-border); }
+.sr-panel { max-width: 1280px; margin-inline: auto; padding: 24px 28px 28px; }
+
+/* Toolbar and its switches. */
+.sr-ctl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sr-toolbar { margin-bottom: 14px; }
+.sr-toggle {
+  display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 8px; border-radius: 6px;
+  border: 1.5px solid var(--sr-border); background: var(--sr-surface); cursor: pointer;
+  font-size: 0.75rem; font-weight: 500; color: var(--sr-text-muted); white-space: nowrap;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+@media (hover: hover) { .sr-toggle:hover { border-color: var(--sr-border-medium); background: var(--sr-surface-subtle); } }
+.sr-toggle-track { width: 28px; height: 16px; border-radius: 8px; flex-shrink: 0; position: relative; background: var(--sr-gray-400); transition: background-color 150ms ease-out; }
+.sr-toggle-knob { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--sr-switch-thumb); transition: transform 150ms ease-out; }
+.sr-toggle[aria-checked="true"] .sr-toggle-track { background: var(--sr-accent); }
+.sr-toggle[aria-checked="true"] .sr-toggle-knob { transform: translateX(12px); }
+.sr-species-count { margin-left: auto; font-size: 0.75rem; color: var(--sr-text-muted); font-variant-numeric: tabular-nums; }
+
+.sr-combo { position: relative; margin-bottom: 16px; }
+.sr-combo select {
+  width: 100%; min-height: 2.375rem; padding: 0 34px 0 12px; border-radius: 8px; border: 1.5px solid var(--sr-border-input);
+  background: var(--sr-surface); color: var(--sr-text); font-size: 0.84375rem; font-weight: 500; cursor: pointer;
+  appearance: none; -webkit-appearance: none;
+}
+.sr-combo-caret { position: absolute; right: 11px; top: 50%; margin-top: -7px; color: var(--sr-text-muted); pointer-events: none; }
+
+/* ── Taxonomy tools row: the shipped rules, reproduced ── */
+.sr-taxtools { margin-bottom: 16px; }
+.sr-taxtools-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; }
+.sr-ssx-toggle {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 12px 0 8px; border-radius: 8px;
+  border: 1.5px solid var(--sr-border); background: var(--sr-surface);
+  font-size: 0.75rem; font-weight: 500; color: var(--sr-text); cursor: pointer; text-align: left;
+  transition: background 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+}
+@media (hover: hover) { .sr-ssx-toggle:where(:not([aria-expanded="true"])):hover { background: var(--sr-surface-subtle); } }
+.sr-ssx-label { min-width: 0; }
+.sr-ssx-toggle[aria-expanded="true"] { background: var(--sr-accent-bg); border-color: var(--sr-accent-border-strong); color: var(--sr-accent); }
+.sr-ssx-tile { width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0; background: var(--sr-accent-bg); color: var(--sr-accent); display: inline-flex; align-items: center; justify-content: center; }
+.sr-ssx-toggle[aria-expanded="true"] .sr-ssx-tile { background: var(--sr-surface); }
+[data-theme="dark"] .sr-ssx-toggle[aria-expanded="true"] .sr-ssx-tile { background: var(--sr-surface-subtle); }
+.sr-ssx-count { color: var(--sr-text-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.sr-ssx-toggle[aria-expanded="true"] .sr-ssx-count { color: var(--sr-accent); }
+.sr-ssx-caret { color: var(--sr-text-muted); transition: transform 200ms ease-out; }
+.sr-ssx-toggle[aria-expanded="true"] .sr-ssx-caret { transform: rotate(180deg); color: var(--sr-accent); }
+
+.sr-ssx-panel { margin-top: 8px; border: 1px solid var(--sr-border); border-radius: 10px; background: var(--sr-surface-faint); overflow: hidden; transform-origin: top left; }
+.sr-ssx-panel.is-new { animation: sr-ssx-pop-in 200ms ease-out; }
+@keyframes sr-ssx-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.sr-ssx-panel-head { padding: 10px 14px; font-size: 0.71875rem; color: var(--sr-text-muted); line-height: 1.5; max-width: 96ch; }
+.sr-ssx-list { border-top: 1px solid var(--sr-border-subtle); }
+.sr-ssx-list li + li { border-top: 1px solid var(--sr-border-subtle); }
+.sr-ssx-row-count { margin-left: auto; flex-shrink: 0; font-size: 0.6875rem; color: var(--sr-text-muted); font-variant-numeric: tabular-nums; }
+.sr-ssx-row-forms { flex: 0 0 100%; font-size: 0.75rem; color: var(--sr-text-muted); }
+.sr-sl-row {
+  display: flex; align-items: baseline; align-content: center; gap: 10px; width: 100%; text-align: left; flex-wrap: wrap; row-gap: 2px;
+  border: none; background: none; cursor: pointer; padding: 10px 14px; transition: background 120ms ease-out;
+}
+@media (hover: hover) { .sr-sl-row:where(:not([aria-current="true"])):hover { background: var(--sr-surface-subtle); } }
+.sr-sl-row[aria-current="true"] { background: var(--sr-accent-bg); }
+.sr-sl-row-name { min-width: 0; overflow-wrap: anywhere; }
+.sr-sl-row-name .sr-birdname-text { font-weight: 600; }
+.sr-sl-row[aria-current="true"] .sr-sl-row-name .sr-birdname-text,
+.sr-sl-row[aria-current="true"] .sr-ssx-row-count { color: var(--sr-accent); }
+.sr-sl-row-ev { margin-left: auto; flex-shrink: 0; font-size: 0.6875rem; color: var(--sr-text-muted); font-variant-numeric: tabular-nums; }
+.sr-sl-row-ev b { font-weight: 600; color: var(--sr-text); }
+
+/* ── New: the Slashes and spuhs panel's own parts ── */
+.sr-ssp-group-label {
+  display: flex; align-items: baseline; gap: 10px; padding: 8px 14px 7px;
+  background: var(--sr-surface-subtle); border-top: 1px solid var(--sr-border);
+}
+.sr-ssp-group-name { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--sr-text-muted); }
+.sr-ssp-group-n { margin-left: auto; font-size: 0.6875rem; color: var(--sr-text-muted); font-variant-numeric: tabular-nums; }
+.sr-ssp-group .sr-ssx-list { border-top-color: var(--sr-border); }
+/* The worded mark, in the shipped mark register (micro-caps, CircleSlash glyph). */
+.sr-lin-mark { display: inline-flex; align-items: center; gap: 4px; font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--sr-text-muted); }
+.sr-lin-mark--cannot { align-items: flex-start; }
+.sr-lin-cannot-glyph { width: 1em; height: 1em; margin-top: 0.12em; flex-shrink: 0; }
+.sr-ssp-mark { flex: 0 0 100%; margin-top: 1px; }
+.sr-ssp-foot { padding: 10px 14px 12px; border-top: 1px solid var(--sr-border); font-size: 0.71875rem; color: var(--sr-text-muted); line-height: 1.5; }
+.sr-ssp-foot p { display: flex; gap: 6px; max-width: 96ch; }
+.sr-ssp-foot p + p { margin-top: 6px; }
+.sr-ssp-foot-glyph { width: 1em; height: 1em; margin-top: 0.22em; flex-shrink: 0; }
+.sr-ssp-foot-gap { width: 1em; flex-shrink: 0; }
+
+/* BirdName, as shipped. */
+.sr-birdname { display: inline-flex; flex-direction: column; gap: 1px; min-width: 0; vertical-align: top; }
+.sr-birdname-row { display: flex; align-items: center; min-width: 0; }
+.sr-birdname-link { font: inherit; font-weight: 500; color: var(--sr-text); background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-decoration: none; text-align: left; overflow-wrap: anywhere; }
+@media (hover: hover) { .sr-birdname-link:hover { color: var(--sr-accent); text-decoration: underline; } }
+.sr-birdname-link:focus-visible { color: var(--sr-accent); text-decoration: underline; }
+.sr-birdname-text { font-weight: 500; color: var(--sr-text); }
+.sr-birdname-md .sr-birdname-link, .sr-birdname-md .sr-birdname-text { font-size: 0.84375rem; }
+
+/* Filter row. */
+.sr-filters { margin-bottom: 16px; }
+.sr-whenwhere { display: contents; }
+.sr-whenwhere-county { position: relative; display: inline-flex; align-items: center; }
+.sr-whenwhere-county select {
+  min-height: 1.625rem; padding: 0 22px 0 24px; border-radius: 5px; border: 1.5px solid var(--sr-border);
+  background: var(--sr-surface); color: var(--sr-text-muted); font-size: 0.75rem; font-weight: 500; cursor: pointer;
+  appearance: none; -webkit-appearance: none; transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+.sr-whenwhere-pin { position: absolute; left: 7px; color: var(--sr-text-muted); pointer-events: none; }
+.sr-whenwhere-caret { position: absolute; right: 7px; color: var(--sr-text-muted); pointer-events: none; }
+.sr-whenwhere-county[data-set="true"] select { border-color: var(--sr-accent-border-strong); background: var(--sr-accent-bg); color: var(--sr-accent); }
+.sr-whenwhere-county[data-set="true"] :is(.sr-whenwhere-pin, .sr-whenwhere-caret) { color: var(--sr-accent); }
+.sr-daterange { display: inline-flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.sr-daterange label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 0.75rem; color: var(--sr-text-muted); }
+.sr-daterange input {
+  min-height: 1.625rem; min-width: 0; max-width: 100%; padding: 0 6px; border-radius: 5px; border: 1.5px solid var(--sr-border);
+  background: var(--sr-surface); color: var(--sr-text-muted); font-size: 0.75rem; font-weight: 500; color-scheme: light;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+[data-theme="dark"] .sr-daterange input { color-scheme: dark; }
+.sr-daterange input[data-set="true"] { border-color: var(--sr-accent-border-strong); background: var(--sr-accent-bg); color: var(--sr-accent); }
+.sr-clear { background: none; border: none; cursor: pointer; font-size: 0.75rem; color: var(--sr-accent); padding: 0 2px; min-height: 24px; display: inline-flex; align-items: center; text-decoration: underline; }
+
+/* Detail region and its cards. */
+.sr-detail { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 14px; }
+.sr-detail.is-new > * { animation: sr-lin-in 160ms ease-out; }
+@keyframes sr-lin-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.sr-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 7px 14px; background: var(--sr-accent-bg); border-radius: 6px; font-size: 0.75rem; color: var(--sr-accent); }
+.sr-card { background: var(--sr-surface); border: 1px solid var(--sr-border); border-radius: 12px; overflow: hidden; box-shadow: var(--sr-card-shadow); min-width: 0; }
+.sr-sec-head { display: flex; align-items: center; gap: 8px; padding: 14px 18px 12px; border-bottom: 1px solid var(--sr-border-subtle); }
+.sr-sec-tile { width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0; background: var(--sr-accent-bg); color: var(--sr-accent); display: inline-flex; align-items: center; justify-content: center; }
+.sr-sec-title { font-size: 0.8125rem; font-weight: 600; color: var(--sr-text); min-width: 0; overflow-wrap: anywhere; }
+.sr-pad { padding: 16px 18px; }
+.sr-summary { padding: 20px 22px 18px; }
+.sr-summary-name { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.sr-summary-sci { margin-top: 3px; font-size: 0.875rem; font-style: italic; color: var(--sr-text-gray); overflow-wrap: anywhere; }
+.sr-two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.sr-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 16px 20px; }
+.sr-stat-label { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--sr-text-muted); margin-bottom: 4px; }
+.sr-stat-value { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sr-stat-value--accent { color: var(--sr-accent); }
+.sr-stat-sub { font-size: 0.71875rem; color: var(--sr-text-muted); }
+.sr-stat-bar { height: 3px; border-radius: 2px; background: var(--sr-border); margin-top: 6px; overflow: hidden; }
+.sr-stat-bar i { display: block; height: 100%; border-radius: 2px; background: var(--sr-accent); }
+.sr-lin-empty { font-size: 0.8125rem; color: var(--sr-text-muted); }
+.sr-lin-coverage { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--sr-border-subtle); font-size: 0.71875rem; color: var(--sr-text-muted); line-height: 1.5; }
+.sr-prompt { padding: 56px 32px; text-align: center; }
+.sr-prompt-title { font-size: 0.9375rem; font-weight: 600; }
+.sr-prompt-sub { margin-top: 4px; font-size: 0.8125rem; color: var(--sr-text-muted); }
+
+/* ── New: the Potential Slash Reports figure ──
+   One stat, at the size of one Sightings stat and in the neutral text color:
+   the accent stays with what can be pressed. The sentence under the number is
+   what keeps it out of the species' own totals. */
+.sr-psf-total { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 7px; }
+.sr-psf-num { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.sr-psf-unit { font-size: 0.8125rem; color: var(--sr-text-muted); }
+.sr-psf-note { margin-top: 4px; font-size: 0.75rem; line-height: 1.5; color: var(--sr-text-muted); max-width: 62ch; }
+.sr-psf-list { margin-top: 14px; border-top: 1px solid var(--sr-border-subtle); max-width: 36rem; }
+.sr-psf-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 9px 0; border-bottom: 1px solid var(--sr-border-subtle); }
+.sr-psf-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.sr-psf-name { min-width: 0; }
+.sr-psf-count { margin-left: auto; flex-shrink: 0; font-size: 0.78125rem; color: var(--sr-text-muted); font-variant-numeric: tabular-nums; }
+
+/* A note that is the mockup talking, never the product. */
+.mock-note { padding: 10px 14px; border: 1px dashed var(--sr-border-medium); border-radius: 8px; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 0.6875rem; line-height: 1.5; color: var(--sr-text-muted); }
+
+/* ── Phone tier: the app's 640px breakpoint ── */
+@media (max-width: 640px) {
+  .sr-appbar { padding: 10px 16px; }
+  .sr-panel { padding: 20px 16px 16px; }
+  .sr-ctl-row :is(button, select, input) { font-size: max(var(--sr-ctl-floor), 0.75rem) !important; }
+  .sr-combo select { font-size: max(var(--sr-ctl-floor), 0.84375rem); }
+  .sr-ssx-toggle { flex-wrap: wrap; max-width: 100%; row-gap: 2px; padding-top: 4px; padding-bottom: 4px; }
+  .sr-taxtools-row { flex-direction: column; align-items: stretch; }
+  .sr-taxtools-row > .sr-ctl-row > .sr-ssx-toggle { width: 100%; justify-content: flex-start; }
+  .sr-whenwhere { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 0 100%; min-width: 0; margin-top: 2px; }
+  .sr-whenwhere > * { width: 100%; }
+  .sr-whenwhere-county { display: flex; }
+  .sr-whenwhere-county select { width: 100%; min-height: 30px; border-radius: 6px; }
+  .sr-daterange label { flex: 1 1 9rem; }
+  .sr-daterange input { flex: 1 1 auto; min-height: 30px; }
+  .sr-two-col { grid-template-columns: minmax(0, 1fr); }
+  .sr-pad { padding: 16px 14px; }
+  .sr-sec-head { padding: 14px 14px 12px; }
+  .sr-summary { padding: 18px 16px 16px; }
+  /* Rows of the new panel take the app's phone-tier touch posture. */
+  .sr-ssp-row { min-height: 2.75rem; }
+  .sr-psf-list li { padding: 11px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-app *, .is-app *::before, .is-app *::after { animation: none !important; transition: none !important; }
+  .rv-opt, .rv-step, .rv-select { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════ REVIEW PAGE ═══════════════════════════ -->
+<div id="review">
+  <header class="rv-bar">
+    <div class="rv-top">
+      <h1 class="rv-title">Slashes and spuhs: design direction 1</h1>
+      <span class="rv-sub">Species Detail. Synthetic data. The frame below is live: press things in it.</span>
+    </div>
+    <div class="rv-row">
+      <div class="rv-ctl rv-ctl--state">
+        <label class="rv-label" for="rv-state">State</label>
+        <div class="rv-stepper">
+          <button type="button" class="rv-step" id="rv-prev">Prev</button>
+          <select class="rv-select" id="rv-state"></select>
+          <button type="button" class="rv-step" id="rv-next">Next</button>
+        </div>
+      </div>
+      <div class="rv-ctl">
+        <span class="rv-label" id="rv-l-theme">Theme</span>
+        <div class="rv-seg" role="group" aria-labelledby="rv-l-theme">
+          <button type="button" class="rv-opt" data-key="theme" data-val="light">Light</button>
+          <button type="button" class="rv-opt" data-key="theme" data-val="dark">Dark</button>
+        </div>
+      </div>
+      <div class="rv-ctl">
+        <span class="rv-label" id="rv-l-view">View</span>
+        <div class="rv-seg" role="group" aria-labelledby="rv-l-view">
+          <button type="button" class="rv-opt" data-key="view" data-val="full">Full width</button>
+          <button type="button" class="rv-opt" data-key="view" data-val="393">Phone 393</button>
+          <button type="button" class="rv-opt" data-key="view" data-val="320">Phone 320</button>
+        </div>
+      </div>
+      <div class="rv-ctl">
+        <span class="rv-label" id="rv-l-scale">Text size</span>
+        <div class="rv-seg" role="group" aria-labelledby="rv-l-scale">
+          <button type="button" class="rv-opt" data-key="scale" data-val="1">100%</button>
+          <button type="button" class="rv-opt" data-key="scale" data-val="2">200%</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="rv-caption" aria-live="polite">
+    <div class="rv-caption-name" id="rv-cap-name"></div>
+    <p class="rv-caption-text" id="rv-cap-text"></p>
+  </div>
+
+  <main class="rv-stage" id="rv-stage">
+    <div class="rv-device" id="rv-device">
+      <iframe class="rv-frame" id="rv-frame" title="SnowRaven mockup: Species Detail"></iframe>
+    </div>
+  </main>
+
+  <section class="rv-choices" aria-labelledby="rv-choices-h">
+    <h2 class="rv-h" id="rv-choices-h">Choices</h2>
+    <p class="rv-lede">Each call below is built into the mockup the way I recommend. Where a switch is offered, it changes the frame above and takes you to the state that shows it. Everything is drawn inside the established SnowRaven design system: no new color, type, or pattern.</p>
+
+    <div class="rv-choice">
+      <h3>1. Where the figure sits</h3>
+      <dl>
+        <dt>Recommended</dt><dd>Its own card directly under the species' own cards. It is the nearest place to the Sightings numbers that still keeps it out of them, and it is the first thing under the filter line when a filter leaves the species with no reports of its own (state 4b).</dd>
+        <dt class="is-alt">Alternative</dt><dd>After Splits/Lumps/Renames: the quietest spot, easy to miss.</dd>
+        <dt class="is-alt">Not drawn</dt><dd>A seventh number inside the Sightings card. It would read as one of the species' own counts, and the card disappears when a filter hides the species' reports, which the requirements rule out.</dd>
+      </dl>
+      <div class="rv-seg" role="group" aria-label="Figure position">
+        <button type="button" class="rv-opt" data-key="pos" data-val="first" data-goto="s1">Under the species' cards</button>
+        <button type="button" class="rv-opt" data-key="pos" data-val="last" data-goto="s1">After Splits/Lumps/Renames</button>
+      </div>
+    </div>
+
+    <div class="rv-choice">
+      <h3>2. How loud the number is</h3>
+      <dl>
+        <dt>Recommended</dt><dd>The size of one Sightings stat, in the neutral text color, under its own title, with the sentence that says these are not counted as reports of the species directly beneath it. No sum with the species' count and no percentage anywhere.</dd>
+        <dt class="is-alt">Alternative</dt><dd>Quieter: the number at body size inside one sentence, with no large figure.</dd>
+      </dl>
+    </div>
+
+    <div class="rv-choice">
+      <h3>3. Order of the names in the panel</h3>
+      <dl>
+        <dt>Recommended</dt><dd>The species selector's order, so the list matches the selector and related names sit together (the two hummingbird names, the two gull names).</dd>
+        <dt class="is-alt">Alternative</dt><dd>Most reports first.</dd>
+      </dl>
+      <div class="rv-seg" role="group" aria-label="Panel order">
+        <button type="button" class="rv-opt" data-key="order" data-val="selector" data-goto="s2">Selector order</button>
+        <button type="button" class="rv-opt" data-key="order" data-val="count" data-goto="s2">Most reports first</button>
+      </div>
+    </div>
+
+    <div class="rv-choice">
+      <h3>4. Order of the figure's breakdown</h3>
+      <dl>
+        <dt>Recommended</dt><dd>Most reports first, ties in selector order (state 1b shows two lines).</dd>
+        <dt class="is-alt">Alternative</dt><dd>Selector order.</dd>
+      </dl>
+    </div>
+
+    <div class="rv-choice">
+      <h3>5. When a filter leaves no potential reports</h3>
+      <dl>
+        <dt>Recommended</dt><dd>The card stays with one line and no number, so you can tell the species has potential reports outside the filter.</dd>
+        <dt class="is-alt">Alternative</dt><dd>Hide the card, as the all-white pigeon figure does.</dd>
+      </dl>
+      <div class="rv-seg" role="group" aria-label="Filtered to zero">
+        <button type="button" class="rv-opt" data-key="zero" data-val="line" data-goto="s4">Keep the line</button>
+        <button type="button" class="rv-opt" data-key="zero" data-val="hide" data-goto="s4">Hide the card</button>
+      </div>
+    </div>
+
+    <div class="rv-choice">
+      <h3>6. Rows you press, or a list you arrow through</h3>
+      <dl>
+        <dt>Recommended</dt><dd>Button rows, exactly like the two panels beside it: Tab moves row to row, Enter or Space picks.</dd>
+        <dt class="is-alt">Alternative</dt><dd>A listbox: one Tab stop and the arrow keys. Better for a very long list, but it would behave differently from its two neighbors.</dd>
+      </dl>
+    </div>
+
+    <div class="rv-choice">
+      <h3>7. A name that is only partly unrecognized</h3>
+      <dl>
+        <dt>Recommended</dt><dd>One mark for both cases. Only an edited file can produce a partly unrecognized name.</dd>
+        <dt class="is-alt">Alternative</dt><dd>A second count on that row, for example "12 reports, 3 of them under an unrecognized spelling".</dd>
+      </dl>
+    </div>
+
+    <div class="rv-choice">
+      <h3>8. Wording</h3>
+      <div class="rv-seg" role="group" aria-label="Wording">
+        <button type="button" class="rv-opt" data-key="copy" data-val="rec" data-goto="s2">Recommended wording</button>
+        <button type="button" class="rv-opt" data-key="copy" data-val="alt" data-goto="s2">Alternative wording</button>
+      </div>
+      <table class="rv-table">
+        <thead><tr><th>Where</th><th>Recommended</th><th>Alternative</th></tr></thead>
+        <tbody id="rv-copy-rows"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- ═══════════════════════════════ THE APP ═══════════════════════════════ -->
+<div id="app"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ───────────────────────── Copy, both sets ───────────────────────── */
+  function plural(n, one, many) { return n.toLocaleString('en-US') + ' ' + (n === 1 ? one : many); }
+  var COPY = {
+    rec: {
+      label: 'Slashes and spuhs',
+      unit: function (n) { return plural(n, 'name', 'names'); },
+      gSlash: 'Slashes', gSpuh: 'Spuhs',
+      head: 'Every slash and spuh in your loaded data, with how many reports you entered under each. A slash names the species a bird could be; a spuh names only a group. Counts cover your whole backup, not the current filter. Pick a name to open its page.',
+      empty: 'Your loaded data contains no slash or spuh reports.',
+      mark: "Not in the app's taxonomy",
+      unrec: "A marked name is not in the eBird taxonomy this version of the app carries. It adds to no species' potential slash reports, because the app does not guess which species it could be.",
+      omitted: function (n) { return n.toLocaleString('en-US') + ' more ' + (n === 1 ? 'report is' : 'reports are') + ' under unrecognized names not listed here. The list holds up to 256 such names.'; },
+      figTitle: 'Potential Slash Reports',
+      figNote: 'Reports you entered as a slash that names this species. Each could have been this species. None is counted as a report of it.',
+      filtered: 'No potential slash reports match the current filter.'
+    },
+    alt: {
+      label: 'Slash and spuh reports',
+      unit: function (n) { return plural(n, 'entry', 'entries'); },
+      gSlash: 'Slash reports', gSpuh: 'Spuh reports',
+      head: 'Every slash and spuh in your loaded data, with how many reports you entered under each. A slash names the species it could be. A spuh names only a group. Counts cover your whole backup, not the current filter.',
+      empty: 'No slashes or spuhs in your loaded data.',
+      mark: "Not in the app's eBird taxonomy record",
+      unrec: "The app does not guess which species a marked name could be, so it adds to no species' potential slash reports.",
+      omitted: function (n) { return plural(n, 'report', 'reports') + ' under other unrecognized names ' + (n === 1 ? 'is' : 'are') + ' not listed.'; },
+      figTitle: 'Entered as a Slash',
+      figNote: 'Reports you entered as a slash that names this species. They are not counted as reports of it.',
+      filtered: 'No reports entered as a slash match the current filter.'
+    }
+  };
+  var COPY_ROWS = [
+    ['Control label', 'label'], ['Chip', function (c) { return c.unit(15); }],
+    ['Group labels', function (c) { return c.gSlash + ' / ' + c.gSpuh; }],
+    ['Panel head', 'head'], ['Empty panel', 'empty'], ['Unrecognized mark', 'mark'],
+    ['Unrecognized statement', 'unrec'], ['Omitted line', function (c) { return c.omitted(37); }],
+    ['Figure title', 'figTitle'], ['Figure sentence', 'figNote'],
+    ['Figure total', function () { return '14 reports / 1 report'; }], ['Filtered line', 'filtered']
+  ];
+
+  /* ───────────────────────── States ───────────────────────── */
+  var STATES = [
+    { id: 's1', name: '1. A species with potential reports', sp: 'Rufous Hummingbird',
+      text: 'Rufous Hummingbird. The row under the selector now holds three controls, all closed. The new card, Potential Slash Reports, sits directly under the species\' own cards. Its line is a link to the slash\'s own page.' },
+    { id: 's1b', name: '1b. A species two slashes name', sp: "Townsend's Warbler",
+      text: "Townsend's Warbler. Two lines, most reports first, adding up to the number. The three-way slash wraps after its slashes at narrow widths." },
+    { id: 's2', name: '2. The new control, open', sp: 'Rufous Hummingbird', open: ['ssp'],
+      text: 'Two labeled groups, slashes then spuhs, each name with its report count. The head says what a slash and a spuh are and that counts cover the whole backup. One name is unrecognized and carries the mark; the foot explains the mark. Press a row to pick it. Escape closes the panel and returns focus to the control.' },
+    { id: 's2b', name: '2b. An edited file: reports left off the list', sp: 'Rufous Hummingbird', open: ['ssp'], omitted: 37,
+      text: 'Only an edited or damaged file reaches this. The foot gains one more line with the count of reports the list leaves out.' },
+    { id: 's3', name: "3. After picking Rufous/Allen's Hummingbird", sp: "Rufous/Allen's Hummingbird", showAll: true, ring: true,
+      text: "The panel has closed, Show all forms is on, and the slash's own page is showing. Focus lands on the detail region: the green ring, drawn here so you can see it. In the app the ring shows for keyboard use only, like every other focus ring. A slash's page has no potential reports card." },
+    { id: 's3b', name: '3b. The control reopened on that page', sp: "Rufous/Allen's Hummingbird", showAll: true, open: ['ssp'],
+      text: 'The row for the name now showing is marked as the current one.' },
+    { id: 's4', name: '4. A filter leaves no potential reports', sp: 'Rufous Hummingbird', county: 'Lane',
+      text: 'County set to Lane. The species has reports there, but none of its slash reports are in view, so the card keeps one line and shows no number. The panel\'s counts and the chip do not move with the filter.' },
+    { id: 's4b', name: "4b. A filter hides the species' own cards", sp: 'Rufous Hummingbird', county: 'Curry', from: '2025-12-01', to: '2026-01-31',
+      text: 'A winter date range in Curry. No report of the species itself matches, so its Summary and Sightings cards are gone, but two slash reports are in view and the card is still drawn.' },
+    { id: 's4c', name: '4c. A species with no slash reports at all', sp: "Anna's Hummingbird",
+      text: "Anna's Hummingbird. No slash report in the backup names it, so nothing is drawn: no card and no zero." },
+    { id: 's5', name: '5. A backup with no slash or spuh', sp: 'Rufous Hummingbird', backup: 'empty', open: ['ssp'],
+      text: 'The control is still drawn, with a zero count. Its panel is one line and no list, and no species page shows the card.' },
+    { id: 's6', name: '6. Phone: three stacked, the new one open', sp: 'Rufous Hummingbird', open: ['ssp'], view: '393',
+      text: 'At 640px and below the row becomes a column of full-width controls. Rows take the phone touch size.' },
+    { id: 's6b', name: '6b. Phone 320 at 200% text', sp: "Townsend's Warbler", open: ['ssp'], view: '320', scale: '2',
+      text: 'The worst case. Labels and chips wrap inside their controls, long slash names break after their slashes, and nothing scrolls sideways.' }
+  ];
+  function stateById(id) { for (var i = 0; i < STATES.length; i++) if (STATES[i].id === id) return STATES[i]; return STATES[0]; }
+
+  if (!IS_FRAME) { runReview(); } else { runApp(); }
+
+  /* ═══════════════════════════ REVIEW PAGE ═══════════════════════════ */
+  function runReview() {
+    var R = { state: 's1', theme: 'light', view: 'full', scale: '1', pos: 'first', order: 'selector', zero: 'line', copy: 'rec', framed: false };
+    var saved = null;
+    var frame = document.getElementById('rv-frame');
+    var device = document.getElementById('rv-device');
+    var stage = document.getElementById('rv-stage');
+    var sel = document.getElementById('rv-state');
+    var ready = false;
+
+    STATES.forEach(function (s) { var o = document.createElement('option'); o.value = s.id; o.textContent = s.name; sel.appendChild(o); });
+
+    var tbody = document.getElementById('rv-copy-rows');
+    COPY_ROWS.forEach(function (row) {
+      var tr = document.createElement('tr');
+      function cell(text, k, quote) {
+        var td = document.createElement('td'); if (k) td.setAttribute('data-k', k);
+        if (quote) { var q = document.createElement('q'); q.textContent = text; td.appendChild(q); } else { td.textContent = text; }
+        tr.appendChild(td);
+      }
+      function val(c) { return typeof row[1] === 'function' ? row[1](c) : c[row[1]]; }
+      cell(row[0]); cell(val(COPY.rec), 'Recommended', true); cell(val(COPY.alt), 'Alternative', true);
+      tbody.appendChild(tr);
+    });
+
+    function setState(id) {
+      var s = stateById(id);
+      if (s.view) { if (!saved) saved = { view: R.view, scale: R.scale }; R.view = s.view; R.scale = s.scale || '1'; }
+      else if (saved) { R.view = saved.view; R.scale = saved.scale; saved = null; }
+      R.state = s.id;
+    }
+    function layout() {
+      var pad = stage.clientWidth - parseFloat(getComputedStyle(stage).paddingLeft) - parseFloat(getComputedStyle(stage).paddingRight);
+      var want = R.view === 'full' ? pad : Number(R.view);
+      var framed = R.view !== 'full' && pad >= want + 24;
+      var w = Math.min(want, pad);
+      R.framed = framed;
+      device.classList.toggle('is-phone', framed);
+      if (R.view === 'full') { device.style.width = ''; frame.style.width = '100%'; }
+      else { device.style.width = framed ? '' : w + 'px'; frame.style.width = w + 'px'; }
+      if (framed) frame.style.height = '780px';
+    }
+    function paint() {
+      var s = stateById(R.state);
+      sel.value = R.state;
+      document.getElementById('rv-cap-name').textContent = s.name;
+      document.getElementById('rv-cap-text').textContent = s.text;
+      Array.prototype.forEach.call(document.querySelectorAll('.rv-opt'), function (b) {
+        b.setAttribute('aria-pressed', String(R[b.getAttribute('data-key')] === b.getAttribute('data-val')));
+      });
+      layout();
+    }
+    function send(reset) {
+      if (!ready) return;
+      frame.contentWindow.postMessage({ srMock: 1, cfg: R, reset: !!reset }, '*');
+    }
+    function update(reset) { paint(); send(reset); }
+
+    document.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('.rv-opt') : null;
+      if (!b) return;
+      var key = b.getAttribute('data-key'), go = b.getAttribute('data-goto');
+      R[key] = b.getAttribute('data-val');
+      if (key === 'view' || key === 'scale') saved = null;
+      if (go) { setState(go); update(true); stage.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+      else update(false);
+    });
+    sel.addEventListener('change', function () { setState(sel.value); update(true); });
+    function step(d) {
+      var i = STATES.indexOf(stateById(R.state));
+      setState(STATES[(i + d + STATES.length) % STATES.length].id); update(true);
+    }
+    document.getElementById('rv-prev').addEventListener('click', function () { step(-1); });
+    document.getElementById('rv-next').addEventListener('click', function () { step(1); });
+    window.addEventListener('resize', function () { layout(); send(false); });
+
+    window.addEventListener('message', function (ev) {
+      if (ev.source !== frame.contentWindow || !ev.data || ev.data.srMock !== 1) return;
+      if (ev.data.type === 'ready') { ready = true; send(true); }
+      if (ev.data.type === 'h' && !R.framed) frame.style.height = Math.max(240, Math.ceil(ev.data.h)) + 'px';
+      if (ev.data.type === 'scroll' && !R.framed) {
+        var top = frame.getBoundingClientRect().top + window.scrollY + ev.data.y - 12;
+        window.scrollTo({ top: top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    });
+
+    paint();
+    frame.src = location.href.split('#')[0].split('?')[0] + '?frame=1';
+  }
+
+  /* ═══════════════════════════════ THE APP ═══════════════════════════════ */
+  function runApp() {
+    var root = document.documentElement;
+    var app = document.getElementById('app');
+    var cfg = { state: 's1', theme: 'light', scale: '1', pos: 'first', order: 'selector', zero: 'line', copy: 'rec', framed: false };
+    var M = null;          // the page's live state
+    var newPanel = null;   // the panel that opened in this render, for its pop-in
+    var newDetail = false;
+
+    /* ── Synthetic data. Selector (taxonomic) order is array order. ── */
+    var COUNTIES = ['Coos', 'Curry', 'Douglas', 'Lane'];
+    var COUNTY_TOTAL = { Coos: 261, Curry: 417, Douglas: 214, Lane: 520 };
+    var SPAN = [Date.UTC(2019, 0, 1), Date.UTC(2026, 10, 30)];
+    var WARM = [3, 4, 5, 6, 7, 8], COOL = [9, 10, 11, 12, 1, 2, 3, 4], ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    var E = [
+      { n: 'Cackling/Canada Goose', k: 'slash', sci: 'Branta hutchinsii/canadensis', m: ['Cackling Goose', 'Canada Goose'], r: [['Lane', 6, COOL], ['Douglas', 3, COOL]] },
+      { n: 'Greater/Lesser Scaup', k: 'slash', sci: 'Aythya marila/affinis', m: ['Greater Scaup', 'Lesser Scaup'], r: [['Coos', 14, COOL], ['Curry', 9, COOL]], mx: 40 },
+      { n: 'duck sp.', k: 'spuh', sci: 'Anatinae sp.', r: [['Coos', 3, COOL], ['Lane', 1, COOL]], mx: 60 },
+      { n: "Western/Clark's Grebe", k: 'slash', sci: 'Aechmophorus occidentalis/clarkii', m: ['Western Grebe', "Clark's Grebe"], r: [['Coos', 2, COOL], ['Curry', 1, COOL]], mx: 12 },
+      { n: "Anna's Hummingbird", k: 'species', sci: 'Calypte anna', r: [['Lane', 120, ALL], ['Douglas', 60, ALL], ['Coos', 85, ALL], ['Curry', 96, ALL]], mx: 6, media: [21, 4, 2] },
+      { n: 'Rufous Hummingbird', k: 'species', sci: 'Selasphorus rufus', r: [['Lane', 31, WARM], ['Douglas', 18, WARM], ['Coos', 15, WARM], ['Curry', 22, [2, 3, 4, 5, 6, 7, 8]]], mx: 9, media: [12, 3, 0] },
+      { n: "Rufous/Allen's Hummingbird", k: 'slash', sci: 'Selasphorus rufus/sasin', m: ['Rufous Hummingbird', "Allen's Hummingbird"], r: [['Curry', 9, [3, 4, 5, 6, 7]], ['Coos', 3, [4, 5, 6]]], x: [['Curry', '2025-12-14', 1], ['Curry', '2026-01-09', 1]], mx: 2, media: [1, 0, 0] },
+      { n: 'hummingbird sp.', k: 'spuh', sci: 'Trochilidae sp.', r: [['Lane', 4, WARM], ['Curry', 3, WARM]], mx: 2 },
+      { n: 'Short-billed/Long-billed Dowitcher', k: 'slash', sci: 'Limnodromus griseus/scolopaceus', m: ['Short-billed Dowitcher', 'Long-billed Dowitcher'], r: [['Coos', 19, ALL], ['Lane', 12, ALL]], mx: 80 },
+      { n: 'Western/Glaucous-winged Gull', k: 'slash', sci: 'Larus occidentalis/glaucescens', m: ['Western Gull', 'Glaucous-winged Gull'], r: [['Coos', 7, ALL], ['Curry', 5, ALL]], mx: 30 },
+      { n: 'gull sp.', k: 'spuh', sci: 'Larinae sp.', r: [['Coos', 17, ALL], ['Curry', 15, ALL], ['Lane', 6, COOL]], mx: 200 },
+      { n: 'gull/tern sp.', k: 'spuh', sci: 'Laridae sp.', r: [['Curry', 1, [8]]], mx: 40 },
+      { n: 'Empidonax sp.', k: 'spuh', sci: 'Empidonax sp.', r: [['Lane', 9, WARM], ['Douglas', 7, WARM]], mx: 2 },
+      { n: 'swallow sp.', k: 'spuh', sci: 'Hirundinidae sp.', r: [['Lane', 5, WARM], ['Coos', 3, WARM]], mx: 50 },
+      { n: "Townsend's Warbler", k: 'species', sci: 'Setophaga townsendi', r: [['Lane', 40, COOL], ['Douglas', 22, COOL], ['Coos', 30, COOL], ['Curry', 26, COOL]], mx: 14, media: [8, 1, 0] },
+      { n: "Townsend's/Hermit Warbler", k: 'slash', sci: 'Setophaga townsendi/occidentalis', m: ["Townsend's Warbler", 'Hermit Warbler'], r: [['Lane', 4, [5, 8, 9]], ['Douglas', 2, [5, 9]]], mx: 2 },
+      { n: "Black-throated Gray/Townsend's/Hermit Warbler", k: 'slash', sci: 'Setophaga nigrescens/townsendi/occidentalis', m: ['Black-throated Gray Warbler', "Townsend's Warbler", 'Hermit Warbler'], r: [['Lane', 2, [5, 9]]], mx: 1 },
+      { n: 'Pacific-slope/Cordilleran Flycatcher', k: 'slash', sci: 'Empidonax difficilis/occidentalis', un: true, m: [], r: [['Lane', 3, WARM], ['Douglas', 2, WARM]], mx: 2 }
+    ];
+    var SSX_ROWS = [
+      ['Canada Goose', 214, 'moffitti/maxima, Dusky'], ['Northern Flicker', 388, 'Red-shafted, intergrade'],
+      ['Dark-eyed Junco', 502, 'Oregon, Slate-colored'], ['Yellow-rumped Warbler', 341, "Audubon's, Myrtle"]
+    ];
+    var SL_ROWS = [['Short-billed Gull', 'Split', 2021], ['Western Flycatcher', 'Lump', 2023], ['American Goshawk', 'Split', 2023], ['Western Cattle-Egret', 'Split', 2024]];
+
+    // A small seeded generator, so every load draws the same made-up reports.
+    function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+    function pad2(n) { return (n < 10 ? '0' : '') + n; }
+    E.forEach(function (e, idx) {
+      var rand = rng(1000 + idx * 97), rows = [];
+      (e.r || []).forEach(function (spec) {
+        for (var i = 0; i < spec[1]; i++) {
+          var mo = spec[2][Math.floor(rand() * spec[2].length)];
+          var yr = 2019 + Math.floor(rand() * 8);
+          if (yr === 2026 && mo === 12) yr = 2025;
+          var roll = rand();
+          rows.push({ c: spec[0], d: yr + '-' + pad2(mo) + '-' + pad2(1 + Math.floor(rand() * 28)), n: 1 + Math.floor(roll * roll * (e.mx || 3)) });
+        }
+      });
+      (e.x || []).forEach(function (x) { rows.push({ c: x[0], d: x[1], n: x[2] }); });
+      rows.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+      e.rows = rows;
+    });
+    function idxOf(name) { for (var i = 0; i < E.length; i++) if (E[i].n === name) return i; return -1; }
+
+    /* ── Reading the data through the page's filters ── */
+    function inView(row) {
+      if (M.county && row.c !== M.county) return false;
+      if (M.from && row.d < M.from) return false;
+      if (M.to && row.d > M.to) return false;
+      return true;
+    }
+    function hasFilter() { return !!(M.county || M.from || M.to); }
+    function fmtDate(iso) {
+      var p = iso.split('-');
+      return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(p[1]) - 1] + ' ' + Number(p[2]) + ', ' + p[0];
+    }
+    function totalChecklists() {
+      var t = 0; COUNTIES.forEach(function (c) { if (!M.county || M.county === c) t += COUNTY_TOTAL[c]; });
+      var a = M.from ? Math.max(SPAN[0], Date.parse(M.from)) : SPAN[0], b = M.to ? Math.min(SPAN[1], Date.parse(M.to)) : SPAN[1];
+      return Math.max(1, Math.round(t * Math.max(0, b - a) / (SPAN[1] - SPAN[0])));
+    }
+    function sightings(e) {
+      var rows = e.rows.filter(inView);
+      if (!rows.length) return null;
+      var best = rows[0], ind = 0;
+      rows.forEach(function (r) { ind += r.n; if (r.n > best.n) best = r; });
+      return { checklists: rows.length, individuals: ind, best: best, first: rows[0], last: rows[rows.length - 1], freq: Math.min(100, rows.length / Math.max(rows.length, totalChecklists()) * 100) };
+    }
+    // The slash and spuh list: whole backup, never the filter.
+    function listEntries() {
+      if (M.backup === 'empty') return [];
+      var out = [];
+      E.forEach(function (e, i) { if (e.k !== 'species') out.push({ i: i, e: e, reports: e.rows.length }); });
+      return out;
+    }
+    // Potential reports of a species: recognized slashes that name it.
+    function potential(e) {
+      var any = false, total = 0, lines = [];
+      if (M.backup === 'empty' || e.k !== 'species') return { any: false, total: 0, lines: [] };
+      E.forEach(function (s, i) {
+        if (s.k !== 'slash' || s.un || s.m.indexOf(e.n) === -1 || !s.rows.length) return;
+        any = true;
+        var n = s.rows.filter(inView).length;
+        if (n) { total += n; lines.push({ i: i, e: s, n: n }); }
+      });
+      lines.sort(function (a, b) { return b.n - a.n || a.i - b.i; });
+      return { any: any, total: total, lines: lines };
+    }
+
+    // The brand mark: RavenGlyph's own path.
+    var RAVEN_D = 'M 150.79 440.77 L 176.47 435.39 L 197.48 429.33 L 213.04 423.88 L 245.73 409.97 L 270.63 397.28 L 296.30 381.80 L 318.09 366.18 L 336.57 350.44 L 352.33 334.58 L 367.31 316.20 L 379.08 297.53 L 385.19 285.08 L 389.91 273.41 L 395.34 253.95 L 396.99 244.61 L 398.12 232.16 L 397.64 214.27 L 393.73 194.04 L 386.46 169.91 L 384.84 159.02 L 385.60 149.68 L 388.70 139.57 L 394.35 130.77 L 399.02 125.85 L 405.25 120.87 L 417.70 113.66 L 430.15 109.05 L 445.71 105.74 L 451.93 105.05 L 464.38 105.06 L 473.72 106.67 L 484.62 111.08 L 485.38 110.77 L 485.11 101.44 L 483.21 95.21 L 479.17 87.44 L 473.72 81.39 L 464.38 74.65 L 449.60 68.35 L 437.93 65.33 L 410.69 60.66 L 402.71 53.19 L 392.02 45.17 L 381.12 38.75 L 373.34 35.08 L 354.67 28.85 L 339.10 26.17 L 322.76 25.37 L 311.09 26.27 L 297.08 28.66 L 288.52 31.10 L 273.74 37.43 L 262.07 44.46 L 253.51 51.19 L 244.65 60.19 L 234.69 73.42 L 226.06 88.21 L 215.97 110.77 L 198.93 152.79 L 199.81 153.14 L 210.71 148.11 L 230.16 141.75 L 241.83 139.37 L 254.28 138.31 L 267.51 138.63 L 281.50 141.12 L 293.19 144.94 L 303.31 150.17 L 311.57 155.91 L 321.42 166.02 L 327.70 175.36 L 332.88 187.08 L 335.35 196.37 L 336.92 208.82 L 336.90 218.94 L 334.38 236.06 L 328.50 255.51 L 319.29 274.96 L 307.20 294.01 L 289.43 316.20 L 271.40 335.03 L 248.84 355.96 L 146.83 440.71 L 147.68 441.18 Z M 361.37 83.54 L 355.44 83.04 L 349.39 79.65 L 345.70 75.76 L 340.28 67.20 L 335.99 63.61 L 331.05 60.97 L 331.32 60.45 L 343.77 60.10 L 354.67 61.50 L 367.12 66.26 L 376.07 72.64 L 374.90 74.46 L 367.89 80.74 Z M 384.80 96.77 L 381.12 97.22 L 379.95 96.77 L 389.68 89.61 L 398.24 84.87 L 409.14 81.06 L 423.14 79.17 L 436.37 79.99 L 446.49 82.49 L 458.16 88.01 L 465.16 93.23 L 467.68 95.99 L 466.72 96.57 L 440.26 94.09 L 416.92 93.78 L 399.02 94.86 Z M 27.07 486.63 L 42.63 480.11 L 57.41 472.78 L 83.87 457.96 L 111.11 441.03 L 146.90 416.35 L 188.78 384.68 L 227.05 353.61 L 252.69 330.99 L 266.74 317.42 L 278.01 305.31 L 291.95 288.19 L 298.64 278.72 L 306.04 266.40 L 311.49 255.51 L 315.26 246.17 L 317.53 239.17 L 319.92 228.27 L 321.08 218.94 L 321.06 210.38 L 320.04 201.82 L 318.42 194.81 L 315.25 187.03 L 311.19 180.03 L 307.72 175.36 L 302.53 170.13 L 295.53 164.95 L 286.97 160.39 L 276.07 156.55 L 269.07 154.98 L 260.51 153.84 L 248.84 153.69 L 231.72 155.87 L 220.82 158.88 L 212.26 162.07 L 203.81 166.02 L 195.15 171.24 L 186.59 177.15 L 176.64 185.48 L 162.41 200.26 L 153.88 211.15 L 143.79 226.74 L 136.73 239.17 L 125.74 261.73 L 109.38 300.64 L 78.90 379.23 L 79.98 379.55 L 90.87 375.49 L 106.44 367.80 L 123.56 357.64 L 148.46 339.41 L 149.24 339.06 L 149.37 339.55 L 133.67 359.67 L 120.96 373.01 L 107.66 384.68 L 87.69 397.91 L 62.88 436.82 L 44.33 463.27 L 26.62 485.84 Z';
+
+    /* ── Small renderers ── */
+    function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function slashBreaks(s) { return esc(s).replace(/\//g, '/<wbr>'); }
+    var ICONS = {
+      slash: '<path d="M22 2 2 22"/>',
+      tree: '<path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/>',
+      split: '<path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/>',
+      down: '<path d="m6 9 6 6 6-6"/>',
+      eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+      image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+      pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+      cannot: '<circle cx="12" cy="12" r="10"/><line x1="9" x2="15" y1="15" y2="9"/>'
+    };
+    function ico(name, size, cls, sw) {
+      return '<svg class="sr-ico ' + (cls || '') + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+    }
+    // BirdName: plain text inside a button row, a link where the name has a page.
+    function birdName(name, linkIdx) {
+      var inner = linkIdx === undefined
+        ? '<span class="sr-birdname-text">' + slashBreaks(name) + '</span>'
+        : '<button type="button" class="sr-birdname-link" data-act="open" data-i="' + linkIdx + '">' + slashBreaks(name) + '</button>';
+      return '<span class="sr-birdname sr-birdname-md"><span class="sr-birdname-row">' + inner + '</span></span>';
+    }
+    function switchHtml(key, label) {
+      return '<button type="button" role="switch" class="sr-toggle" aria-checked="' + !!M[key] + '" data-act="switch" data-key="' + key + '">' +
+        '<span class="sr-toggle-track"><span class="sr-toggle-knob"></span></span>' + esc(label) + '</button>';
+    }
+    function secHead(icon, title) {
+      return '<div class="sr-sec-head"><span class="sr-sec-tile" aria-hidden="true">' + ico(icon, 14, '', 2.2) + '</span><span class="sr-sec-title">' + slashBreaks(title) + '</span></div>';
+    }
+    function stat(label, value, extra, accent) {
+      return '<div><div class="sr-stat-label">' + esc(label) + '</div><div class="sr-stat-value' + (accent ? ' sr-stat-value--accent' : '') + '">' + esc(value) + '</div>' + (extra || '') + '</div>';
+    }
+
+    /* ── The three controls ── */
+    var CONTROLS = ['ssx', 'sl', 'ssp'];
+    function controlHtml(key) {
+      var C = COPY[cfg.copy], open = M.open.indexOf(key) !== -1, n = CONTROLS.indexOf(key);
+      var meta = key === 'ssx' ? ['tree', 'Subspecies and forms', plural(SSX_ROWS.length, 'species', 'species')]
+        : key === 'sl' ? ['split', 'Splits/Lumps/Renames', plural(SL_ROWS.length, 'species', 'species')]
+        : ['slash', C.label, C.unit(listEntries().length)];
+      return '<div class="sr-ctl-row" data-ctl="' + key + '">' +
+        '<button type="button" class="sr-ssx-toggle" id="tt-' + n + '" aria-expanded="' + open + '" aria-controls="tp-' + n + '" data-act="toggle" data-key="' + key + '">' +
+        '<span class="sr-ssx-tile" aria-hidden="true">' + ico(meta[0], 12, '', 2.2) + '</span>' +
+        '<span class="sr-ssx-label">' + slashBreaks(meta[1]) + '</span>' +
+        '<span class="sr-ssx-count">' + esc(meta[2]) + '</span>' +
+        ico('down', 13, 'sr-ssx-caret', 2.2) + '</button></div>';
+    }
+    function panelHtml(key) {
+      var n = CONTROLS.indexOf(key), cls = 'sr-ssx-panel' + (newPanel === key ? ' is-new' : '');
+      var h = '<div class="' + cls + '" id="tp-' + n + '" data-panel="' + key + '">';
+      if (key === 'ssx') {
+        h += '<div class="sr-ssx-panel-head">Every species in your loaded data with at least one subspecies or form noted. Shares reflect your whole backup, not the current filter.</div><ul class="sr-ssx-list">';
+        SSX_ROWS.forEach(function (r) {
+          h += '<li><button type="button" class="sr-sl-row"><span class="sr-sl-row-name">' + birdName(r[0]) + '</span><span class="sr-ssx-row-count">' + plural(r[1], 'report', 'reports') + '</span><span class="sr-ssx-row-forms">' + esc(r[2]) + '</span></button></li>';
+        });
+        return h + '</ul></div>';
+      }
+      if (key === 'sl') {
+        h += '<div class="sr-ssx-panel-head">Every species in your loaded data with a split, lump, or rename recorded in eBird\'s 2019 to 2026 taxonomy updates. Pick one to see what changed and when, with your reports under each name.</div><ul class="sr-ssx-list">';
+        SL_ROWS.forEach(function (r) {
+          h += '<li><button type="button" class="sr-sl-row"><span class="sr-sl-row-name">' + birdName(r[0]) + '</span><span class="sr-sl-row-ev"><b>' + r[1] + '</b> ' + r[2] + '</span></button></li>';
+        });
+        return h + '</ul></div>';
+      }
+      return h + slashSpuhPanelBody() + '</div>';
+    }
+    // The new panel. Ids and ARIA references are built from indexes, never names.
+    function slashSpuhPanelBody() {
+      var C = COPY[cfg.copy], list = listEntries();
+      if (!list.length) return '<div class="sr-ssx-panel-head">' + esc(C.empty) + '</div>';
+      var h = '<div class="sr-ssx-panel-head">' + esc(C.head) + '</div>', hasUn = false;
+      [['slash', C.gSlash], ['spuh', C.gSpuh]].forEach(function (g, gi) {
+        var rows = list.filter(function (x) { return x.e.k === g[0]; });
+        if (!rows.length) return;
+        if (cfg.order === 'count') rows.sort(function (a, b) { return b.reports - a.reports || a.i - b.i; });
+        h += '<div class="sr-ssp-group"><div class="sr-ssp-group-label"><span class="sr-ssp-group-name" id="ssp-g' + gi + '">' + esc(g[1]) + '</span>' +
+          '<span class="sr-ssp-group-n">' + esc(C.unit(rows.length)) + '</span></div><ul class="sr-ssx-list" aria-labelledby="ssp-g' + gi + '">';
+        rows.forEach(function (x) {
+          if (x.e.un) hasUn = true;
+          h += '<li><button type="button" class="sr-sl-row sr-ssp-row" data-act="pick" data-i="' + x.i + '"' + (M.sel === x.i ? ' aria-current="true"' : '') + '>' +
+            '<span class="sr-sl-row-name">' + birdName(x.e.n) + '</span>' +
+            '<span class="sr-ssx-row-count">' + plural(x.reports, 'report', 'reports') + '</span>' +
+            (x.e.un ? '<span class="sr-lin-mark sr-lin-mark--cannot sr-ssp-mark">' + ico('cannot', 11, 'sr-lin-cannot-glyph', 2.4) + '<span>' + esc(C.mark) + '</span></span>' : '') +
+            '</button></li>';
+        });
+        h += '</ul></div>';
+      });
+      if (hasUn || M.omitted) {
+        h += '<div class="sr-ssp-foot">';
+        if (hasUn) h += '<p>' + ico('cannot', 11, 'sr-ssp-foot-glyph', 2.4) + '<span>' + esc(C.unrec) + '</span></p>';
+        if (M.omitted) h += '<p><span class="sr-ssp-foot-gap" aria-hidden="true"></span><span>' + esc(C.omitted(M.omitted)) + '</span></p>';
+        h += '</div>';
+      }
+      return h;
+    }
+
+    /* ── The figure ── */
+    function figureHtml(e) {
+      var C = COPY[cfg.copy], p = potential(e);
+      if (!p.any) return '';                                  // not drawn: no card, no zero
+      if (!p.total && cfg.zero === 'hide') return '';
+      var h = '<section class="sr-card" aria-labelledby="psf-title"><div class="sr-sec-head"><span class="sr-sec-tile" aria-hidden="true">' + ico('slash', 14, '', 2.2) + '</span><h3 class="sr-sec-title" id="psf-title">' + esc(C.figTitle) + '</h3></div><div class="sr-pad">';
+      if (!p.total) return h + '<p class="sr-lin-empty">' + esc(C.filtered) + '</p></div></section>';
+      h += '<p class="sr-psf-total"><span class="sr-psf-num">' + p.total.toLocaleString('en-US') + '</span><span class="sr-psf-unit">' + (p.total === 1 ? 'report' : 'reports') + '</span></p>' +
+        '<p class="sr-psf-note">' + esc(C.figNote) + '</p><ul class="sr-psf-list">';
+      p.lines.forEach(function (l) {
+        h += '<li><span class="sr-psf-name">' + birdName(l.e.n, l.i) + '</span><span class="sr-psf-count">' + plural(l.n, 'report', 'reports') + '</span></li>';
+      });
+      return h + '</ul></div></section>';
+    }
+    function splitsHtml() {
+      return '<section class="sr-card">' + secHead('split', 'Splits/Lumps/Renames') + '<div class="sr-pad"><p class="sr-lin-empty">No split, lump, or rename is recorded for this species in the covered updates.</p>' +
+        '<p class="sr-lin-coverage">Covers eBird\'s 2019 to 2026 taxonomy updates. A change made before 2019 is not recorded here.</p></div></section>';
+    }
+
+    /* ── The page ── */
+    function detailHtml() {
+      if (M.sel === null) {
+        return '<div class="sr-card sr-prompt"><p class="sr-prompt-title">Choose a species to see your history with it</p><p class="sr-prompt-sub">All statistics come from your loaded eBird backup.</p></div>';
+      }
+      var e = E[M.sel], s = sightings(e), h = '';
+      if (hasFilter()) {
+        var parts = [];
+        if (M.county) parts.push(M.county);
+        if (M.from || M.to) parts.push((M.from ? fmtDate(M.from) : 'Start') + ' to ' + (M.to ? fmtDate(M.to) : 'today'));
+        parts.push('Showing ' + (s ? s.checklists : 0) + ' of ' + e.rows.length + ' ' + (e.rows.length === 1 ? 'checklist' : 'checklists'));
+        h += '<div class="sr-strip"><span>' + esc(parts.join(' · ')) + '</span><button type="button" class="sr-clear" data-act="clear">Clear filter</button></div>';
+      }
+      if (s) {
+        var media = e.media || [0, 0, 0];
+        h += '<div class="sr-card"><div class="sr-summary"><h2 class="sr-summary-name">' + slashBreaks(e.n) + '</h2><p class="sr-summary-sci">' + slashBreaks(e.sci) + '</p></div></div>' +
+          '<div class="sr-two-col"><div class="sr-card">' + secHead('eye', 'Sightings') + '<div class="sr-pad"><div class="sr-grid-2">' +
+          stat('Checklists', s.checklists.toLocaleString('en-US')) + stat('Individuals', s.individuals.toLocaleString('en-US')) +
+          stat('Frequency', s.freq.toFixed(1) + '%', '<div class="sr-stat-sub">of your checklists</div><div class="sr-stat-bar" aria-hidden="true"><i style="width:' + s.freq.toFixed(1) + '%"></i></div>', true) +
+          stat('Personal best', String(s.best.n), '<div class="sr-stat-sub">' + fmtDate(s.best.d) + '</div>') +
+          stat('First seen', fmtDate(s.first.d)) + stat('Last seen', fmtDate(s.last.d)) +
+          '</div></div></div><div class="sr-card">' + secHead('image', 'Media') + '<div class="sr-pad"><div class="sr-grid-2">' +
+          stat('Photos', String(media[0])) + stat('Audio', String(media[1])) + stat('Video', String(media[2])) + '</div></div></div></div>';
+      }
+      if (!M.showSub) {
+        var fig = figureHtml(e), sl = splitsHtml();
+        h += cfg.pos === 'last' ? sl + fig : fig + sl;
+      }
+      h += '<p class="mock-note">Mockup note: First of Year, Graph Options, Breeding Codes, Top Locations, the map, Comments, and Recent Media follow here, unchanged.</p>';
+      return h;
+    }
+    function optionsHtml() {
+      var h = '<option value="">Choose a species…</option>';
+      E.forEach(function (e, i) {
+        var form = e.k !== 'species';
+        if (form && (!M.showAll || M.backup === 'empty')) return;
+        h += '<option value="' + i + '"' + (M.sel === i ? ' selected' : '') + '>' + esc(e.n) + '</option>';
+      });
+      return h;
+    }
+    function render(focusSel) {
+      var forms = M.showAll && M.backup !== 'empty';
+      var h = '<header class="sr-appbar">' +
+        '<svg class="sr-ico sr-appbar-glyph" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="' + RAVEN_D + '"/></svg>' +
+        '<span class="sr-appbar-name">SnowRaven</span><span class="sr-appbar-tab">Species Detail</span></header><main class="sr-panel">';
+      h += '<div class="sr-ctl-row sr-toolbar">' + switchHtml('showSub', 'Show subspecies') + switchHtml('showAll', 'Show all forms') + switchHtml('showEsc', 'Show escapees') +
+        '<span class="sr-species-count" aria-live="polite">' + (forms ? '327' : '312') + ' species</span></div>';
+      h += '<div class="sr-combo"><select id="species" aria-label="Select species" data-act="species">' + optionsHtml() + '</select>' + ico('down', 14, 'sr-combo-caret', 2.2) + '</div>';
+      if (!M.showSub) {
+        h += '<div class="sr-taxtools"><div class="sr-taxtools-row">' + CONTROLS.map(controlHtml).join('') + '</div><div id="taxhost">' + M.open.map(panelHtml).join('') + '</div></div>';
+      }
+      h += '<div class="sr-ctl-row sr-filters"><div class="sr-whenwhere">' +
+        '<div class="sr-whenwhere-county" data-set="' + !!M.county + '">' + ico('pin', 12, 'sr-whenwhere-pin', 2) +
+        '<select aria-label="County" data-act="county"><option value="">All Counties</option>' + COUNTIES.map(function (c) { return '<option' + (M.county === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>' +
+        ico('down', 10, 'sr-whenwhere-caret', 2.4) + '</div>' +
+        '<div class="sr-daterange"><label>From <input type="date" data-act="from" value="' + M.from + '" data-set="' + !!M.from + '"></label><label>To <input type="date" data-act="to" value="' + M.to + '" data-set="' + !!M.to + '"></label></div>' +
+        (hasFilter() ? '<button type="button" class="sr-clear" data-act="clear">Clear filter</button>' : '') + '</div></div>';
+      h += '<div class="sr-detail' + (M.ring ? ' is-ring' : '') + (newDetail ? ' is-new' : '') + '" id="detail" tabindex="-1">' + detailHtml() + '</div></main>';
+      app.innerHTML = h;
+      newPanel = null; newDetail = false;
+      if (focusSel) { var el = app.querySelector(focusSel); if (el) el.focus({ preventScroll: focusSel === '#detail' }); }
+      report();
+    }
+    function report() { parent.postMessage({ srMock: 1, type: 'h', h: app.offsetHeight }, '*'); }
+
+    /* ── Behaviour ── */
+    function toggle(key) {
+      var at = M.open.indexOf(key);
+      if (at === -1) { M.open.push(key); newPanel = key; } else M.open.splice(at, 1);
+      render('#tt-' + CONTROLS.indexOf(key));
+    }
+    function closePanel(key) {
+      var at = M.open.indexOf(key); if (at !== -1) M.open.splice(at, 1);
+    }
+    // A row pick, and a breakdown link: the page's own selection path, then
+    // focus on the detail region and a jump to its top.
+    function selectForm(i, fromPanel) {
+      if (fromPanel) closePanel('ssp');
+      M.showAll = true; M.sel = i; M.ring = true; newDetail = true;
+      render('#detail');
+      var d = document.getElementById('detail'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(function () {
+        if (cfg.framed) d.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+        else parent.postMessage({ srMock: 1, type: 'scroll', y: d.getBoundingClientRect().top }, '*');
+      });
+    }
+    app.addEventListener('click', function (ev) {
+      var t = ev.target.closest('[data-act]'); if (!t) return;
+      var act = t.getAttribute('data-act');
+      if (act === 'toggle') toggle(t.getAttribute('data-key'));
+      else if (act === 'pick') selectForm(Number(t.getAttribute('data-i')), true);
+      else if (act === 'open') selectForm(Number(t.getAttribute('data-i')), false);
+      else if (act === 'clear') { M.county = ''; M.from = ''; M.to = ''; M.ring = false; render('[data-act="county"]'); }
+      else if (act === 'switch') {
+        var key = t.getAttribute('data-key'); M[key] = !M[key]; M.ring = false;
+        if (key === 'showAll' && !M.showAll && M.sel !== null && E[M.sel].k !== 'species') { M.sel = null; newDetail = true; }
+        render('[data-act="switch"][data-key="' + key + '"]');
+      }
+    });
+    app.addEventListener('change', function (ev) {
+      var act = ev.target.getAttribute('data-act');
+      if (act === 'species') { M.sel = ev.target.value === '' ? null : Number(ev.target.value); M.ring = false; newDetail = true; render('#species'); }
+      else if (act === 'county') { M.county = ev.target.value; M.ring = false; render('[data-act="county"]'); }
+      else if (act === 'from' || act === 'to') { M[act] = ev.target.value; M.ring = false; render('[data-act="' + act + '"]'); }
+    });
+    // Escape inside a control or its panel closes it and returns focus to the toggle.
+    app.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      var holder = ev.target.closest('[data-ctl], [data-panel]'); if (!holder) return;
+      var key = holder.getAttribute('data-ctl') || holder.getAttribute('data-panel');
+      if (M.open.indexOf(key) === -1) return;
+      ev.stopPropagation(); closePanel(key); render('#tt-' + CONTROLS.indexOf(key));
+    });
+    app.addEventListener('focusout', function (ev) {
+      if (ev.target.id === 'detail' && M.ring) { M.ring = false; ev.target.classList.remove('is-ring'); }
+    });
+
+    /* ── Configuration from the review page ── */
+    function applyChrome() {
+      root.setAttribute('data-theme', cfg.theme);
+      root.style.setProperty('--mock-scale', cfg.scale);
+    }
+    function reset() {
+      var s = stateById(cfg.state);
+      M = { sel: idxOf(s.sp), showSub: false, showAll: !!s.showAll, showEsc: false, county: s.county || '', from: s.from || '', to: s.to || '',
+        open: (s.open || []).slice(), backup: s.backup || 'full', omitted: s.omitted || 0, ring: !!s.ring };
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener('message', function (ev) {
+      if (ev.source !== window.parent || !ev.data || ev.data.srMock !== 1 || !ev.data.cfg) return;
+      var c = ev.data.cfg;
+      Object.keys(cfg).forEach(function (k) { if (c[k] !== undefined) cfg[k] = c[k]; });
+      applyChrome();
+      if (ev.data.reset || !M) reset();
+      render();
+    });
+    window.addEventListener('resize', report);
+    applyChrome(); reset(); render();
+    if (window.parent !== window) parent.postMessage({ srMock: 1, type: 'ready' }, '*');
+  }
+})();
+</script>
+</body>
+</html>
