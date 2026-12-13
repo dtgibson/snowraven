@@ -1,0 +1,24 @@
+1.0.85, What's New: held for the user's yes. One sentence goes to both places:
+the App Store "What's New" field (App Store Connect only, no repository file)
+and the three F-Droid changelog files (10000851.txt, 10000852.txt,
+10000854.txt, each the sentence and one newline).
+
+A, proposed (71 characters; each F-Droid file 72 bytes):
+The stat tiles on Statistics now fill their boxes at every window size.
+
+B, shorter (44 characters; each F-Droid file 45 bytes):
+Statistics' stat tiles now fill their boxes.
+
+The Engineer's starting point was "Statistics' stat tiles now fill their boxes
+at every window size." A leads with the tiles, so the tab name stays a plain
+noun and needs no possessive. B is the same sentence with the window clause
+dropped. Neither names a section mid-sentence (Key metrics, Totals, Life List
+Totals and Breeding Stats are left out, the gist only), and Statistics keeps
+its capital as the tab name TAB_LABELS spells. Both are ASCII, with no em dash
+and American spelling. There is no Apple-only clause, so the F-Droid text is
+the App Store text.
+
+Before, for comparison: 1.0.84's App Store What's New was "SnowRaven now opens
+with a setup guide that walks you through your files, API keys, and location,
+and you can run it again from Settings." (137 characters). That field arrives
+on the new 1.0.85 record carrying 1.0.84's sentence and is replaced whole.
