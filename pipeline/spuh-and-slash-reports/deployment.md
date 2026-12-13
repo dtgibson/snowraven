@@ -1,6 +1,10 @@
 # Deployment: spuh-and-slash-reports, SnowRaven 1.0.86
 
-Stage 8, release preparation only, by The Deployer on 2026-12-13. Nothing public or irreversible was done. No commit, push, tag, stash or checkout. Nothing was written over a published file. Everything the orchestrator applies is held in `held/`, and `held/README.md` lists it.
+Stage 8, by The Deployer and the orchestrator on 2026-12-13 (UTC throughout).
+
+**Shipped to every platform the same day.** Mac and Windows are released, the Android APK is attached, and F-Droid's update bot has the tag. TestFlight build 1.0.86.1 is `VALID`, and the App Store record is submitted (`WAITING_FOR_REVIEW`). The last section, "The ship as run", is the record of what was done. Everything above it is the preparation, written before the sign-off, and is left as it was.
+
+The preparation itself did nothing public or irreversible: no commit, push, tag, stash or checkout, and nothing written over a published file. Everything the orchestrator applied was held in `held/`, which `held/README.md` lists.
 
 1.0.86 is versionCode 1000086. The F-Droid codes are 10000861, 10000862 and 10000864.
 
@@ -301,3 +305,130 @@ Every public step is the orchestrator's, in its own turn, beside the user's own 
 - **The ids** in this record are the demo's made-up S9 checklist ids and one public hotspot.
 - **The user-data cross-check** (`backup-crosscheck.pl`, the stored backup read in place) ran over `deployment.md`, `held/README.md`, `copy.md`, the four scripts, both patches, `demo-csv.diff`, `whats-new.txt`, the guard template and `review.html`. The planted control hit every detector (id, place, comment, species with year and region, region set). The targets had **0 hits**, exit 0. The script prints only file, line, detector and a length.
 - **Scratch:** everything lives in the session scratchpad and none of it is tracked. That includes the capture rig, the scratch copies, the emulator captures, the throwaway-signed APK and the Android build wrapper. The scratch backend on loopback was stopped.
+
+## The ship as run (2026-12-13, UTC)
+
+The orchestrator ran every public step in its own turn, beside the user's own answers. The Deployer ran the local gates, the iOS archive and its validation, and the builder half of the Android leg. Figures marked "re-read" were read again from GitHub or App Store Connect at the closeout (22:23 to 22:26 UTC, GET only).
+
+### The sign-off (decisions.md D-12)
+
+- The user looked at the built app on their own data and said it was right to ship as built.
+- They approved the What's New as written, for the App Store and the three F-Droid changelogs.
+- They chose to publish all sixteen retaken pictures and the demo download, knowing the map frames read 154 where the life list reads 149. The Map Explorer count is logged as a follow-up idea.
+- They confirmed the ship of 1.0.86 to every platform, with the App Store leg on a record of its own (route A).
+
+### Before the push (orchestrator)
+
+1. **The user-data cross-check** ran over the 36 build paths and the run folder's text files. The planted control hit every detector. The only target hits were 157 on one unchanged line, `website/tools/gen-demo-data.mjs:548`: SnowRaven's own public attribution string, unchanged since `aa8608bc`.
+2. **`held/apply-held.sh`** applied all five groups, and every file read back with its measured bytes.
+3. **The commits:**
+   - `9522ff28`: the feature, the 36 build paths.
+   - `dba2cea1`: the sixteen pictures, the two checksum records, the demo download and `capture-lib.mjs`.
+   - `04b45dc89d65b25eced34f7151ae0ba527b08bc7`: the release commit, with the version set and the changelogs (12 files).
+   - `bdc3b822`: the recipe's three `commit:` lines, now naming the release commit (`set_recipe_commit.py`). `fdroidRecipe` and the five other version guards passed, 122 tests.
+
+### Gates and the iOS archive (Deployer, before the push)
+
+- **Gates on `bdc3b822`**, one at a time:
+  - `npm run build` exited 0.
+  - The full vitest suite: 615 files passed and 5 skipped; 13,961 tests passed and 10 skipped, the local-only timing rows included.
+  - `npx eslint .` exited 0.
+  - `website/tools` `npm test`: 19 of 19.
+- **The archive** was built from `bdc3b822`, whose tree differs from the release commit only in the recipe's three `commit:` lines. As the runbook asks, it was built before any push.
+  - **Setup:** the stale 1.0.84.1 archive was moved aside and the three `/tmp/xcshim` shims recreated. The SDK was 27.2 (Xcode 27.2), the first-launch status 0 and the keychain unlocked. The three signing variables were mapped without being printed.
+  - **Build:** `tauri ios build --export-method app-store-connect --build-number 1`, outside the sandbox, printed `** BUILD SUCCEEDED **`. Tauri's own export was refused with "No Account for Team" and "No profiles found", the expected wording.
+  - **Archive checks:** app and widget read 1.0.86 (1.0.86.1). All 27 `out/swift-rs/**/lib*.a` report `platform 2`. The app reports `platform IOS` (minimum 16.0, SDK 27.2) and the widget `platform IOS` (minimum 17.0).
+  - **Widget signing:** the archived widget was not signed at all. It was signed ad hoc with `snowraven_widgets.entitlements`, and then listed the App Group.
+  - **Export:** the manual export with `~/.tauri/snowraven-ios-export-options.plist` printed `** EXPORT SUCCEEDED **`.
+    - In `DistributionSummary.plist`, the app is on "SnowRaven iOS App Store iCloud AppGroup 20260924", with the App Group, the three iCloud keys and Production. The widget is on "SnowRaven Widgets App Store", with the App Group and no other capability. Both are signed Apple Distribution, team 8QKC3L2FKP.
+    - `codesign --verify --deep --strict` passes on the unpacked IPA, and the app icon has no alpha.
+  - **The IPA:** 16,832,039 bytes, SHA-256 `3488f7a2b3eacf6d962173e56388a6007d0a932c48a4651a840455b34487dec1`. `testflight-upload-1086.sh --validate-only` printed "VERIFY SUCCEEDED with no errors".
+  - **Log hygiene:** `xcodebuild` echoed the issuer once in the build log, and it was redacted there. No other log held it.
+  - **Tree:** the build quoted `PRODUCT_NAME` in `project.pbxproj` (the same value), and the file was restored to its committed bytes. No stamp commit was owed, because the release commit stamps both plists.
+
+### The push and the run of record (orchestrator)
+
+- **`main` was pushed** at about 17:30, `38a15d1e..bdc3b822`, a fast-forward with no tag and no pull request.
+- **The run of record (re-read):** `Pipeline` 49140870099 on `bdc3b822` ran from 17:30:39 to 17:51:23. It read success in all 11 jobs on its first attempt, and nothing was re-run.
+  - The jobs were Backend, Frontend, Native and eight real-engine shards. The new `slash-spuh` shard took 17:30:41 to 17:34:57, and `rest` was the slowest shard, ending 17:48:08.
+- **The website:** the Pages deploy 49140870109 was green (re-read). The live site read v1.0.86 in the pill, its label and the footer, the new `species.webp` by byte size, and the six demo rows.
+
+### The tag and its builds (re-read)
+
+- **`v1.0.86`**, annotated, on `04b45dc89d65b25eced34f7151ae0ba527b08bc7`, tagged 17:52:00 after the green run.
+- **Windows Build** 49143144558 (17:52:03 to 18:02:36) and **Android Build** 49143144602 (17:52:04 to 18:09:39): both success, first attempt.
+
+### Desktop
+
+- **Before `release.sh`:** a local records commit, `2ddffc90`, left the tree clean. `held/pictures/` was kept out of it and out of the repository; the review copies stay in the session scratchpad.
+- **`zsh -lc ./release.sh` exited 0:**
+  - Notarization submission `ea92719c-6387-49d6-9b85-ba5d92b3a300` was Accepted, and the DMG stapled.
+  - The Windows installer was fetched from the tag's run and signed locally for the updater.
+  - Release `480678744` was published at 18:14:59.
+- **Re-read and downloaded again:**
+  - `SnowRaven_1.0.86_universal.dmg`: 32,275,232 bytes, SHA-256 `fb0c2e82988215d8099a08d7364387464f33c87f847c15d9a3b004316ea5524e`. `codesign --verify` reads valid and satisfies its Designated Requirement, `stapler validate` worked, and `spctl` reads accepted, Notarized Developer ID.
+  - `SnowRaven_1.0.86_x64-setup.exe`: 10,597,908 bytes, SHA-256 `950ce6647e220a8b0508addd8b79a993586209c4a215e6f3d1fc8fe9d4e31786`. It is byte-identical to the `windows-build` artifact of 49143144558, and unsigned for Authenticode, as always.
+  - `latest.json` reads 1.0.86. `darwin-aarch64` and `darwin-x86_64` point at the updater bundle and `windows-x86_64` at the installer, each signature equal to its `.sig` asset. `releases/latest/download/latest.json` serves 1.0.86.
+
+### Android
+
+- **Builder half:**
+  - `scripts/android/preflight.sh` exited 0, every check passing, the tag's included. It selected run 49143144602 and its artifact `SnowRaven_1.0.86_android_universal_unsigned.apk`, which reads 1.0.86 (1000086) and is not debuggable.
+  - A separate download of that run's artifact by id was byte-identical: 80,262,467 bytes, SHA-256 `4b4502da10d8ad5bffc19b5eea7a77b55acff49b26cf95435adb58dc936979b4`.
+- **`scripts/android/sign.sh`**, run with the recorded signer digest, exited 0.
+  - Signed with v2 and v3. The signer equals the keystore's certificate and the recorded digest `42a3576e445bda4a994793f2ffa056663113275c9805eb2f6cffdc252375996a`, and a separate `apksigner verify --print-certs` prints the same.
+  - The signed APK is 80,348,802 bytes, SHA-256 `a1eb5ce769f27a3f7cfc272a4da6bf6a4c8ee5e91ebc90bf7feb614fb0cb45c4`. It reads min SDK 26 and target SDK 36, with arm64-v8a, armeabi-v7a and x86_64, and passes `zipalign -c -P 16 4`.
+- **The emulator opening check of those exact bytes**, started only after `release.sh` had ended:
+  - **Setup:** `sr-api36-phone` (API 36 Google APIs arm64, 1080x2400 at 420 dpi), cold and headless, with `-gpu host`, `-no-snapshot` and DNS at 127.0.0.1. Every `adb` call was pinned to `emulator-5554`, and no device list was taken. The app was not installed before. The hash was re-read equal before the install, and the WebView is 133.0.6943.137.
+  - **First start:** `Status: ok`, `COLD`, 261 ms, to setup's step 1 of 7.
+  - **Seeded start:** seeded as root with the regenerated demo set (the backup's SHA-256 equal to the committed demo file's, every submission id in the S9 range) and no key. The cold start read `Status: ok`, `COLD`, 123 ms, to Weather with setup closed.
+  - **The release's own surface:**
+    - Species Detail reads 149 species. The third control reads "Slashes and spuhs, 5 names".
+    - The panel lists three slashes (Downy/Hairy Woodpecker 2 reports, Northern Cardinal/Pyrrhuloxia 1, Sharp-shinned/Cooper's Hawk 1) and two spuhs (gull sp. 1, woodpecker sp. 1).
+    - Picking Downy/Hairy Woodpecker opened its page and turned on Show all forms (154 names).
+    - Downy Woodpecker's page shows the potential slash reports card, "2 reports", with one line, "Downy/Hairy Woodpecker, 2 reports". That line opens the slash's page.
+  - **Logs:** the crash buffer held 0 lines from before the first start to the end. The main log held no SnowRaven `AndroidRuntime` line and no ANR, and the app was alive at the end. Both location permissions read `granted=false`.
+  - **Observation, outside this release's change:** after a pick the page scrolls to the detail, and the title passes under the transparent status bar.
+  - **Teardown:** uninstalled, and the emulator stopped with `emu kill`.
+  - **Result:** Partial on API 36 emulator evidence, under the standing no-device decision.
+- **`DRY_RUN=1 scripts/android/attach.sh`** exited 0 and would have uploaded to `v1.0.86`.
+- **The orchestrator attached the APK** with `ANDROID_DEVICE_CHECK=partial`. The asset, re-read, is `875808558`, uploaded 18:20:10: 80,348,802 bytes, digest `a1eb5ce7...b45c4`, equal to the checked file.
+
+### TestFlight (orchestrator)
+
+- `held/testflight-upload-1086.sh --execute` validated ("VERIFY SUCCEEDED"), then uploaded ("UPLOAD SUCCEEDED") at 18:17:48.
+- **Re-read:** build `84bef597-1e5d-4113-9228-d9545656cf1b` (the upload's Delivery UUID), 1.0.86.1, uploaded 18:18:26, `VALID`, on train `f0f0106e-4837-424b-a9d1-3e21bfffa545`. All 117 builds are `VALID`.
+
+### The user's iPhone check
+
+- The request listed only this release's change: open Species Detail, the Slashes and spuhs control and its two groups, a pick opening its page, and the potential slash reports card and its line, in portrait and landscape.
+- The routine step was labeled routine: the app opens with files and keys in place, and optionally a widget still shows. No Swift file and nothing under `src-tauri/src` or `src-tauri/vendor` changed between the `v1.0.85` and `v1.0.86` tags.
+- **The user answered "All good, submit it"**, after the build read `VALID` and before the record was created.
+
+### App Store, route A (orchestrator; re-read)
+
+- **The record:** `6ac7f809-0337-450d-899f-eb4b835d5281`, created 22:18:07 on build 1.0.86.1 (the record's build reads `84bef597...`). It is `AFTER_APPROVAL`, with no phased release, and en-US localization `66ee3530-4645-4636-985c-00df0d0c3446`.
+- **What's New:** the record arrived carrying 1.0.85's 71-character sentence. It was written with the approved sentence and reads back MATCH (131 characters, equal to the committed F-Droid changelog).
+- **Listing read-back:** ALL MATCH, 21 fields. That covers the description, keywords, promotional text (137, carried over), both URLs, the What's New, copyright, release type, phased release, the build, and the name, subtitle, privacy policy URL and both categories on both app infos. The review notes are 3,985 of 4,000.
+- **Age rating, read only:** `datingAndRelationships` and `sharedLocation` are unanswered on both declarations, as at 1.0.84 and 1.0.85. Nothing was written.
+- **Screenshots:** `plan`, then `replace --execute` for iPhone 6.9, iPad 13 and iPhone Duo, each set replaced whole. `asc-screens.mjs readback` reads "ALL MATCH", 21 of 21 OK, every placement `ACTIVE`.
+- **Privacy label: not looked at.** No API reads it. The expectation is unchanged, "Data Not Collected": this release adds no request and stores nothing new.
+- **Submitted:** review submission `bb26fe8c-03fa-435c-82d0-5b24c8e89ca2`, at 22:21:54. It reads `WAITING_FOR_REVIEW`, with its one item `READY_FOR_REVIEW`.
+- **Record states:** 44 records, 1.0.86 `WAITING_FOR_REVIEW` and the other 43 `READY_FOR_SALE`. 1.0.85 stays live on `73bb1799`, and nothing rolls up.
+
+### F-Droid (three public reads, 22:23 UTC)
+
+- **The recipe:** fdroiddata reads `CurrentVersion` 1.0.85 and `CurrentVersionCode` 10000854, with 1.0.85's three entries from the bot's commit `e2e4c8e2` (09:26, before the tag). It has no 1.0.86 entry yet.
+- **The build logs:** 10000861, 10000862 and 10000864 answer 404, and so do 10000851, 10000852 and 10000854. 1.0.84's three end "Successfully built ... from bb1f7283", logged 2026-12-12.
+- **The package API:** it publishes 1.0.83, 1.0.82 and 1.0.78 (suggested 10000834).
+- **So:**
+  - 1.0.86 is included and this tag not yet built.
+  - 1.0.85 is included and this tag not yet built.
+  - 1.0.84 is included and built, not yet published.
+  - 1.0.83 stays included and this tag picked up.
+- Nothing was sent to fdroiddata: no toolchain pin or recipe build step changed. `preflight.sh` found the three per-processor changelogs at the tag.
+
+### At the closeout
+
+- No parallel ship.
+- `origin/main` is `bdc3b822`. The records commits are the orchestrator's to push, after the runs above, which have all finished.
