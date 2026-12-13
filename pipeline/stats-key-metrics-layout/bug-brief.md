@@ -28,3 +28,8 @@ The house guidance names the auto-fill `.sr-grid-auto` as the default for tile g
 ## What done looks like
 A real-engine check runs in Chromium and WebKit, in Inter and SF, from 320 to 1920px at 100% and 200% text, with 4 and 5 Key metrics tiles and 2 and 3 Totals tiles. In every row the last tile reaches the box's right edge, and no row has an empty painted cell. Life List Totals has no blank column at 1200px and up.
 The milestone badges and the other auto-fill lists measure unchanged, and Breeding Stats' labels stay inside their cells at 320px with 200% text.
+
+## Amendment (deploy sign-off, 2026-12-12)
+Two lines of the blast radius above no longer hold. Both card sets were measured wrapping 3 + 1 on the build before them, and both moved onto the same strip before the ship (`decisions.md`, D-1 and D-2):
+- **Notable outings** (line 24, "measured clean"): the user asked at the sign-off for these cards to wrap into even rows (`0dbadb9d`).
+- **Highlights & Records** (line 23, "must not change"): the orchestrator extended the fix to these cards on its own judgment, as the same class of defect (`7d2cccdd`). The user was told, but not asked beforehand. The commit message's "by the user's direction" is corrected in D-2.

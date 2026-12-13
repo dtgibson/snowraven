@@ -1074,6 +1074,23 @@ italic at 0.71875rem `--sr-text-gray`.
   the widest shipped face) reaches the next tile. Checked tile against tile, never
   only each tile against its own box: no tile's text crosses another's. The
   Family Tree headline (`.sr-ft-glance`) is the exemplar.
+- **A fixed handful of tiles or cards that must fill its box (`.sr-tile-strip`):**
+  a wrapping flex row that counts its own children (two to six) and steps each
+  tile's flex basis, so every row spans the box's full width and a narrow box
+  wraps into balanced rows with no breakpoint: four go 4, then 2 + 2, never
+  3 + 1; five go 5, then 3 + 2, then 2 + 2 + 1; six go 6, then 3 + 3, then
+  2 + 2 + 2; three go 3, then 2 + 1 with the last tile filling its row. Two
+  inputs, set where the strip is drawn: `--sr-tile-min`, the narrowest a tile
+  may be, in rem so large text counts as narrow, chosen by reading each tile's
+  contents at the narrowest phone in portrait as well as where the tiles sit;
+  and `--sr-tile-gap`, `1px` where the box's fill draws the hairlines between
+  tiles, or a real gap between cards that draw their own border or fill. Any
+  other count, or an engine without `:has()`, falls back to one tile per row,
+  which still fills. It is for a set whose size is known and small; an
+  open-ended list stays on `.sr-grid-auto`, and the milestone badges keep
+  `auto-fill`'s empty columns by decision. Statistics' Life List Totals,
+  Effort & Outings' Totals, Key metrics and Notable outings, Breeding Stats
+  and Highlights & Records are the exemplars. No new tokens.
 - **Distribution rows (a set of named bands, each with a count and a bar):** one row
   per band, always every band, in a fixed domain order that does not re-sort with the
   data. Desktop is a four-column grid `auto minmax(0, 8.5rem) minmax(0, 1fr) auto` --

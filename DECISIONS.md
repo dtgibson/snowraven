@@ -4,6 +4,99 @@ Project-level decisions, bug post-mortems, and meaningful reversals recorded her
 
 ---
 
+## Statistics' fixed sets of tiles and cards fill their rows: Life List Totals, Effort & Outings' Totals and Key metrics, Breeding Stats, Notable outings and Highlights & Records leave auto-fill and auto-fit grids for one wrapping strip that counts its own tiles and wraps into even rows; auto-fill is scoped to open-ended lists; the Notable outings cards joined at the user's sign-off and Highlights & Records on the orchestrator's own judgment; a narrow phone in portrait now fits four Key metrics tiles and breaks a value inside its tile, deferred to the next release with its fix written; and `main` went out while the iOS archive was still building -- 2026-12-12 (stats-key-metrics-layout, fix lane, v1.0.85)
+
+**Decision: shipped as 1.0.85 on every platform and submitted for App Store review.** Ids for every leg:
+- Release commit `70e869aa`, annotated tag `v1.0.85`, F-Droid recipe commit `85513f16`.
+- GitHub release `479962715`: Mac notarized, Windows, and `latest.json`.
+- The Android APK is attached with the signer unchanged; its device check is Partial on emulator evidence by the standing decision.
+- TestFlight 1.0.85 (1.0.85.1) `6be24050`, which the user checked on their iPhone and reported looks good.
+- **App Store record `73bb1799`, submitted as `78024f96`, `WAITING_FOR_REVIEW` from 2026-12-13 04:14:28 UTC.** It carries only itself, since 1.0.84 was `READY_FOR_SALE` (approved and live) when the record was made.
+- The run of record, Pipeline `49042864059` on `85513f16`, was green in all ten of its jobs on its first attempt.
+- F-Droid: 1.0.85 is included and this tag not yet built; 1.0.84 is included and built, not yet published.
+
+Published copy, each item approved by the user:
+- What's New sentence A, in the App Store field and the three F-Droid changelogs: "The stat tiles on Statistics now fill their boxes at every window size."
+- Five retaken pictures: App Store iPad 13-inch and iPhone Duo frame 2, the website's `statistics.webp` and `statistics-dark.webp`, and F-Droid tablet picture 2.
+
+No README or website feature copy changed. The run's record is `pipeline/stats-key-metrics-layout/` (the bug brief, `deployment.md`, and `decisions.md` D-1 to D-12), and every id is in `RELEASE_LEDGER.md`.
+
+**What was broken, and why.**
+- **The defect:** on Statistics in the Mac app, Effort & Outings' Key metrics tiles sat in the left part of their gray box with the rest painted empty. Four tiles took 44% of the box at the default 1100px window and 40% from 1200px.
+- **The cause:** the strip was `repeat(auto-fill, minmax(5rem, 1fr))`, which makes a track for every 5rem of width whether or not a tile sits in it. The box's fill painted the empty tracks.
+- **Same cause elsewhere:** Totals in the same card did the same, and Life List Totals left a blank seventh column from 1200px.
+- **Not engine-specific and not a regression:** the template dates from v0.1.17 (Totals from v0.5.10). It shows on a desktop because a window leaves room for more tracks than there are tiles.
+- **A different cause, found in the same sweep:** Breeding Stats' fixed three-up ran "Confirmed" into "Probable" at 320px with 200% text.
+- **The house guidance produced the layout:** `.claude/rules/ui.md` named the auto-fill `.sr-grid-auto` as the default for tile grids.
+
+**The fix** (`810dfba0`, `0dbadb9d`, `7d2cccdd`).
+- **The class:** `.sr-tile-strip` in `frontend/src/globals.css`, a wrapping flex row that counts its own children with `:has()` (up to six). It steps each tile's flex basis so every row spans the box, and a narrow box wraps into balanced rows:
+  - six go 6, then 3 + 3, then 2 + 2 + 2;
+  - five go 5, then 3 + 2, then 2 + 2 + 1;
+  - four go 4, then 2 + 2, never 3 + 1;
+  - three go 3, or 2 + 1 with the last tile filling its row.
+- **Fallback:** it needs no breakpoint. A count outside two to six, or an engine without `:has()`, falls back to one tile per row, which still fills.
+- **Two inputs, set where a strip is drawn:** `--sr-tile-min` in rem, and `--sr-tile-gap`. The gap is 1px where the box's fill draws the hairlines, and a real gap between cards.
+- **Where it is used:** six strips in `BirdingStats.tsx`, the four stat strips plus Notable outings and Highlights & Records.
+- **The guidance changed with it:** `ui.md` now scopes `.sr-grid-auto` to open-ended lists and names `.sr-tile-strip` for a fixed handful.
+- **Left on auto-fill:** the milestone badges (a recorded decision), the Frivolous Lists name columns and Calendar's months, all outside the brief's scope. All three measured unchanged.
+- **The check:** a real-engine harness, `website/tools/verify/verify-stats-tile-strips.mjs`, measures all six strips in Chromium and WebKit, in Inter and the fallback face, from 320 to 1920px at four text scales.
+  - It fails on the build before the fix.
+  - It was rehearsed with frames 300 ms late in both engines.
+  - Its budget in `run.mjs` is 1,500 s, and the `rest` shard's GitHub timeout moved from 50 to 75 minutes.
+
+**What the user decided at the deploy sign-off** (run decisions D-1). Four answers:
+- ship 1.0.85;
+- What's New sentence A;
+- replace all five pictures that draw the changed strips;
+- even out the Notable outings cards before shipping. The brief had listed them among the grids that measured clean, and QA's re-check found them going 3 + 1 at 768 to 1100px on the build before (`c7187d39`).
+
+**What the orchestrator added without asking** (D-2).
+- Highlights & Records moved onto the strip in the same pass, as the same class of defect. On `c7187d39`, four cards wrapped 3 + 1 from about an 800px window to 1160px, and one to three cards sat beside empty tracks on a wide box. The brief had listed them as rendering as intended and not to change.
+- The user was told in chat and it shipped in the build they checked. They were not asked beforehand.
+- It is recorded as an orchestrator extension, not a user request. `7d2cccdd`'s commit message credits it to the user's direction at the sign-off, which is wrong: that direction covered Notable outings only. The old grid is one line in `BirdingStats.tsx` to restore.
+
+**Accepted, and deferred** (D-3, D-4).
+- **Cards stack sooner at large text.** The card strips' minimums are rem, so at 200% text both card sets go one per row at 900 and 1200px, and three Highlights & Records cards go 2 + 1 at 1440px. Nothing clips, and the old four-across had squeezed a place name to an ellipsis. The Tester judged it acceptable.
+- **On a narrow phone in portrait, Key metrics now fits four tiles in one row and a value with a unit breaks over two lines inside its tile.**
+  - Measured at about 411 dp on the API 36 emulator. Before the fix, Key metrics wrapped 3 + 1 at 390px (bug brief, step 5).
+  - Landscape and wider windows are unaffected, and the brief's criteria hold.
+  - The user was told before their device check, with the recommendation to follow up in the next release, and then reported the TestFlight build looks good.
+  - **The fix and its place:** raise Key metrics' `--sr-tile-min` in `BirdingStats.tsx` (the strip near line 1734) from 5rem to about 6rem, so narrow phones go 2 + 2, then re-measure in the harness (ROADMAP).
+
+**The ship** (D-5 to D-9). The third release under the tag-after-green steps, green on its first run.
+- **One deviation, decided by the orchestrator:** `main` was pushed while the iOS archive was still building, where the release skill builds and validates the archive from the release commit before any push.
+  - The archive was built from the recipe commit `85513f16`, whose tree differs from the release commit only in the F-Droid recipe's three `commit:` lines.
+  - It was safe because the release commit already stamped both plists, so no commit had to follow the push.
+- **The checksum record:** the composed-frame checksum record in `pipeline/app-store-listing-polish/asc/` is right for the two retaken frames. 13 of its 21 rows still do not match their committed files, every one a frame the Family Tree retake (`c558fa1f`) changed without updating the record (D-6, ROADMAP). The App Store read-back compares the committed frames themselves and read ALL MATCH.
+- **Upload time:** Apple processed each seven-frame set in under a minute, against three to six minutes a frame measured at 1.0.61 (the release skill).
+- **Age rating:** Apple's two newer questions are still unanswered, as on the declaration approved for 1.0.84. Nothing was written, and the submission was accepted.
+- **Privacy label:** the API cannot read it, and nobody looked at it in the App Store Connect UI during this ship.
+
+**Lessons, each with what would have caught it.**
+1. **A layout default stated without its condition gets used where the condition fails.** "Use `.sr-grid-auto` for tile grids" was right for an open-ended list and wrong for a fixed handful, and the defect sat in the stat strips for most of the app's history. **Caught by:** stating each layout default's condition beside it (`ui.md` now does), and measuring a fixed set at the window widths that leave room for more tracks than tiles.
+2. **A sweep's "measured clean" covers only the counts and widths it reached.** The brief's sweep called Notable outings clean and Highlights & Records as intended. At the counts and widths QA's re-check reached, both wrapped 3 + 1. **Caught by:** sweeping each set at every count it can show (one to five cards), as QA's re-check and its probe did.
+3. **A check of where tiles sit cannot see a value breaking inside a tile.** The brief's criteria (balanced rows, no empty cell, the last tile at the edge) all held while a value broke over two lines on a phone in portrait. The Deployer saw it on the emulator, not in a harness. **Caught by:** reading each tile's contents at the narrowest shipped width, portrait and landscape, when a strip's minimum is chosen.
+
+**Convention flags weighed.**
+- **Promoted:** the backup cross-check stays a committed script that takes the backup path as an argument, and a review reuses it rather than writing its detectors again (`.claude/rules/security.md`, one sentence; the script is `pipeline/stats-key-metrics-layout/backup-crosscheck.pl`).
+- **Not promoted:** an audit row in a source comment states a property, not a count. `.claude/rules/docs-and-website.md`'s publish-the-property rule already covers comments, and its one instance (`webviewFloor.ts`) is a ROADMAP follow-up.
+- **Already in place from the build commits, and not repeated:** the `.sr-tile-strip` bullet in `ui.md`, which names the card strips and their gap.
+- **Added:** one reusable pattern in `pipeline/design-system.md`.
+
+**Decisions touched.**
+- `ui.md`'s shared layout vocabulary naming `.sr-grid-auto` as the default for tile grids: AMENDED in `810dfba0` (open-ended lists only; `.sr-tile-strip` for a fixed handful).
+- stats-badges-uniform, the milestone badges keeping auto-fill's empty columns: KEPT, measured unchanged.
+- The bug brief's lines 23 and 24: SUPERSEDED by D-1 (the user's direction) and D-2 (the orchestrator's extension), with a note in the brief.
+- "Release steps after v1.0.82": APPLIED, with one ordering deviation (D-5).
+- The standing decision that an Android device check is Partial on emulator evidence: KEPT.
+
+**Implications:**
+- A fixed set of tiles or cards takes `.sr-tile-strip`, and auto-fill is for open-ended lists. Statistics' Media card has the same class of grid in its At a glance tiles and its breeding trio, and waits (ROADMAP).
+- A strip's minimum is chosen at the narrowest phone in portrait as well as at desktop widths.
+
+---
+
 ## A setup guide on first launch replaces the Welcome screen, and location comes to Android: setup walks through the eBird backup, the Macaulay Library export, the two API keys, location, Alerts and iCloud Sync in the user's order of importance, marks two of them Needed, blocks nothing, and can be run again from the end of Settings; Android location reverses v1.0.53's branch B after a re-measurement, and the app answers the WebView's location question itself because a refusal looped until the app died; the first release push was refused over a key-shaped test value and twelve unpushed commits were re-made; every public command ran in the orchestrator's own turn; and the review notes were found over Apple's field only at submission -- 2026-12-07 (first-run-setup-flow, v1.0.84)
 
 **Decision: shipped as 1.0.84 on every platform and submitted for App Store review.** Release commit `bb1f7283`, tag `v1.0.84`, F-Droid recipe `e6444760`, release `472845566` (Mac notarized, Windows, `latest.json`), the Android APK attached (signer unchanged; Partial on emulator evidence by the standing decision), TestFlight 1.0.84 (1.0.84.1) `82ecd913`, which the user installed and passed on the eight steps asked, and **App Store record `b2a55773`, submitted as `19b9bfb4`, `WAITING_FOR_REVIEW` from 2026-12-07 21:18:37 UTC**, carrying only itself, since 1.0.83 was `READY_FOR_SALE` when the record was made. The run of record, Pipeline `47902725068` on `e6444760`, was green in every one of its ten jobs on its first attempt. F-Droid: 1.0.84 included and this tag not yet built. Published copy, each item approved by the user as shown: the privacy policy and its page (setup can ask for location; Alerts and iCloud Sync can be turned on in setup; the Android location paragraph; a new effective date), the App Store review notes, the App Store What's New ("SnowRaven now opens with a setup guide that walks you through your files, API keys, and location, and you can run it again from Settings."), the F-Droid changelogs (the alternative that names location on Android) and the first picture of the F-Droid phone and tablet sets. No README or website feature copy changed. The run's record is `pipeline/first-run-setup-flow/decisions.md`, D-01 to D-52, and every id is in `RELEASE_LEDGER.md`. **Records in that folder written before the push cite commit ids that were never pushed; D-49's table maps each to the id on `main`.**
