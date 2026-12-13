@@ -4,6 +4,82 @@ Project-level decisions, bug post-mortems, and meaningful reversals recorded her
 
 ---
 
+## Slashes and spuhs on Species Detail: a third control in the taxonomy row lists every slash and spuh in the backup and opens each, and a Potential Slash Reports card counts the slash reports that could have been the selected species, both decided by eBird's own taxonomy from a bundled record and counted toward no species; spuhs stay out of the per-species figure; six made-up rows joined the demo dataset at the user's choice, and comparing every published frame found eleven to retake where the build listed five; Map Explorer's count of every name in view was published as drawn and logged as a fix -- 2026-12-13 (spuh-and-slash-reports, v1.0.86)
+
+**Decision: shipped as 1.0.86 on every platform and submitted for App Store review.** Ids for every leg:
+- Release commit `04b45dc8`, annotated tag `v1.0.86`, F-Droid recipe commit `bdc3b822`.
+- GitHub release `480678744`: Mac notarized (submission `ea92719c`), Windows, and `latest.json`.
+- The Android APK is attached (asset `875808558`) with the signer unchanged; its device check is Partial on API 36 emulator evidence by the standing decision.
+- TestFlight 1.0.86 (1.0.86.1) `84bef597`, which the user checked on their iPhone and passed for submission.
+- **App Store record `6ac7f809`, submitted as `bb26fe8c`, `WAITING_FOR_REVIEW` from 2026-12-13 22:21:54 UTC.** It carries only itself, since 1.0.85 was approved and live on `73bb1799` when the record was made.
+- The run of record, Pipeline `49140870099` on `bdc3b822`, was green in all eleven of its jobs on its first attempt, the new `slash-spuh` shard included.
+- F-Droid: 1.0.85 and 1.0.86 are each included and this tag not yet built; 1.0.84 is included and built, not yet published.
+
+Published copy, each item approved by the user at the sign-off (run decisions D-12):
+- What's New, in the App Store field and the three F-Droid changelogs: "Species Detail now lists the slashes and spuhs in your backup, and a species' page shows the slash reports that could have been it."
+- Eleven retaken frames (sixteen files with the App Store frames' raw and composed copies), the demo download with its six made-up rows, and the capture-tool fix that let the committed tools run on the new data.
+- The website's version stamp. No README or website feature copy changed.
+
+The run's record is `pipeline/spuh-and-slash-reports/` (`strategic-brief.md`, `prd.md`, `schema.md`, `design-spec.md`, `deployment.md`, and `decisions.md` D-01 to D-12), and every id is in `RELEASE_LEDGER.md`.
+
+**What was built.** The request was the user's own: a way to see every slash and spuh report from the row beside Splits/Lumps/Renames, and on a species' page the number of slash reports that could have been it.
+- **The control:** Slashes and spuhs, third in the taxonomy row, lists every slash and spuh in the backup in two groups with each name's report count, over the whole backup as its two neighbors do. A pick turns on Show all forms (and Show escapees where the name needs it, D-03) and opens the name's page with focus on the detail region.
+- **The card:** Potential Slash Reports, on a species that one of the backup's slashes names. It counts those reports and lists each slash with its own count, following the page's county and date filters as the Sightings card does. A species no slash names shows no card, not a zero.
+- **The record:** `frontend/src/assets/ebird-slash-spuh.json`, a fourth build-time taxonomy asset, generated once from the snapshot run's keyed taxonomy response inside its revision check, which passed, so no taxonomy refresh joined the build (D-06). It fails closed, CI re-derives it without the generator, it loads lazily and stays off the entry chunk (`.claude/rules/bird-names.md`).
+- **One predicate:** Species Detail's county and date test moved into `lib/sightingsView.ts` (`inSightingsView`), so the card and the Sightings card read one definition; a golden pins the Sightings card across eighteen filter combinations.
+
+**The product decisions that hold beyond this feature.**
+- **A slash or spuh is never counted toward any species**, on any tab. The figure is "potential", read beside the species' own count, and no total moved.
+- **Spuhs stay out of the per-species figure.** eBird publishes no member list for a spuh, and inferring one from a genus or family would add the same report to dozens of species. It reverses only on the user naming a rule for which spuhs belong.
+- **Slash or spuh is eBird's category, never the name's shape.** Shape decides only for a name the record does not hold, behind the " x " hybrid guard, and countability is still asked of `isNonCountableForm` alone. A hybrid or a name eBird publishes in another category is neither (D-01).
+- **A slash's species come from the record, resolved at build time from scientific names**, never by splitting the recorded name on "/" at run time. A name the record does not hold is listed under its recorded name, marked in words, and adds to no species.
+- **A report is one row of the backup**, the unit Splits/Lumps/Renames and the all-white pigeon figure use.
+- **Two bounds** keep a hostile file from making the panel arbitrarily long: a name past 256 code units is left unclassified, and unrecognized entries stop at 256 with the omitted count said in words (D-02).
+
+**What the user decided.**
+- At the design review (D-07, D-08): the mockup as drawn, with every recommended choice, and six made-up slash and spuh rows added to the synthetic demo dataset so the published pictures show the feature, reversing the PRD's default, with the cost (every frame the rows move is retaken and held for a yes) stated then.
+- At the deploy sign-off (D-12): ship as built; the What's New as written; publish all the retaken frames and the demo download, knowing Map Explorer's tile reads 154 where the life list reads 149; and the App Store leg on a record of its own after their iPhone check.
+
+**Accepted, and deferred** (D-11, the accept-or-defer calls the user delegates on Low findings).
+- **Security L-1, fixed in the build:** a name made of slashes drew one break element per "/", so a hostile file could multiply the panel's nodes about ninefold inside the row cap. A row now asks for slash breaks only while the name holds no more slashes than a published slash can (`slashBreaksAllowed`), with a flood row. The three older sites that break after a slash have no such cap (ROADMAP).
+- **Security L-2, predates the build:** two dev-only advisories under the lint tooling, one labeled Critical by GitHub; the shipped scope audits clean. Left to the existing ROADMAP lockfile item.
+- **Five behaviours proven only by the Tester's probes** (the pre-ready phases, a replaced backup, a pick with Show all forms on, a species whose own reports are filtered out, no storage write on open): right today, deferred to component rows (ROADMAP).
+- **Smaller points:** the shipped phone control height is 34px where D-09 and the spec said 35px (a record error, corrected in the spec); a long name can break at a hyphen at 320px with 200% text, never between two letters; and the detail region takes no entrance animation on a pick, because a selection does not remount it.
+
+**The ship** (deployment.md, "The ship as run"). The fourth release under the tag-after-green steps, green on its first run, with no ordering deviation.
+- **The iOS archive was built from the recipe commit before any push**, as the runbook asks; 1.0.85's push-before-archive deviation was not repeated.
+- **The user-data cross-check ran before the first commit** with its planted control hitting every detector. Its only target hits were one unchanged line of the demo generator: SnowRaven's own public attribution string.
+- **A local records commit (`2ddffc90`) cleared the tree before `release.sh`**, whose clean-tree check counts untracked files; the held review copies of the pictures stayed in the scratchpad and out of the repository (the release skill).
+- **App Store:** the new record arrived carrying 1.0.85's What's New, which was written over and read back MATCH; the listing read back ALL MATCH and all three screenshot sets 21 of 21. Apple's two newer age-rating questions are still unanswered (read only), and nobody looked at the privacy label, which no API reads.
+
+**Lessons, each with what would have caught it.**
+1. **A build's list of the pictures a demo-data change moves is a prediction, and it missed six frames.** The schema listed the five frames that draw the new control; the rows also moved the Family Tree's footnote and Map Explorer's Species tile and a popup, which count raw names. **Caught by:** comparing every published frame with a fresh capture whenever the demo data changes, as the Deployer did (`.claude/rules/docs-and-website.md`; one sentence in CLAUDE.md).
+2. **The committed capture tools had never met a non-countable name.** They stopped on the new rows, because the escapee stub could not code the slash and spuh names, and the stop was found at the ship's capture; `capture-lib.mjs` was fixed in the release. **Caught by:** running the capture tools on changed demo data inside the build (the same rule).
+3. **A figure that counts names rather than species agrees with the life list only while the data holds no non-countable name.** Until this build the synthetic demo data held only countable species, so no picture had ever shown Map Explorer's tile counting every name in view. **Caught by:** demo data that carries each class of name the app treats differently. It now carries slashes and spuhs; it still carries no hybrid, domestic form or renamed species.
+
+**Convention flags weighed.**
+- **Promoted to `.claude/rules/testing.md`** (one bullet, three rules): a harness read that depends on a frame callback the app asked for waits one callback through the page's own `requestAnimationFrame`; a harness flag that narrows what runs refuses an unknown value; and a feature derived from the loaded backup owes component rows for its pre-ready phases and a replaced backup.
+- **Promoted to `.claude/rules/security.md` and `.claude/rules/bird-names.md`:** a render cost over user-file names is stated per drawn node where a row's nodes follow the name's text, and a `breakAfterSlash` over such a name is bounded with `slashBreaksAllowed`.
+- **Promoted to `.claude/rules/docs-and-website.md`, with one sentence in CLAUDE.md:** a demo-data change is compared against every published frame, and the capture tools run on it inside the build.
+- **Added to the release skill:** `release.sh`'s clean-tree check counts untracked files, so the run folder is committed first and held review copies moved out.
+- **Corrected:** `testing.md`'s "149-species demo dataset" is 149 in the default view and 154 names with Show all forms on.
+- **Not promoted:** the one-predicate note for Species Detail's filter is held by `sightingsView.test.ts`'s source row and named in `security.md` and PRODUCT_CONTEXT.md, so a rule would restate a guard; and "a comment that names a test file names one that exists" had one instance, fixed before the commit, which `testing.md`'s named-guard rule already covers in spirit.
+
+**Decisions touched.**
+- PRD Open Question 3's default (no demo rows): REVERSED by the user (D-08).
+- The design spec's 35px phone height and "breaks after its slashes only": CORRECTED, with an amendment note in the spec (D-11).
+- "Release steps after v1.0.82": APPLIED, with no deviation.
+- The bundled-asset trust boundary (v0.5.89): APPLIED to the new record (a generator that fails closed, an independent CI re-derivation, off the entry chunk).
+- The standing decision that an Android device check is Partial on emulator evidence: KEPT (QA-45).
+- stats-key-metrics-layout's narrow-phone Key metrics item, written for the next release: NOT TAKEN by 1.0.86 and still open (ROADMAP).
+
+**Implications:**
+- A future surface that shows slashes or spuhs reads the record and `classifyRecordedName`, counts them toward no species, and never infers a spuh's members.
+- Map Explorer's Species tile and popups disagree with every life-list total once the data holds a non-countable name; the fix counts countable species only, and the map frames are retaken when it ships (ROADMAP; idea `c70e156c`).
+- The record refreshes with the annual taxonomy run (`scripts/taxonomy-history-input/README.md`, steps 4, 8 and 9).
+
+---
+
 ## Statistics' fixed sets of tiles and cards fill their rows: Life List Totals, Effort & Outings' Totals and Key metrics, Breeding Stats, Notable outings and Highlights & Records leave auto-fill and auto-fit grids for one wrapping strip that counts its own tiles and wraps into even rows; auto-fill is scoped to open-ended lists; the Notable outings cards joined at the user's sign-off and Highlights & Records on the orchestrator's own judgment; a narrow phone in portrait now fits four Key metrics tiles and breaks a value inside its tile, deferred to the next release with its fix written; and `main` went out while the iOS archive was still building -- 2026-12-12 (stats-key-metrics-layout, fix lane, v1.0.85)
 
 **Decision: shipped as 1.0.85 on every platform and submitted for App Store review.** Ids for every leg:

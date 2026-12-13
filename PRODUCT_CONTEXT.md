@@ -37,6 +37,10 @@ An off-by-default **Alerts** section in Settings checks about hourly or about da
 
 A **Splits/Lumps/Renames** control beside Subspecies and forms lists every species in the user's eBird backup that eBird split, lumped or renamed by a word in a covered annual taxonomy update, and for the selected species a section charts what it was, what it became and which update did it, marks the user's own species, counts the user's reports under each current name (those eBird reassigned or renamed in the update and those recorded since) and under each earlier name as eBird's name for them until the update, worked out from report dates and, for a lump, from the form eBird kept, saying so where the backup cannot trace a name, all offline from a bundled record of eBird's 2019 to 2026 updates (eBird made none in 2020) that states the years it covers.
 
+### Slashes and spuhs on Species Detail
+
+A **Slashes and spuhs** control, the third beside Subspecies and forms and Splits/Lumps/Renames, lists every slash (a report naming two or more possible species) and every spuh (a report identified only to a group) in the user's eBird backup in two groups with each name's report count, and picking one opens it on the page with Show all forms turned on, while a species that one of those slashes names gets a **Potential Slash Reports** card, following the page's county and date filters, that counts the slash reports that could have been it and lists each slash with its own count, with no slash or spuh counted toward any species anywhere, slash and spuh told apart by eBird's own category from a bundled record of its taxonomy, and a name the record does not hold listed under its recorded name, marked as not in the app's taxonomy and added to no species' figure.
+
 ### Targets
 
 A **Targets** tab turns one US county the user has birded into a list that opens on its lifers, with switches that add the recorded species still missing a photo, audio or video and those with no breeding code (or no confirmed one), each with two kinds of figure kept visibly apart: eBird's percent-of-checklists frequency for this month and year-round, read from the county's bar-chart file that the user downloads from ebird.org and adds on one device (iCloud Sync carries it to their other Apple devices, and a Bar-chart files section in Settings counts the saved files and removes them all), and how many of the last 30 days eBird reported it there, with the last report's date, place (a public hotspot's name opening its eBird page) and distance from a point chosen for the session, narrowed by a Day / Week / 30 days window and a distance slider.
@@ -1560,7 +1564,7 @@ Three additions to the Species Detail tab shipped in v0.1.11.
 - New "Frequency" cell in the Sightings section of the Summary card
 - Shows `X%` (rounded) or `<1%` in `var(--sr-accent)` green with a 3px fill bar below
 - Sub-label: "of your checklists"
-- Denominator: `totalFilteredChecklists` useMemo — unique non-empty `submissionId` values across all observations that pass the active county and date-range filters (filter-aware, same logic as `speciesObs`)
+- Denominator: `totalFilteredChecklists` useMemo — unique non-empty `submissionId` values across all observations that pass the active county and date-range filters (filter-aware, same logic as `speciesObs`: both call the one predicate, `inSightingsView` in `lib/sightingsView.ts`, which the Potential Slash Reports figure also reads)
 - Numerator: `sightingsStats.total` (species checklist count)
 - Hidden when `totalFilteredChecklists` is 0 (no valid submission IDs in scope)
 

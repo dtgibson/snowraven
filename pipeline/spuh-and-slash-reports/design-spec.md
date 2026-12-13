@@ -150,6 +150,8 @@ Measured in the mockup (SF, see section 11): lowest text contrast 4.80:1 in ligh
 | Phone tier, 640px and below | The row is a column of three full-width toggles, text at the `.sr-ctl-row` floor, 35px tall, the shipped height (D-09: not raised in this build). `.sr-ssp-row` takes `min-height: 2.75rem` with `align-content: center`. Breakdown lines take 11px vertical padding. Card padding trims as the neighbor sections do. |
 | 320px at 200% text | Inside the full-width toggle the label keeps the tile's line and the chip and caret wrap to a second line (the shipped `flex-wrap`). A row's count drops under its name. A long slash name breaks after its slashes only (`breakAfterSlash`), never inside a word; the three-way slash takes three lines. The card's title wraps onto two lines. Nothing scrolls sideways and nothing is clipped. |
 
+> Amended at the closeout (decisions.md D-11): the shipped phone control height is 34px, not 35px, measured at HEAD and after this build, which did not change it; and at 320px with 200% text a long name can also break at the hyphen of a hyphenated word (never between two letters), so the three-way slash does not always take exactly three lines.
+
 Panel length: 15 rows is typical and the extreme is 2,037. The panel has no height cap and no inner scroll, as its neighbors have none; it grows the page.
 
 ## 6. Interaction Notes
