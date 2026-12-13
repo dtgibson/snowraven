@@ -208,3 +208,75 @@ Built from HEAD `85513f16` on `main`'s pushed tip. Its tree differs from the rel
 - Phase B: the iOS build under `src-tauri/target/aarch64-apple-ios/` and `src-tauri/gen/apple/Externals/arm64/release/libapp.a`, the archive `src-tauri/gen/apple/build/snowraven_iOS.xcarchive`, and the IPA with its `DistributionSummary.plist` under `src-tauri/gen/apple/build/ipa-1.0.85.1/`.
 
 The tablet emulator is shut down, with the throwaway-signed test install uninstalled; the throwaway key is deleted. Hashed before and after, the tree showed no change from the Android build.
+
+## Phase C: the Android leg, builder half (2026-12-12, 16:25 to 16:40 PST, by The Deployer)
+
+This was run after the tag. The `Pipeline` run 49042864059 was green, `v1.0.85` is on `70e869aa`, and Windows Build 49044408510 and Android Build 49044408368 were green on it. No build ran during this phase, and nothing was attached.
+
+1. **`scripts/android/preflight.sh`: exit 0.**
+   - 20 checks passed: the toolchain pins, the keystore opening, the version pair, the tag on origin at `70e869aa` carrying 1.0.85 and 1000085, and the three changelogs at the tag.
+   - Pinned to the tag's commit, it selected run 49044408368 itself. Its artifact `SnowRaven_1.0.85_android_universal_unsigned.apk` reads package `com.dtgibson.snowraven`, 1.0.85 (1000085), and is not debuggable.
+   - Its one warning, that HEAD is not the tag's commit, is expected.
+2. **The artifact:**
+   - Run 49044408368 is the Android Build for the `v1.0.85` push, `success`, with head `70e869aa78636b6436105245277a2e2983706b60`.
+   - Downloaded by run id into the session scratchpad's `ship/android/unsigned/`, as one artifact holding one APK: 80,176,407 bytes, SHA-256 `bf191bde9f1d231fbabecc7879721a1d9469ee8c878c8280a46d6c8da47e2654`. It is byte-identical to the copy preflight verified.
+3. **`scripts/android/sign.sh`, with `SNOWRAVEN_ANDROID_SIGNER_SHA256` at the recorded digest: exit 0.**
+   - The schemes are v2 and v3. The signer equals the keystore's certificate and the recorded digest `42a3576e445bda4a994793f2ffa056663113275c9805eb2f6cffdc252375996a` (`CN=SnowRaven, O=Dave Gibson`). `apksigner verify --print-certs`, run separately, prints the same digest.
+   - **The signed APK** is `SnowRaven_1.0.85_android_universal.apk` in the scratchpad's `ship/android/signed/`: 80,262,786 bytes, SHA-256 `17334a3a6d08095d8c199c6d0ed809edac5e625ea79cda694e0ddd2ff22f3ad5`.
+   - It reads versionName 1.0.85, versionCode 1000085, min SDK 26, target SDK 36, and arm64-v8a, armeabi-v7a and x86_64. It passes `zipalign -c -P 16 4`.
+   - No password was printed or passed on a command line, and no secrets folder was left.
+4. **Emulator check of those exact bytes** (the hash was re-read equal before the install):
+   - **Setup:** `sr-api36-phone` only, an API 36 Google APIs arm64 image, 1080x2400 at 420 dpi. It ran headless on port 5554, cold boot, `-gpu host`, `-no-snapshot`, with DNS at 127.0.0.1 so nothing reached the network. Every `adb` call went through a wrapper pinned to `emulator-5554`, and no device list was taken. Nothing was installed before.
+   - **WebView:** 133.0.6943.137, unchanged since the last measurement.
+   - **First start:** cold start `Status: ok`, `COLD`, 459 ms. The first draw was the setup flow's "Step 1 of 7" screen.
+   - **Seeded start:** force-stopped, then seeded as root into `/data/user/0/com.dtgibson.snowraven/data/` with the app's owner, the folder's SELinux context, and modes 0700 and 0600.
+     - The files are the synthetic demo set (`ebird-backup.csv` `4aee9701...`, 7,869 rows, 368 checklists, every submission id in the S9 range; `ml-export.csv` `f5dd5fce...`; `metadata.json` `e8f4c808...`) and `settings.json` = `{"welcomeSeen":true,"map-defaults":{"lat":40.73,"lng":-73.95,"dist":5},"theme":"light"}`. No key was entered.
+     - The cold start read `Status: ok`, `COLD`, 124 ms, and opened on Weather with the setup flow closed.
+   - **Statistics, portrait (about 411 dp wide):**
+     - Life List Totals: 2 + 2 + 2.
+     - Effort & Outings Totals: 2 in one row. Key metrics: 4 in one row. Notable outings: 4 cards stacked, one per row.
+     - Highlights & Records: 4 cards stacked, one per row.
+     - Every row reaches the box's right edge, with no empty cell.
+     - Observation, not a criterion failure: in portrait the Key metrics value "81 min" breaks over two lines inside its own tile. The brief's criteria (balanced rows, no empty cell, last tile at the right edge) hold.
+   - **Statistics, landscape (labelled sidebar):**
+     - Life List Totals: 3 + 3.
+     - Totals: 2 across the box. Key metrics: 4 across the box, "81 min" on one line. Notable outings: 2 + 2.
+     - Highlights & Records: 2 + 2.
+   - **Logs:**
+     - The crash buffer read 0 lines before and 47 after. All 47 are one `FATAL EXCEPTION` on thread `UiAutomation`, in PID 4184, which is `com.android.commands.uiautomator.Launcher`: the `uiautomator dump` this check ran. None names SnowRaven.
+     - The main log has no SnowRaven `AndroidRuntime` line and no ANR. The app, PID 4058, was alive at the end.
+   - **Location:** a status-bar location indicator appeared during the landscape captures. SnowRaven holds neither location permission (both `granted=false`, app-ops `ignore`). The location clients were uid 1000 (system) and uid 10144, `com.google.android.gms`.
+   - **Teardown:** back to portrait; uninstalled (the data folder is gone); the emulator was stopped with `emu kill`. The dump file `ui.xml` (the synthetic Weather screen) remains in the emulator's `/data/local/tmp`.
+   - **Device check: Partial on API 36 emulator evidence, under the standing decision** (the user owns no Android device).
+5. **`DRY_RUN=1 scripts/android/attach.sh`: exit 0.**
+   - Run with `ANDROID_DEVICE_CHECK=partial`, the checked SHA-256 above, and the recorded signer.
+   - Passed: signer equals the keystore's certificate, byte-identical to the checked file, 1.0.85 (1000085), the `v1.0.85` release present, and no APK asset on it yet.
+   - It would run `gh release upload v1.0.85 <the signed APK> --repo dtgibson/snowraven`.
+6. **F-Droid, three public reads:**
+   - **1.0.84: included and built, not yet published.**
+     - fdroiddata's recipe on `master` carries 10000841, 10000842 and 10000844, with `CurrentVersion` 1.0.84.
+     - Each code's build log ends "1 build succeeded" on 2026-12-12 (06:34, 06:44, 06:55 UTC).
+     - The package API publishes 1.0.83 (suggested 10000834), 1.0.82 and 1.0.78, not 1.0.84.
+   - **1.0.85: included and this tag not yet built.**
+     - The recipe has no 1.0.85 entry yet; the bot's last commit is "Update SnowRaven to 10000844" on 2026-12-08, and the tag was pushed today.
+     - All three build logs (10000851, 10000852, 10000854) return 404, and the version is not published.
+
+## Phase D: the public steps, run by the orchestrator beside the user's own answers (2026-12-12)
+
+The user's sign-off answers were: ship 1.0.85, What's New sentence A, replace all five pictures, and even out the Notable outings cards first. The two card fixes (`0dbadb9d`, `7d2cccdd`) and their re-test came before anything below.
+
+1. **Push of `main`, no tag:** `729c64a8..85513f16`, a fast-forward. The Pages deploy was green and the live site reads v1.0.85 in the pill, its label and the footer, with the retaken `statistics.webp`.
+   - Deviation, decided by the orchestrator: the push went out while the iOS archive was still building. The plists were stamped in the release commit, so no stamp commit followed and the archive needed no new commit.
+2. **Run of record:** `Pipeline` 49042864059 on `85513f16`, success in every job (Backend, Frontend, Native, and each real-engine shard, `rest` included).
+3. **Tag:** `v1.0.85`, annotated, on `70e869aa78636b6436105245277a2e2983706b60`. Windows Build 49044408510 and Android Build 49044408368 were green on it.
+4. **`zsh -lc ./release.sh`: exit 0.** Notarization accepted and stapled; the GitHub release `v1.0.85` is published with `latest.json`, the updater bundle and its signature, the universal DMG, and the Windows installer and its signature.
+   - The downloaded DMG passed `codesign --verify`, `stapler validate` and `spctl` (accepted, Notarized Developer ID). `latest.json` reads 1.0.85 with `darwin-aarch64`, `darwin-x86_64` and `windows-x86_64`.
+5. **Android APK attach:** `scripts/android/attach.sh` with `ANDROID_DEVICE_CHECK=partial` attached `SnowRaven_1.0.85_android_universal.apk` to `v1.0.85`. Asset SHA-256 `17334a3a6d08095d8c199c6d0ed809edac5e625ea79cda694e0ddd2ff22f3ad5`; signer SHA-256 `42a3576e445bda4a994793f2ffa056663113275c9805eb2f6cffdc252375996a`.
+6. **TestFlight:** `altool --validate-app` read "VERIFY SUCCEEDED with no errors", then the upload read "UPLOAD SUCCEEDED with no errors". Build 1.0.85.1 (`6be24050-91b1-4c2a-a7fa-f7b4bafa807d`) was VALID at 16:38 PST on train `e19ba58f-547f-4e5c-a4cc-1bff6344a901`.
+7. **The user's iPhone check of that exact build:** the user reported that it looks good on TestFlight. The request listed opening the app and the four Statistics sections this release touches, in portrait and landscape. Before answering, the user had been told that on a narrow phone in portrait a Key metrics value with a unit can break over two lines, with the recommendation to follow up in the next release.
+8. **App Store record, created only after that answer:** version 1.0.85, record `73bb1799-f8fc-4bc1-b9e3-19b4117a05e5`, `AFTER_APPROVAL`, no phased release, build 1.0.85.1, en-US localization `afb4efc9-da44-43dd-801f-c62bdfada341`. It is 1.0.85's own record and rolls up no earlier version.
+9. **What's New:** sentence A, 71 characters, equal to the committed F-Droid changelog; read back MATCH.
+10. **Age rating (read only):** `datingAndRelationships` and `sharedLocation` are unanswered on the new editable declaration, as they were on the declaration Apple approved for 1.0.84. Nothing was written. Apple accepted the submission below without them.
+11. **Screenshots:** the iPad 13-inch set (legacy route) and the iPhone Duo set (library route) were each replaced whole, 20:12 to 20:13 PST. `asc-screens.mjs readback` ended "read-back: ALL MATCH" over all three sets, each of its frames OK, the unchanged iPhone 6.9 set included.
+12. **Listing read-back:** ALL MATCH against `appstore/LISTING.md` and the review notes section, every compared field, the promotional text included (it carried over). The privacy nutrition label cannot be read by API and nobody looked at it in the App Store Connect UI during this ship.
+13. **Submission:** review submission `78024f96-855e-40d3-9bba-c481d0deec39`, submitted 2026-12-13T04:14:28Z; the record read `WAITING_FOR_REVIEW`.
