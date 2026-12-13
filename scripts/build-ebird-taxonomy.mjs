@@ -21,13 +21,19 @@
 //       spells it and its species code;
 //       its pure core is scripts/lib/ebirdFamiliesDerive.mjs, and it is written
 //       in BOTH modes, behind the same revision check, or not at all)
+//   - frontend/src/assets/ebird-slash-spuh.json   (spuh-and-slash-reports: every
+//       slash with its member species, every spuh, and the few other names the
+//       app's name-shape fallback would misclass; its pure core is
+//       scripts/lib/ebirdSlashSpuhDerive.mjs, and like the family asset it is
+//       written in BOTH modes, behind the same revision check, or not at all)
 //
 // THE REVISION CHECK. With VERSION unchanged, this script refuses a live
 // taxonomy whose five maps differ from the committed snapshot (codes are never
 // generated from a newer revision than the snapshot), and when they are equal it
-// writes ONLY the alpha-code and family assets, so every other asset stays
-// byte-identical (the family asset carries no date, so its bytes move only when
-// eBird changes a family, order, genus or extinct field).
+// writes ONLY the alpha-code, family and slash-and-spuh assets, so every other
+// asset stays byte-identical (the family asset carries no date, so its bytes move
+// only when eBird changes a family, order, genus or extinct field; the
+// slash-and-spuh record carries the run's date, so it moves on every run).
 // So at the annual revision, bump VERSION and CACHE_KEY FIRST; the run then
 // writes every asset together. Every code in the five maps must also fit the
 // species-code shape the app's code guards accept (codeShapeViolations in the
@@ -110,6 +116,7 @@ const SNAPSHOT_TWIN_TARGET = join(REPO, 'backend/staticdata/ebird_taxonomy.json'
 const COUNTABILITY_TARGET = join(REPO, 'frontend/src/assets/ebird-countability.json')
 const ALPHA_CODES_TARGET = join(REPO, 'frontend/src/assets/ebird-alpha-codes.json')
 const FAMILIES_TARGET = join(REPO, 'frontend/src/assets/ebird-families.json')
+const SLASH_SPUH_TARGET = join(REPO, 'frontend/src/assets/ebird-slash-spuh.json')
 
 // Plausibility floors — a truncated/partial fetch must HARD-FAIL the build, never
 // silently ship a degraded snapshot (a truncated floor blanks favicons for ALL
@@ -225,7 +232,7 @@ async function run() {
   } else {
     console.log(
       `codes-only: the live taxonomy equals the committed snapshot (version ${VERSION}), ` +
-      'so only the alpha-code and family assets are written and every other asset stays byte-identical.'
+      'so only the alpha-code, family and slash-and-spuh assets are written and every other asset stays byte-identical.'
     )
   }
   writes.push({ target: ALPHA_CODES_TARGET, json: plan.alphaCodesJson })
@@ -247,6 +254,14 @@ async function run() {
     `${fam.extinct.length} extinct species; ${gzipSync(plan.familiesJson).length} bytes gzipped`
   )
   for (const line of genusNameReport(fam, await readCommitted(FAMILIES_TARGET))) console.log(line)
+  // The slash-and-spuh record, in both modes (spuh-and-slash-reports schema 2.1).
+  writes.push({ target: SLASH_SPUH_TARGET, json: plan.slashSpuhJson })
+  const ssp = plan.slashSpuhAsset
+  console.log(
+    `  slashes and spuhs: ${ssp.slashes.length} slashes, ${ssp.spuhs.length} spuhs, ` +
+    `${ssp.neither.length} neither; ${Buffer.byteLength(plan.slashSpuhJson)} bytes, ` +
+    `${gzipSync(plan.slashSpuhJson, { level: 9 }).length} gzipped`
+  )
 
   // 7. The only write in this file. No guard runs after the first write.
   for (const { target, json } of writes) {

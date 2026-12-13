@@ -166,7 +166,10 @@ and eBird's announcement all exist; they do not always land on the same day.
    the Family Tree tab's orders, families, genera, world species counts,
    order and genus common names, and, since its version 3, each species'
    common name as eBird spells it and its species code, which the tab's Show
-   the rest of the tree draws and links with no request), or nothing: it stops on a truncated fetch, a
+   the rest of the tree draws and links with no request) and the slash-and-spuh
+   record (`frontend/src/assets/ebird-slash-spuh.json`, every slash with its
+   member species and every spuh, which Species Detail's Slashes and spuhs
+   control and its potential slash reports read), or nothing: it stops on a truncated fetch, a
    dangling `reportAs`, a species code outside the shape the app's code guards
    accept, or a failed check on the countability, four-letter-code or family
    assets. The family checks (G1 to G7 and F1 to F13 in
@@ -176,7 +179,15 @@ and eBird's announcement all exist; they do not always land on the same day.
    that is not contiguous, a family code outside the link guard's shape, a name
    out of its bounds, a species name not spelled as the snapshot spells it, a
    species code that is not the snapshot's or appears twice, or a tally that
-   does not add up. **A new order eBird
+   does not add up. The slash-and-spuh checks (S1 to S15 in
+   `scripts/lib/ebirdSlashSpuhDerive.mjs`) stop it on a slash part that names
+   no single species, a stale row in `SLASH_TREATMENTS`, a slash with too few
+   or too many members, a member that is not a species name, a name eBird
+   counts, a fold group of two kinds, a name out of its bounds, a species in
+   more slashes than the figure can draw, counts under the floors, or a record
+   over its byte budgets. A new slash that eBird writes in a shape the rule
+   cannot resolve (S1) is settled by a cited row in `SLASH_TREATMENTS`, never
+   in the record by hand. **A new order eBird
    adds, or one it retires, stops the generator (G6) until
    `ORDER_COMMON_NAMES` in that file gains or loses its row**; the wording of a
    new order's common name is the user's to approve before it is written there.
@@ -320,7 +331,15 @@ and eBird's announcement all exist; they do not always land on the same day.
    `frontend/src/lib/taxonomyHistoryAsset.ts` too: renames are most of the
    record now, and if it is close, the lever is the compact rename shape
    (schema.md 3.5 of recorded-names-in-splits-and-lumps), decided with a
-   measurement, never a raised constant on its own.
+   measurement, never a raised constant on its own. Measure the old
+   slash-and-spuh record too: its slash, spuh and `neither` counts against the
+   floors `MIN_SLASHES`, `MIN_SPUHS` and `NEITHER_MAX`, the most slashes one
+   species belongs to against `SLASHES_PER_SPECIES_MAX`, its raw and gzipped
+   bytes against `SLASH_SPUH_RAW_MAX_BYTES` and `SLASH_SPUH_GZIP_MAX_BYTES`
+   (all in `scripts/lib/ebirdSlashSpuhDerive.mjs`; 95,359 and 21,929 of
+   131,072 and 32,768 at `gzip -9` on the 2026 taxonomy, measured 2026-12-12),
+   and the named residues in `taxonomySlashSpuhAsset.test.ts` (R3's
+   unresolved slashes, R4's two lists), which a new slash can join.
 
 9. **Run every check:** the full frontend suite (`cd frontend && npx vitest
    run`, because pinned text was edited), the backend suite
@@ -329,7 +348,12 @@ and eBird's announcement all exist; they do not always land on the same day.
    and the family asset stay off the entry chunk and the countability asset
    stays small, `familiesAsset.test.ts` holds the family asset to the new
    snapshot (and to the approved order names), and
-   `cmp` on the two snapshot twins confirms they are identical. If
+   `cmp` on the two snapshot twins confirms they are identical.
+   `taxonomySlashSpuhAsset.test.ts` holds the slash-and-spuh record to the new
+   snapshot; its R10 leg re-derives every name's list and every slash's
+   members from the newest Cornell `ebird-taxonomy-v*.csv` in this folder and
+   runs only where that file is on disk, so confirm in the run's output that it
+   ran (not skipped) and record that in the run's `decisions.md`. If
    `taxonomyHistoryAsset.test.ts` goes red on a kept form that is not countable
    or does not fold to its lump's surviving species (K4), stop and bring it to
    a design decision; never exclude the form by hand.

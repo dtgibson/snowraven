@@ -3,6 +3,7 @@
 // generator's pure core and its shared invariant checker with types.
 
 import type { FamiliesAsset, FamilyPlan } from './ebirdFamiliesDerive.mjs'
+import type { SlashSpuhAsset, SlashSpuhPlan } from './ebirdSlashSpuhDerive.mjs'
 
 export interface TaxonLike {
   speciesCode?: string
@@ -86,6 +87,9 @@ export type TaxonomyRunPlan =
     /** The family asset (family-rollups-and-tree), planned in both write modes. */
     familiesAsset: FamiliesAsset
     familiesJson: string
+    /** The slash-and-spuh record (spuh-and-slash-reports), planned in both write modes. */
+    slashSpuhAsset: SlashSpuhAsset
+    slashSpuhJson: string
   }
 
 export function planTaxonomyRun(input: {
@@ -98,4 +102,6 @@ export function planTaxonomyRun(input: {
   entryCodes?: (taxon: TaxonLike) => string[]
   /** Test seam only; the CLI never passes it. */
   families?: (live: readonly TaxonLike[], bundle: SnapshotBundle) => FamilyPlan
+  /** Test seam only; the CLI never passes it. */
+  slashSpuh?: (live: readonly TaxonLike[], bundle: SnapshotBundle) => SlashSpuhPlan
 }): TaxonomyRunPlan

@@ -9538,6 +9538,104 @@ select:focus-visible {
   .sr-lin-side--after.sr-lin-side--multi .sr-lin-node:first-child::after { top: 0; }
 }
 
+/* ── Slashes and spuhs (Species Detail, spuh-and-slash-reports) ──────────────
+   The third control in the taxonomy tools row, its list panel, and the
+   Potential Slash Reports card. The toggle, tile, count, caret, panel, panel
+   head, list and row shape reuse the .sr-ssx-* and .sr-sl-row rules above
+   unchanged (row hover included: its gated rule already yields to the current
+   row, which follows it at equal specificity), so only what is new lives here.
+   No shipped rule is edited. Colors are --sr-* tokens only, both themes, no new
+   token, typeface or keyframes; the panel rides the shipped sr-ssx-pop-in and
+   the global prefers-reduced-motion block collapses it. */
+
+/* The panel head's line length: its own class, so the two neighbor heads keep
+   their full width (design-spec 2.2). */
+.sr-ssp-head { max-width: 96ch; }
+
+/* A group's label band: the group word in the StatLabel register carrying the
+   list's name, and its name count right-aligned outside that element. */
+.sr-ssp-group-label {
+  display: flex; align-items: baseline; gap: 10px;
+  padding: 8px 14px 7px;
+  background: var(--sr-surface-subtle);
+  border-top: 1px solid var(--sr-border);
+}
+.sr-ssp-group-name {
+  font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--sr-text-muted);
+}
+.sr-ssp-group-n {
+  margin-left: auto; flex-shrink: 0;
+  font-size: 0.6875rem; color: var(--sr-text-muted); font-variant-numeric: tabular-nums;
+}
+/* The list's top edge is the band's lower edge, in the band's border. */
+.sr-ssp-group-label + .sr-ssx-list { border-top-color: var(--sr-border); }
+
+/* A row's count turns accent with the name on the current row; the fill and
+   the name come from the shipped .sr-sl-row rules. */
+.sr-ssp-row[aria-current="true"] .sr-ssp-row-count { color: var(--sr-accent); }
+/* The unrecognized mark takes a full line under the name and count, closer to
+   them than the mark's shipped 6px (same specificity, later in the file). */
+.sr-ssp-mark { flex: 0 0 100%; margin-top: 1px; }
+
+/* The foot: present only when it has a line. The glyph is the row mark's, so
+   the line reads as its key; the omitted line is indented to the same text
+   edge by a spacer the width of the glyph. */
+.sr-ssp-foot {
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--sr-border);
+  font-size: 0.71875rem; color: var(--sr-text-muted); line-height: 1.5;
+}
+.sr-ssp-foot-line { display: flex; align-items: flex-start; gap: 6px; max-width: 96ch; margin: 0; }
+.sr-ssp-foot-line + .sr-ssp-foot-line { margin-top: 6px; }
+.sr-ssp-foot-glyph { width: 1em; height: 1em; margin-top: 0.22em; flex-shrink: 0; }
+.sr-ssp-foot-spacer { width: 1em; flex-shrink: 0; }
+
+/* The Potential Slash Reports card. Padding as the neighbor sections'
+   (.sr-pad-x-trim trims its sides at the phone tier). */
+.sr-psf-pad { padding: 16px 18px; }
+.sr-psf-total { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 7px; }
+/* The Sightings stat register, never the accent and never larger. */
+.sr-psf-num {
+  font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25;
+  font-variant-numeric: tabular-nums; color: var(--sr-text);
+}
+.sr-psf-unit { font-size: 0.8125rem; color: var(--sr-text-muted); }
+.sr-psf-note { margin: 4px 0 0; max-width: 62ch; font-size: 0.75rem; line-height: 1.5; color: var(--sr-text-muted); }
+.sr-psf-list {
+  list-style: none; margin: 14px 0 0; padding: 0;
+  max-width: 36rem;
+  border-top: 1px solid var(--sr-border-subtle);
+}
+.sr-psf-line {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px;
+  padding: 9px 0;
+}
+.sr-psf-line + .sr-psf-line { border-top: 1px solid var(--sr-border-subtle); }
+.sr-psf-line:last-child { padding-bottom: 0; }
+/* A long name breaks after its slashes (BirdName's <wbr>); anywhere only as
+   the last resort for a single word wider than the line. */
+.sr-psf-name { min-width: 0; overflow-wrap: anywhere; }
+.sr-psf-count {
+  margin-left: auto; flex-shrink: 0;
+  font-size: 0.78125rem; color: var(--sr-text-muted); font-variant-numeric: tabular-nums;
+}
+
+/* The selected entry's detail region is the focus target after a pick. It
+   takes the global [tabindex]:focus-visible ring and rounds it to the cards'
+   12px. SOURCE ORDER IS LOAD-BEARING only in that this sits after the global
+   ring block, which sets no radius, so nothing competes for the property. */
+.sr-sd-detail:focus-visible { border-radius: 12px; }
+
+/* Phone tier. A trailing block, like the two above, because these rules must
+   follow the base rules they refine; the established tier block sits earlier
+   in this file. The toggles keep the shipped height (decisions.md D-09). */
+@media (max-width: 640px) {
+  .sr-ssp-row { min-height: 2.75rem; align-content: center; }
+  .sr-psf-line { padding-top: 11px; padding-bottom: 11px; }
+  .sr-psf-line:last-child { padding-bottom: 0; }
+}
+
 /* ── SpeciesCombobox listbox entrance ──────────────────────────────────────────
    (improve: searchable-species-pickers)
 

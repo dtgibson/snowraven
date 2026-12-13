@@ -37,6 +37,7 @@
 
 import { gzipSync } from 'node:zlib'
 import { planFamilies } from './ebirdFamiliesDerive.mjs'
+import { planSlashSpuh } from './ebirdSlashSpuhDerive.mjs'
 
 /** Asset schema version. Any other value is a load failure in the app. */
 export const ALPHA_CODES_ASSET_VERSION = 1
@@ -468,7 +469,7 @@ export function snapshotDrift(liveMaps, committed) {
  * fixtures that carry no family fields); the CLI never passes it, which
  * `familiesGenerator.test.ts` holds as a source row.
  */
-export function planTaxonomyRun({ live, committed, version, generated, minEntries = MIN_ALPHA_CODE_ENTRIES, entryCodes, families = planFamilies }) {
+export function planTaxonomyRun({ live, committed, version, generated, minEntries = MIN_ALPHA_CODE_ENTRIES, entryCodes, families = planFamilies, slashSpuh = planSlashSpuh }) {
   const stop = (messages) => ({ mode: 'stop', messages })
 
   let mode = 'all'
@@ -505,5 +506,14 @@ export function planTaxonomyRun({ live, committed, version, generated, minEntrie
   if (violations.length > 0) return stop(violations)
   const fam = families(live, bundle)
   if (fam.violations.length > 0) return stop(fam.violations)
-  return { mode, bundle, alphaCodes, alphaCodesJson, familiesAsset: fam.asset, familiesJson: fam.json }
+  // The slash-and-spuh record (spuh-and-slash-reports, schema 2.1): planned in
+  // both write modes, from the same response, only after the revision check
+  // above has passed, and fail closed like every other target.
+  const ssp = slashSpuh(live, bundle)
+  if (ssp.violations.length > 0) return stop(ssp.violations)
+  return {
+    mode, bundle, alphaCodes, alphaCodesJson,
+    familiesAsset: fam.asset, familiesJson: fam.json,
+    slashSpuhAsset: ssp.asset, slashSpuhJson: ssp.json,
+  }
 }

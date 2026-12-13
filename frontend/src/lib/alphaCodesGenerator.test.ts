@@ -89,8 +89,12 @@ const SNAPSHOT_VERSION = '2027'
 // familiesGenerator.test.ts drives with its own fixture) is the seam's
 // accepting stand-in here. The CLI never passes the seam.
 const NO_FAMILIES = () => ({ violations: [] as [], asset: { v: 3, version: SNAPSHOT_VERSION, orders: [], extinct: [], codes: [] }, json: '{}' })
+// The same for the slash-and-spuh step (spuh-and-slash-reports), which
+// taxonomySlashSpuhGenerator.test.ts drives with its own fixture: these
+// fixtures hold too few slashes and spuhs for its floors.
+const NO_SLASH_SPUH = () => ({ violations: [] as [], asset: { v: 1, version: SNAPSHOT_VERSION, generated: '2026-10-10', slashes: [], spuhs: [], neither: [] }, json: '{}' })
 const plan = (live: TaxonLike[], extra: Partial<Parameters<typeof planTaxonomyRun>[0]> = {}) =>
-  planTaxonomyRun({ live, committed: null, version: SNAPSHOT_VERSION, generated: '2026-10-10', minEntries: 1, families: NO_FAMILIES, ...extra })
+  planTaxonomyRun({ live, committed: null, version: SNAPSHOT_VERSION, generated: '2026-10-10', minEntries: 1, families: NO_FAMILIES, slashSpuh: NO_SLASH_SPUH, ...extra })
 const messages = (p: ReturnType<typeof planTaxonomyRun>) => (p.mode === 'stop' ? p.messages.join('\n') : '')
 
 // ── The American-name rule (QA-38, schema.md 5.2's pinned table) ─────────────

@@ -69,6 +69,7 @@ const ORDER = [
   'verify-family-tree.mjs',
   'verify-hotspot-reports.mjs',
   'verify-all-white-pigeon.mjs',
+  'verify-slash-spuh.mjs',
   'verify-setup-flow.mjs',
 ]
 
@@ -200,6 +201,16 @@ const BUDGET_MS = {
   // 1,500 s is four times the larger reading rounded up to 300 s, the margin
   // the other budgeted harnesses carry for a shared runner.
   'verify-stats-tile-strips.mjs': 1_500_000,
+  // Slashes and spuhs (spuh-and-slash-reports schema 12.7): the panel and the
+  // Potential Slash Reports figure at four sizes once per face the machine has,
+  // a wrap sweep of the taxonomy row at two text scales, the tree and the
+  // keyboard at two widths, the network, and a 2,037-row panel with its
+  // slash-flood twin (security L-1), in both engines. MEASURED on the dev Mac
+  // through this runner with `CI=true`, Inter served and SF both drawn: 189 s
+  // at full speed and 192 s at SR_VERIFY_SLOW_MS=300, at a one-minute load
+  // near 5, so 900 s is four times the reading rounded up to 300 s, the margin
+  // the other budgeted harnesses carry for a shared runner.
+  'verify-slash-spuh.mjs': 900_000,
 }
 const rawTimeout = Number(process.env.SR_VERIFY_TIMEOUT_MS)
 const OVERRIDE_MS = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : null
@@ -280,6 +291,10 @@ const budgetFor = unit => OVERRIDE_MS ?? unit.budgetMs ?? BUDGET_MS[unit.harness
 // THE SETUP FLOW HAS A SHARD OF ITS OWN (first-run-setup-flow schema 16), so
 // its rehearsal (`--shard=setup-flow`, SR_VERIFY_SLOW_MS=300, both faces) runs
 // it alone, and so `rest`'s bound does not move with it.
+//
+// THE SLASHES AND SPUHS HARNESS HAS A SHARD OF ITS OWN (spuh-and-slash-reports
+// schema 12.7), so adding it moves no existing job's bound, `rest`'s included,
+// and its rehearsal (`--shard=slash-spuh`) runs it alone.
 const FT = 'verify-family-tree.mjs'
 const SHARDS = [
   { name: 'family-tree-chromium-legs-1-17', units: [{ harness: FT, args: ['--engine=chromium', '--legs=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17'], budgetMs: 3_600_000 }] },
@@ -288,6 +303,7 @@ const SHARDS = [
   { name: 'family-tree-leg-18', units: [{ harness: FT, args: ['--legs=18'], budgetMs: 2_700_000 }] },
   { name: 'hotspot-reports-pigeon', units: [{ harness: 'verify-hotspot-reports.mjs' }, { harness: 'verify-all-white-pigeon.mjs' }] },
   { name: 'setup-flow', units: [{ harness: 'verify-setup-flow.mjs' }] },
+  { name: 'slash-spuh', units: [{ harness: 'verify-slash-spuh.mjs' }] },
   { name: 'rest', rest: true },
 ]
 

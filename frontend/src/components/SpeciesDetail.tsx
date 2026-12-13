@@ -30,6 +30,7 @@ import { HotspotLink } from './HotspotLink'
 import { useHotspotSet } from '../lib/useHotspotSet'
 import type { ObservationEntry, MediaType } from '../types'
 import { normalizeSpeciesName, isNonCountableForm } from '../lib/speciesUtils'
+import { inSightingsView, inViewDates, isViewFiltered, type SightingsView } from '../lib/sightingsView'
 import { SHOW_FORMS_TOGGLE_LABEL } from '../lib/countabilityCopy'
 import { SHOW_ESCAPEES_TOGGLE_LABEL } from '../lib/exoticCopy'
 import { checklistFilterSummary } from '../lib/speciesDetailCopy'
@@ -44,6 +45,9 @@ import { SubspeciesExplorerControl, SubspeciesBreakdownSection } from './species
 import { buildTaxonomyHistoryIndex, historyListEntries, lineageFor, type TaxonomyHistory } from '../lib/taxonomyHistory'
 import { loadTaxonomyHistory } from '../lib/taxonomyHistoryAsset'
 import { SplitsLumpsControl, SplitsLumpsSection } from './speciesDetail/SplitsLumps'
+import { buildSlashSpuhIndex, orderSlashSpuh, potentialFigure, slashSpuhTableFor } from '../lib/taxonomySlashSpuh'
+import { loadSlashSpuh, type SlashSpuhRecord } from '../lib/taxonomySlashSpuhAsset'
+import { SlashSpuhControl, PotentialSlashFigure } from './speciesDetail/SlashSpuh'
 import { SnowMap } from './SnowMap'
 import { SightingsMap } from './SightingsMap'
 import { buildSightingMarkers } from '../lib/sightingMarkers'
@@ -436,7 +440,15 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
     return [...set].sort()
   }, [phase])
 
-  const hasLocationFilter = countyFilter !== null || !!dateRange.from || !!dateRange.to
+  // The county and date filter as the one view every row test reads
+  // (lib/sightingsView.ts): the Sightings card, the Frequency denominator, the
+  // graph's media rows and the Potential Slash Reports figure all call the same
+  // predicate (spuh-and-slash-reports FR-27).
+  const sightingsView = useMemo(
+    (): SightingsView => ({ county: countyFilter, from: dateRange.from, to: dateRange.to }),
+    [countyFilter, dateRange.from, dateRange.to],
+  )
+  const hasLocationFilter = isViewFiltered(sightingsView)
 
   // The Weather card's whole-export read (species-detail-weather). Gated and
   // scheduled inside the hook: the presence check and the aggregate both run in
@@ -456,13 +468,8 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
 
   const speciesObs = useMemo((): ObservationEntry[] => {
     if (!hasLocationFilter) return baseSpeciesObs
-    return baseSpeciesObs.filter(o => {
-      if (countyFilter !== null && o.county !== countyFilter) return false
-      if (dateRange.from && o.date < dateRange.from) return false
-      if (dateRange.to && o.date > dateRange.to) return false
-      return true
-    })
-  }, [baseSpeciesObs, countyFilter, dateRange, hasLocationFilter])
+    return baseSpeciesObs.filter(o => inSightingsView(o, sightingsView))
+  }, [baseSpeciesObs, sightingsView, hasLocationFilter])
 
   // Full-backup count for the selected species — the "of N" denominator in the
   // location-filter strip. It does NOT depend on the date/county filter, so
@@ -574,6 +581,58 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
   // re-render once it has mounted (ui.md v1.0.17).
   const [taxToolsHost, setTaxToolsHost] = useState<HTMLDivElement | null>(null)
 
+  // ── Slashes and spuhs (spuh-and-slash-reports) ─────────────────────────
+  // The bundled slash-and-spuh record, through its one dynamic import once the
+  // tab is ready, beside the history asset's and in the same shape: memoized
+  // for the session, null on failure, and then nothing of the feature renders
+  // and no alert is raised (FR-11). It is bundled data, so a files-epoch change
+  // keeps it (schema 11.3).
+  const [slashSpuhRecord, setSlashSpuhRecord] = useState<SlashSpuhRecord | null>(null)
+  useEffect(() => {
+    if (phase.tag !== 'ready') return
+    let cancelled = false
+    loadSlashSpuh().then(r => { if (!cancelled) setSlashSpuhRecord(r) })
+    return () => { cancelled = true }
+  }, [phase.tag])
+  // The one row pass, once per (observations, record) pair: no toggle, filter
+  // or selection is in the key, so none can rerun it (NFR-04). A new load is a
+  // new array, so the old index and its row references become unreachable
+  // (FR-39, schema 6.3).
+  const slashSpuhIndex = useMemo(
+    () => (readyObservations && slashSpuhRecord
+      ? buildSlashSpuhIndex(readyObservations, slashSpuhTableFor(slashSpuhRecord))
+      : null),
+    [readyObservations, slashSpuhRecord],
+  )
+  // The list, walking the selector's own order (FR-17 by construction). Only in
+  // the merged view, where the page's keys are merged-view names (FR-12).
+  const slashSpuhList = useMemo(
+    () => (slashSpuhIndex && mergeSubspecies ? orderSlashSpuh(slashSpuhIndex, sortedSpeciesList) : null),
+    [slashSpuhIndex, sortedSpeciesList, mergeSubspecies],
+  )
+  // The figure for the selected species, through the Sightings card's own
+  // predicate (FR-27). A key no countable name sits under gets none (FR-32).
+  // Show all forms and Show escapees are not inputs.
+  const potentialSlash = useMemo(
+    () => (slashSpuhIndex && slashSpuhList && mergeSubspecies && selectedSpecies && countableKeys.has(selectedSpecies)
+      ? potentialFigure(slashSpuhIndex, selectedSpecies, sightingsView, slashSpuhList.rank)
+      : null),
+    [slashSpuhIndex, slashSpuhList, mergeSubspecies, selectedSpecies, countableKeys, sightingsView],
+  )
+  // One handler for a list pick and a breakdown link (schema 11.1). The detail
+  // region takes focus first, because a breakdown link is about to unmount
+  // under it; Show all forms goes on unconditionally (FR-22); the page's own
+  // path selects, reveal included; then the region is brought into view and
+  // focused a frame later, once the selection has committed (FR-23). Filters,
+  // Show subspecies and Show escapees are left as they were.
+  const detailRef = useRef<HTMLDivElement>(null)
+  const pickSlashSpuh = useCallback((name: string) => {
+    detailRef.current?.focus({ preventScroll: true })
+    setShowSpuh(true)
+    revealAndSelect(name)
+    requestAnimationFrame(() => jumpTo(detailRef.current, { block: 'start' }))
+  }, [revealAndSelect])
+
   // Media counts
   const mediaCounts = useMemo(
     () => computeMediaCounts(speciesObs, phase.tag === 'ready' ? phase.mediaMap : new Map<string, string>()),
@@ -609,11 +668,10 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
     return phase.mlRows.filter(r => {
       const name = mergeSubspecies ? normalizeSpeciesName(r.commonName) : r.commonName
       if (name !== selectedSpecies) return false
-      if (dateRange.from && r.date < dateRange.from) return false
-      if (dateRange.to && r.date > dateRange.to) return false
-      return true
+      // Dates only: the county filter has never narrowed the media rows.
+      return inViewDates(r.date, sightingsView)
     })
-  }, [phase, selectedSpecies, mergeSubspecies, dateRange])
+  }, [phase, selectedSpecies, mergeSubspecies, sightingsView])
 
   // Total unique checklists in scope (same filters as speciesObs) — denominator for Frequency stat
   const totalFilteredChecklists = useMemo(() => {
@@ -621,13 +679,11 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
     const ids = new Set<string>()
     for (const o of phase.observations) {
       if (!o.submissionId) continue
-      if (countyFilter !== null && o.county !== countyFilter) continue
-      if (dateRange.from && o.date < dateRange.from) continue
-      if (dateRange.to && o.date > dateRange.to) continue
+      if (!inSightingsView(o, sightingsView)) continue
       ids.add(o.submissionId)
     }
     return ids.size
-  }, [phase, countyFilter, dateRange])
+  }, [phase, sightingsView])
 
   // Map markers: one per unique lat/lng, with all sightings at that coordinate.
   // Shared with the Named Birds card map via buildSightingMarkers.
@@ -882,6 +938,16 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
                 panelHost={taxToolsHost}
               />
             )}
+            {/* Slashes and spuhs (spuh-and-slash-reports): third in the row,
+                drawn once its record has loaded; absent if it fails (FR-11). */}
+            {slashSpuhList && (
+              <SlashSpuhControl
+                list={slashSpuhList}
+                selectedSpecies={selectedSpecies}
+                onPick={pickSlashSpuh}
+                panelHost={taxToolsHost}
+              />
+            )}
           </div>
           <div ref={setTaxToolsHost} />
         </div>
@@ -973,9 +1039,11 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
         </SectionCard>
       )}
 
-      {/* Species detail — shown when a species is selected */}
+      {/* Species detail — shown when a species is selected. tabIndex -1: the
+          focus target after a Slashes and spuhs pick (spuh-and-slash-reports
+          FR-23); .sr-sd-detail only rounds its keyboard ring (globals.css). */}
       {selectedSpecies && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div ref={detailRef} tabIndex={-1} className="sr-sd-detail" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
 
           {/* Filter strip — appears above Summary card when filters active */}
           {hasLocationFilter && (() => {
@@ -1229,6 +1297,15 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
           <FirstOfYearSection rows={firstOfYear} dateRangeActive={!!dateRange.from || !!dateRange.to} />
 
           </>)}
+
+          {/* Potential Slash Reports (spuh-and-slash-reports), its own card
+              after the cards above and before Subspecies and Forms. Outside
+              the Sightings fragment, so a filter that leaves the species no
+              rows still shows its filtered line (FR-31); absent when no slash
+              in the backup names the species (FR-32). */}
+          {potentialSlash && (
+            <PotentialSlashFigure figure={potentialSlash} onOpenSlash={pickSlashSpuh} />
+          )}
 
           {/* Subspecies and Forms breakdown, immediately after the Sightings/
               Media row and before Graph Options (FR-18; full width because

@@ -277,6 +277,52 @@ describe('entry-chunk exclusion (NFR-03 / QA-30)', () => {
     expect(all.filter(importsDerive).sort()).toEqual(['lib/taxonomyHistoryAsset.test.ts', 'lib/taxonomyHistoryGenerator.test.ts'])
   })
 
+  // ── Slashes and spuhs (spuh-and-slash-reports NFR-05, schema.md 5). The
+  // record is reached only through its loader's import(), so it is off the
+  // entry graph and off Species Detail's static graph; the derivation, copy and
+  // components ride Species Detail's own chunk, never the entry chunk.
+  const SLASH_SPUH_MODULES = [
+    'lib/taxonomySlashSpuh.ts', 'lib/taxonomySlashSpuhAsset.ts', 'lib/taxonomySlashSpuhCopy.ts',
+    'lib/sightingsView.ts', 'components/speciesDetail/SlashSpuh.tsx',
+  ]
+
+  it('the slash-and-spuh record and its modules are off the entry graph, and the record off Species Detail\'s static graph', () => {
+    expect(has('assets/ebird-slash-spuh.json')).toBe(false)
+    for (const file of SLASH_SPUH_MODULES) expect(has(file), file).toBe(false)
+    const sd = closureFrom(resolve(SRC, 'components/SpeciesDetail.tsx'))
+    expect(hasIn(sd.files, 'assets/ebird-slash-spuh.json')).toBe(false)
+  })
+
+  it('and Species Detail really does reach every one of those modules, which is what makes those negatives live', () => {
+    const sd = closureFrom(resolve(SRC, 'components/SpeciesDetail.tsx'))
+    for (const file of SLASH_SPUH_MODULES) expect(hasIn(sd.files, file), file).toBe(true)
+  })
+
+  it('the record is named exactly once in source, inside import() in its loader', () => {
+    const loader = stripComments(readFileSync(resolve(SRC, 'lib/taxonomySlashSpuhAsset.ts'), 'utf8'))
+    expect(loader.match(/ebird-slash-spuh\.json/g) ?? []).toHaveLength(1)
+    expect(loader).toMatch(/import\(\s*'\.\.\/assets\/ebird-slash-spuh\.json'\s*\)/)
+    const others = readdirSync(SRC, { recursive: true, withFileTypes: true })
+      .filter(d => d.isFile() && /\.(ts|tsx)$/.test(d.name) && !/\.test\.tsx?$/.test(d.name))
+      .map(d => resolve(d.parentPath, d.name).slice(SRC.length))
+      .filter(f => f !== 'lib/taxonomySlashSpuhAsset.ts')
+    expect(others.length).toBeGreaterThan(100)
+    for (const file of others) {
+      expect(stripComments(readFileSync(resolve(SRC, file), 'utf8')).includes('ebird-slash-spuh.json'), file).toBe(false)
+    }
+  })
+
+  it('no non-test module imports the slash-and-spuh generator\'s core, and only its generator guard does', () => {
+    const importsDerive = (file: string) =>
+      /from\s+'[^']*scripts\/lib\/ebirdSlashSpuhDerive(\.mjs)?'/.test(stripComments(readFileSync(resolve(SRC, file), 'utf8')))
+    const all = (readdirSync(SRC, { recursive: true, withFileTypes: true }))
+      .filter(d => d.isFile() && /\.(ts|tsx)$/.test(d.name))
+      .map(d => resolve(d.parentPath, d.name).slice(SRC.length))
+    expect(all.filter(f => !/\.test\.tsx?$/.test(f) && !f.startsWith('test/')).filter(importsDerive)).toEqual([])
+    // The CI guard over the committed record must not import it either.
+    expect(all.filter(importsDerive).sort()).toEqual(['lib/taxonomySlashSpuhGenerator.test.ts'])
+  })
+
   // ── Species code search (species-code-search NFR-01 / QA-43). Paired, per
   // this file's convention: each negative has the positive that makes it live.
   it('the alpha-code asset and its modules are off the entry graph', () => {

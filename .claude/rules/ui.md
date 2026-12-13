@@ -37,6 +37,7 @@ paths:
   - "frontend/src/lib/familyTreeLayout.ts"
   - "frontend/src/lib/familyTreeRows.ts"
   - "frontend/src/lib/allWhitePigeonCopy.ts"
+  - "frontend/src/lib/taxonomySlashSpuhCopy.ts"
 ---
 
 # SnowRaven UI construction conventions (colors, responsive layout, accessibility, display copy)

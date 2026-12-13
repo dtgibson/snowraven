@@ -244,10 +244,13 @@ const ML_HEADER = ['ML Catalog Number','Format','Common Name','Scientific Name',
  *                      the blocks existed, byte for byte, which is what the
  *                      test compares against.
  *   framedLocationId   the location whose checklists carry the blocks.
+ *   slashSpuh          add the SLASH_SPUH_ROWS reports (default true).
+ *                      `false` reproduces the dataset as it was before they
+ *                      existed, byte for byte.
  *
  * Returns { ebirdCsv, mlCsv, summary }.
  */
-export function buildDemoData({ weather = true, framedLocationId = FRAMED_LOCATION_ID } = {}) {
+export function buildDemoData({ weather = true, framedLocationId = FRAMED_LOCATION_ID, slashSpuh = true } = {}) {
   const framed = LOCS.find(l => l.locId === framedLocationId);
   if (!framed) throw new Error(`framedLocationId ${framedLocationId} is not a demo location`);
 
@@ -377,6 +380,10 @@ export function buildDemoData({ weather = true, framedLocationId = FRAMED_LOCATI
     }
   }
 
+  // ---- a few slash and spuh reports (spuh-and-slash-reports, D-08) ----
+  // Before the weather pass, so a checklist's rows still share one comment.
+  if (slashSpuh) insertSlashSpuhRows(ebirdRows);
+
   // ---- weather blocks at the framed location (hotspot-reports, schema 14) ----
   // A post-pass over finished rows, drawing nothing from `rnd`: every other
   // cell, every Submission ID and every ML row is what it was without it.
@@ -428,13 +435,88 @@ export function buildDemoData({ weather = true, framedLocationId = FRAMED_LOCATI
     mlCsv,
     summary: {
       ebirdRows: ebirdRows.length,
-      species: new Set(ebirdRows.map(r => r[1])).size,
+      // Species only: the slash and spuh names count toward no species.
+      species: new Set(ebirdRows.map(r => r[1]).filter(n => !SLASH_SPUH_NAMES.has(n))).size,
+      slashSpuhReports: ebirdRows.filter(r => SLASH_SPUH_NAMES.has(r[1])).length,
       checklists: new Set(ebirdRows.map(r => r[0])).size,
       mlRows: mlRows.length,
       weatherBlocks,
       framedLocation: framed.name,
     },
   };
+}
+
+// ---- the slash and spuh post-pass (spuh-and-slash-reports, decision D-08) ----
+//
+// WHAT IT WRITES. One report per entry below, each on a checklist the dataset
+// already holds, so no checklist, place, date or species is added: the rows
+// are slashes and spuhs, which count toward no species. Names are eBird's
+// public taxonomy names (each one is in frontend/src/assets/ebird-slash-spuh.json),
+// counts are made up, and the scientific names follow eBird's slash form.
+// "Northern Cardinal/Pyrrhuloxia" is there because the App Store's iPhone and
+// iPhone Duo Species Detail frames show Northern Cardinal, and it is the one
+// slash eBird has that names it; the website and iPad frames show Wood
+// Thrush, which no eBird slash names.
+//
+// WHERE. Every row is at SLASH_SPUH_LOCATION, the place with the fewest
+// observations: Map Explorer's list of places sorts by observations and draws
+// a per-place count, so one place, and the one already last, is the fewest
+// published figures the rows can move, with no place changing its position.
+// It is not the framed location, so Hotspot Reports and its weather blocks see
+// exactly the checklists they did. Entry `near` names a species the checklist
+// must already hold, and `pick` which such checklist at that place, counted in
+// date order (then Submission ID); two entries never share a checklist. Each
+// row copies its checklist's own fields (place, date, time, effort, checklist
+// comment) from that checklist's first row and goes in after its last row, so
+// the first row of every checklist is unchanged.
+//
+// WHAT IT DRAWS FROM. Nothing random: every value is written here, so adding
+// or removing the pass moves no other cell, and `slashSpuh: false` gives the
+// dataset as it was before, byte for byte.
+export const SLASH_SPUH_LOCATION = 'L207471'; // Sterling Forest SP
+export const SLASH_SPUH_ROWS = Object.freeze([
+  { name: 'Downy/Hairy Woodpecker', sci: 'Dryobates pubescens/villosus', tax: 3560, count: '1', near: 'Downy Woodpecker', pick: 0 },
+  { name: 'Downy/Hairy Woodpecker', sci: 'Dryobates pubescens/villosus', tax: 3560, count: '1', near: 'Hairy Woodpecker', pick: 2 },
+  { name: 'Northern Cardinal/Pyrrhuloxia', sci: 'Cardinalis cardinalis/sinuatus', tax: 6155, count: '1', near: 'Northern Cardinal', pick: 6 },
+  { name: "Sharp-shinned/Cooper's Hawk", sci: 'Accipiter striatus/Astur cooperii', tax: 3095, count: '1', near: "Cooper's Hawk", pick: 0 },
+  { name: 'woodpecker sp.', sci: 'Picidae sp.', tax: 3600, count: '1', near: 'Hairy Woodpecker', pick: 3 },
+  { name: 'gull sp.', sci: 'Larinae sp.', tax: 2460, count: '4', near: 'Ring-billed Gull', pick: 5 },
+].map(r => Object.freeze(r)));
+const SLASH_SPUH_NAMES = new Set(SLASH_SPUH_ROWS.map(r => r.name));
+
+/** Insert one row per SLASH_SPUH_ROWS entry; throws if an entry finds no
+ *  checklist, or one another entry took, so a dataset change that moves them
+ *  fails loudly rather than placing a row somewhere else. */
+function insertSlashSpuhRows(ebirdRows) {
+  const order = [];
+  const bySub = new Map();
+  for (let i = 0; i < ebirdRows.length; i++) {
+    const sub = ebirdRows[i][0];
+    if (!bySub.has(sub)) { bySub.set(sub, { first: ebirdRows[i], last: i, names: new Set() }); order.push(sub); }
+    const c = bySub.get(sub);
+    c.last = i;
+    c.names.add(ebirdRows[i][1]);
+  }
+  order.sort((a, b) => bySub.get(a).first[11].localeCompare(bySub.get(b).first[11]) || a.localeCompare(b));
+  const used = new Set();
+  const inserts = [];
+  for (const spec of SLASH_SPUH_ROWS) {
+    const fits = order.filter(sub => {
+      const c = bySub.get(sub);
+      return c.first[7] === SLASH_SPUH_LOCATION && c.names.has(spec.near);
+    });
+    const sub = fits[spec.pick];
+    if (!sub) throw new Error(`no checklist for ${spec.name} near ${spec.near} (pick ${spec.pick} of ${fits.length})`);
+    if (used.has(sub) || bySub.get(sub).names.has(spec.name)) throw new Error(`checklist ${sub} already carries a row for ${spec.name} or another entry`);
+    used.add(sub);
+    const { first, last } = bySub.get(sub);
+    const row = first.slice();
+    row[1] = spec.name; row[2] = spec.sci; row[3] = spec.tax; row[4] = spec.count;
+    row[19] = ''; row[20] = ''; row[22] = ''; // no breeding code, no species comment, no media
+    inserts.push({ at: last + 1, row });
+  }
+  inserts.sort((a, b) => b.at - a.at);
+  for (const { at, row } of inserts) ebirdRows.splice(at, 0, row);
 }
 
 // ---- the weather post-pass ----
@@ -663,5 +745,5 @@ if (isMain()) {
   }, null, 0));
   writeFileSync(join(OUT, 'map-defaults.json'), JSON.stringify({ lat: 40.73, lng: -73.95, dist: 5 }));
 
-  console.log(`eBird rows: ${summary.ebirdRows}, species: ${summary.species}, checklists: ${summary.checklists}, ML rows: ${summary.mlRows}, weather blocks: ${summary.weatherBlocks} (${summary.framedLocation})`);
+  console.log(`eBird rows: ${summary.ebirdRows}, species: ${summary.species}, slash and spuh reports: ${summary.slashSpuhReports}, checklists: ${summary.checklists}, ML rows: ${summary.mlRows}, weather blocks: ${summary.weatherBlocks} (${summary.framedLocation})`);
 }

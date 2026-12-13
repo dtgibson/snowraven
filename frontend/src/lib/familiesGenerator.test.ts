@@ -240,6 +240,10 @@ describe('the generator fails closed (QA-03)', () => {
     const run = planTaxonomyRun({
       live, committed: null, version: VERSION, generated: '2026-11-21', minEntries: 1,
       families: (l, bundle) => planFamilies(l, bundle, OPTIONS),
+      // This fixture holds no slashes or spuhs, so the slash-and-spuh step
+      // (spuh-and-slash-reports; taxonomySlashSpuhGenerator.test.ts drives it)
+      // takes its accepting stand-in here, as alphaCodesGenerator.test.ts does.
+      slashSpuh: () => ({ violations: [], asset: { v: 1, version: VERSION, generated: '2026-11-21', slashes: [], spuhs: [], neither: [] }, json: '{}' }),
     })
     expect(run.mode === 'stop' ? run.messages : []).toEqual([])
     expect(run.mode).toBe('all')

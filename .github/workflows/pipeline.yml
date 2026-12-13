@@ -123,6 +123,7 @@ jobs:
   #   family-tree-leg-18              2,700 s + 600 s = 55 min
   #   hotspot-reports-pigeon          1,800 s + 480 s + 600 s = 48 min, 50
   #   setup-flow                      2,100 s + 600 s = 45 min
+  #   slash-spuh                      900 s + 600 s = 25 min
   #   rest                            six at 180 s, two at 600 s and one at
   #                                   1,500 s, 3,780 s, + 600 s = 73 min, 75
   # Recompute a row when a harness is added or a budget changes; the test
@@ -164,6 +165,8 @@ jobs:
             timeout: 50
           - shard: setup-flow
             timeout: 45
+          - shard: slash-spuh
+            timeout: 25
           - shard: rest
             timeout: 75
     timeout-minutes: ${{ matrix.timeout }}

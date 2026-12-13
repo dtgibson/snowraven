@@ -52,7 +52,15 @@ describe('docs/HELP.md, the First of Year bullet', () => {
     expect(bulletLines.filter(l => l.startsWith('- First of Year:'))).toHaveLength(1)
     const at = bulletLines.indexOf(BULLET)
     expect(bulletLines[at - 1]).toMatch(/^- Media: /)
-    expect(bulletLines[at + 1]).toMatch(/^- Subspecies and Forms: /)
+    // Subspecies and Forms follows, with nothing between them but the Potential
+    // slash reports bullet, whose card the page draws between the two
+    // (spuh-and-slash-reports design-spec 3, FR-40).
+    const after = bulletLines.slice(at + 1)
+    const sub = after.findIndex(l => /^- Subspecies and Forms: /.test(l))
+    expect(sub, 'Subspecies and Forms follows First of Year').toBeGreaterThanOrEqual(0)
+    const between = after.slice(0, sub)
+    expect(between.length).toBeLessThanOrEqual(1)
+    expect(between.every(l => l.startsWith('- Potential slash reports: '))).toBe(true)
     // The whole file carries it once: no stray copy elsewhere.
     expect(HELP.split('- First of Year:')).toHaveLength(2)
   })
@@ -89,11 +97,20 @@ describe('docs/HELP.md, the First of Year bullet', () => {
     const tab = code('frontend/src/components/SpeciesDetail.tsx')
     expect(tab).toMatch(/const firstOfYear = useMemo\(\(\) => computeFirstOfYear\(speciesObs\), \[speciesObs\]\)/)
     expect(tab).toMatch(/<FirstOfYearSection rows=\{firstOfYear\}/)
-    // speciesObs is the merge, then the county and the date range.
+    // speciesObs is the merge, then the county and the date range, through the
+    // one predicate the Sightings card reads (lib/sightingsView.ts, extracted
+    // by spuh-and-slash-reports schema 6.5): the memo calls it with the view
+    // built from the two filters, and the predicate holds the three comparisons.
     const memo = tab.slice(tab.indexOf('const speciesObs = useMemo('), tab.indexOf('const baseChecklistCount'))
-    expect(memo).toMatch(/countyFilter !== null && o\.county !== countyFilter/)
-    expect(memo).toMatch(/dateRange\.from && o\.date < dateRange\.from/)
-    expect(memo).toMatch(/dateRange\.to && o\.date > dateRange\.to/)
+    expect(memo).toMatch(/baseSpeciesObs\.filter\(o => inSightingsView\(o, sightingsView\)\)/)
+    const view = tab.slice(tab.indexOf('const sightingsView = useMemo('), tab.indexOf('const baseSpeciesObs = useMemo('))
+    expect(view).toMatch(/\(\{ county: countyFilter, from: dateRange\.from, to: dateRange\.to \}\)/)
+    expect(view).toMatch(/\[countyFilter, dateRange\.from, dateRange\.to\]/)
+    const predicate = code('frontend/src/lib/sightingsView.ts')
+    expect(predicate).toMatch(/view\.county !== null && o\.county !== view\.county/)
+    expect(predicate).toMatch(/return inViewDates\(o\.date, view\)/)
+    expect(predicate).toMatch(/view\.from && date < view\.from/)
+    expect(predicate).toMatch(/view\.to && date > view\.to/)
     const base = tab.slice(tab.indexOf('const baseSpeciesObs = useMemo('), tab.indexOf('const speciesObs = useMemo('))
     expect(base).toMatch(/mergeSubspecies\s*\?\s*phase\.observations\.filter\(o => normalizeSpeciesName\(o\.commonName\) === selectedSpecies\)/)
   })
