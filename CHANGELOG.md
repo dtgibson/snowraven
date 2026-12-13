@@ -2,6 +2,19 @@
 
 All notable changes to SnowRaven are documented here.
 
+## [1.0.86] - 2026-12-13
+
+### Added
+- **Slashes and spuhs on Species Detail.** The row under the species selector gains a third control, "Slashes and spuhs", beside Subspecies and forms and Splits/Lumps/Renames. It lists every slash (such as Greater/Lesser Scaup) and every spuh (such as scaup sp.) in your backup, in two groups, with how many reports you entered under each, always over the whole backup. Picking a name turns on Show all forms and opens that name's page. A name the app's eBird taxonomy does not hold is still listed, marked as not in the app's taxonomy, and is assigned to no species.
+- **Potential slash reports.** A species that one of your slashes names gets a card saying how many of those slash reports could have been it, with one line per slash that opens the slash's page. It follows the county and date filters, a slash that names three species counts for each of them, spuhs are left out, and each of these reports still counts toward no species, so no species count or total changes.
+
+### Internal
+- Which names are slashes or spuhs, and which species each slash names, comes from a new build-time record of eBird's taxonomy, `frontend/src/assets/ebird-slash-spuh.json`, written by the existing snapshot generator (`scripts/build-ebird-taxonomy.mjs`, through `scripts/lib/ebirdSlashSpuhDerive.mjs`) inside its revision check, failing closed; `taxonomySlashSpuhAsset.test.ts` re-derives it without the generator, and the annual taxonomy runbook carries it. It is loaded lazily, off the entry chunk. No third-party request, endpoint or host is added, and nothing new is stored.
+- The Sightings filter predicate moved into `frontend/src/lib/sightingsView.ts`, so the Sightings card and the new figure read one definition; `SpeciesDetailSightingsGolden.test.tsx` pins the card's output across the filter combinations.
+- A real-engine check, `website/tools/verify/verify-slash-spuh.mjs`, measures the layout at four sizes in Inter and the fallback face, the accessibility tree and keyboard, the network and a 2,037-row panel, in Chromium and WebKit, in its own `slash-spuh` shard with a 900 s budget and a 25-minute GitHub job.
+- The synthetic demo dataset gains six made-up slash and spuh reports at one place, on checklists it already holds (`SLASH_SPUH_ROWS` in `website/tools/gen-demo-data.mjs`); `buildDemoData({ slashSpuh: false })` reproduces the earlier dataset byte for byte.
+- The F-Droid changelog for this release is three identical files (`10000861.txt`, `10000862.txt`, `10000864.txt`), pinned word for word by `slashSpuhWhatsNew1086PublishedClaims.test.ts`, and the in-repo F-Droid recipe names 1.0.86.
+
 ## [1.0.85] - 2026-12-12
 
 ### Fixed
