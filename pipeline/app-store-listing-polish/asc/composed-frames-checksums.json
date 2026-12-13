@@ -27,9 +27,9 @@
     "family": "iphone-6.9",
     "position": 4,
     "file": "appstore/screenshots/iphone-6.9/05-species-detail.png",
-    "bytes": 351831,
-    "md5": "36f81370e7427c208bbde59009f2dd56",
-    "sha256": "5fd9ed014bb8e54dc3556aea5976eecc69723e9549e8b4e92def9d22ee800371"
+    "bytes": 360225,
+    "md5": "1cafa73aa08a463485102c60292d8b1a",
+    "sha256": "dce655aac080ad91d1caf23303b3a5c3f223958ba2e63daf8da1ea2b7c91f9b5"
   },
   {
     "family": "iphone-6.9",
@@ -59,9 +59,9 @@
     "family": "ipad-13",
     "position": 1,
     "file": "appstore/screenshots/ipad-13/01-map-explorer.png",
-    "bytes": 1500202,
-    "md5": "90d0e48e6b28b88a8d2e9683366d6572",
-    "sha256": "e2754d97bd93c29e1b91613a91a6289e3b69a7d20b6214af36189e6700c89567"
+    "bytes": 1501550,
+    "md5": "1dfa7e3dc00bae62e1b98e8cef2e6c72",
+    "sha256": "97bc4a196f0ad2af4c5d58eaf8c876c9a07b16a29cc7fda7c4f42ff84aafd774"
   },
   {
     "family": "ipad-13",
@@ -83,9 +83,9 @@
     "family": "ipad-13",
     "position": 4,
     "file": "appstore/screenshots/ipad-13/05-species-detail.png",
-    "bytes": 428381,
-    "md5": "aee3e7e25a51687d38b8042f2892cfc4",
-    "sha256": "b0874d6919d1d9ee8cfadfa02ab9285e9a14cac935e0e8ff2654c99892213981"
+    "bytes": 439881,
+    "md5": "fcdbba9549d9a0f607e6c51221603e0a",
+    "sha256": "257e1dfc6d11dfff1e9691a2e729907c4008b78ad607d9c9ea947a0109a605f9"
   },
   {
     "family": "ipad-13",
@@ -115,9 +115,9 @@
     "family": "iphone-duo",
     "position": 1,
     "file": "appstore/screenshots/iphone-duo/01-map-explorer.png",
-    "bytes": 934287,
-    "md5": "ddeafc967adea896f716132db7ea32f7",
-    "sha256": "d66dc7b058c2b4d7a6c6a96476e38ddb03256dbd29eb635d57621f8743ee693a"
+    "bytes": 934772,
+    "md5": "3622bc4acf82fe75b3275669df240593",
+    "sha256": "ad9d37077393e90e6c2a8e5b3b88bc87cbfaeaeb1cd558bb41a9e008a080e8ce"
   },
   {
     "family": "iphone-duo",
@@ -139,9 +139,9 @@
     "family": "iphone-duo",
     "position": 4,
     "file": "appstore/screenshots/iphone-duo/05-species-detail.png",
-    "bytes": 425464,
-    "md5": "4d26213a5620f0bb924d0c5c777e6a86",
-    "sha256": "d19b3dd8e3b4d2708aba297103e7b33e15282f595f9bd646fcf306253774d05b"
+    "bytes": 440396,
+    "md5": "b1ac8b5b2dd7bda3f910ffb9ef76200e",
+    "sha256": "99287fe8ded2be7a31813f0e381eec19bb446a33156d031054eaab63f91e8d10"
   },
   {
     "family": "iphone-duo",

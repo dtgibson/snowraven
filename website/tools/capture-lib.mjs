@@ -7,7 +7,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { demoHotspotIdsByRegion } from './gen-demo-data.mjs';
+import { demoHotspotIdsByRegion, SLASH_SPUH_ROWS } from './gen-demo-data.mjs';
 
 // Chromium flags for headless WebGL (the MapLibre maps render through
 // SwiftShader) plus hidden scrollbars so captures are clean.
@@ -343,6 +343,12 @@ export async function assertBackendServesDemoData(base, log = console.log) {
 // This lived in capture-appstore.mjs alone until v1.0.4, which is why the
 // website capture (older than the escapee feature) started showing the banner
 // the moment its shots were regenerated. One copy, both consumers.
+//
+// The demo dataset's slash and spuh reports (gen-demo-data.mjs SLASH_SPUH_ROWS,
+// spuh-and-slash-reports D-08) are left out of the stub: they count toward no
+// species, so the escapee pass never looks for them, and /taxonomy/codes, which
+// codes species, has no code for them. Every other name must still resolve.
+const STUB_SKIPS = new Set(SLASH_SPUH_ROWS.map(r => r.name));
 export async function buildProvenanceStub(base, csvUrl) {
   const csv = readFileSync(csvUrl, 'utf8');
   const lines = csv.split('\n').slice(1).filter(Boolean);
@@ -354,6 +360,7 @@ export async function buildProvenanceStub(base, csvUrl) {
     const cols = line.split(',');
     const [sub, common, sci] = cols;
     if (!sub || !sub.startsWith('S')) continue;
+    if (STUB_SKIPS.has(common)) continue;
     if (!bySub.has(sub)) bySub.set(sub, new Set());
     bySub.get(sub).add(common);
     names.set(common, sci ?? '');
