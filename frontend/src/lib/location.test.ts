@@ -81,7 +81,7 @@ describe('describeLocationError', () => {
 })
 
 // The iOS plugin path: the reject strings below are the EXACT strings the
-// installed tauri-plugin-geolocation 2.3.2 iOS Swift side emits (verified in
+// installed tauri-plugin-geolocation 2.5.0 iOS Swift side emits (verified in
 // ~/.cargo/registry .../ios/Sources/GeolocationPlugin.swift) — QA finding F5:
 // tests written against invented strings would pass while the real ones
 // misroute, so these fixtures must track the plugin source, not the mapping.

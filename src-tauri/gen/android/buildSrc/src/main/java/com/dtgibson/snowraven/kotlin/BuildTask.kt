@@ -16,11 +16,12 @@ open class BuildTask : DefaultTask() {
 
     @TaskAction
     fun assemble() {
-        // `cargo tauri` (tauri-cli 2.11.2 built from crates.io), not the generated
+        // `cargo tauri` (tauri-cli built from crates.io), not the generated
         // `npm run -- tauri`: on F-Droid's build server the npm form would depend on
         // the CLI's prebuilt .node binary and keep node_modules past the source scan
         // (android-release schema 6.0). Every machine installs the same CLI with
-        // `cargo install tauri-cli --version 2.11.2 --locked`.
+        // `cargo install tauri-cli --version <TAURI_CLI_VERSION> --locked`, the pin in
+        // scripts/android/toolchain.env.
         val executable = """cargo""";
         try {
             runTauriCli(executable)

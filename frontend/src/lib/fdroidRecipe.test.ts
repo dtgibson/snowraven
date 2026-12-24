@@ -154,15 +154,33 @@ const SUDO = ['apt-get update', 'apt-get install -y nodejs npm rustup build-esse
  * rustc launchers on PATH, so the build step needs no PATH of its own), then the
  * Tauri CLI from crates.io into the user's cargo home, where `cargo tauri` finds it.
  */
-function rustProvisioning(envSrc: string): string[] {
+function rustProvisioning(envSrc: string, cli: string): string[] {
   const env = parseShellEnv(envSrc)
   const rust = env.RUST_TOOLCHAIN
   const targets = (env.RUST_TARGETS ?? '').split(' ')
   return [
     `rustup toolchain install ${rust} --profile minimal ${targets.map(t => `--target ${t}`).join(' ')}`,
     `rustup default ${rust}`,
-    `cargo install tauri-cli --version ${env.TAURI_CLI_VERSION} --locked`,
+    `cargo install tauri-cli --version ${cli} --locked`,
   ]
+}
+
+/**
+ * The Tauri CLI a recipe entry must install. An entry builds the commit of the
+ * release it names, so it takes that release's CLI, not the working tree's.
+ * Releases through 1.0.87 were cut before the Tauri 2.13 move and build with
+ * 2.11.2; every later one takes toolchain.env's pin. So main is green between
+ * the move and the next bump, and that bump goes red until its three new
+ * entries install the new CLI.
+ */
+const LAST_RELEASE_ON_CLI_2_11 = '1.0.87'
+function cliForRelease(versionName: string, envCli: string): string {
+  const n = (v: string) => {
+    if (!/^\d+\.\d+\.\d+$/.test(v)) throw new Error(`not a release version: ${v}`)
+    const [a, b, c] = v.split('.').map(Number) as [number, number, number]
+    return a * 1_000_000 + b * 1_000 + c
+  }
+  return n(versionName) <= n(LAST_RELEASE_ON_CLI_2_11) ? '2.11.2' : envCli
 }
 
 /** Where the recipe's toolchain literals differ from toolchain.env. */
@@ -174,13 +192,14 @@ function toolchainProblems(recipeSrc: string, envSrc: string): string[] {
   }
   const rust = need('RUST_TOOLCHAIN')
   need('RUST_TARGETS') // fails closed when absent; rustProvisioning reads it
-  const cli = need('TAURI_CLI_VERSION')
+  const envCli = need('TAURI_CLI_VERSION')
   const ndk = need('NDK_VERSION')
   const problems: string[] = []
-  const expectedRust = rustProvisioning(envSrc)
   const ndkName = Object.hasOwn(NDK_RELEASE_NAME, ndk) ? NDK_RELEASE_NAME[ndk] : undefined
   if (ndkName === undefined) problems.push(`NDK_VERSION ${ndk} has no F-Droid release name in this guard`)
   for (const b of buildEntries(parseFlatYaml(recipeSrc))) {
+    const cli = cliForRelease(yamlText(b, 'versionName'), envCli)
+    const expectedRust = rustProvisioning(envSrc, cli)
     const sudo = yamlScript(b, 'sudo')
     if (JSON.stringify(sudo) !== JSON.stringify(SUDO)) {
       problems.push(`sudo differs:\n  recipe: ${JSON.stringify(sudo)}\n  expect: ${JSON.stringify(SUDO)}`)
@@ -194,7 +213,7 @@ function toolchainProblems(recipeSrc: string, envSrc: string): string[] {
     // sits on, so a stray version cannot hide behind an edited expectation.
     for (const line of [...sudo, ...prebuild]) {
       for (const [v] of line.matchAll(/\b\d+\.\d+\.\d+\b/g)) {
-        if (v !== rust && v !== cli) problems.push(`provisioning carries ${v}, which is neither RUST_TOOLCHAIN nor TAURI_CLI_VERSION`)
+        if (v !== rust && v !== cli) problems.push(`provisioning carries ${v}, which is neither RUST_TOOLCHAIN nor its release's Tauri CLI`)
       }
     }
     if (ndkName !== undefined && yamlText(b, 'ndk') !== ndkName) problems.push(`ndk is ${yamlText(b, 'ndk')}, toolchain.env pins ${ndkName}`)
@@ -389,7 +408,7 @@ describe('the build steps are the ones CI runs (QA-34)', () => {
   it('prebuild provisions Rust, builds the frontend, removes its toolchain and makes the two per-type edits; build runs the shared script', () => {
     buildEntries(recipe).forEach((e, i) => {
       expect(yamlScript(e, 'prebuild')).toEqual([
-        ...rustProvisioning(envText), ...FRONTEND_BUILD, TOOLCHAIN_REMOVAL, targetEdit(ABIS[i]!.target), CODE_EDIT,
+        ...rustProvisioning(envText, cliForRelease(yamlText(e, 'versionName'), parseShellEnv(envText).TAURI_CLI_VERSION!)), ...FRONTEND_BUILD, TOOLCHAIN_REMOVAL, targetEdit(ABIS[i]!.target), CODE_EDIT,
       ])
       expect(yamlScript(e, 'build')).toEqual(['sh scripts/android/build-apk.sh'])
     })
@@ -437,7 +456,7 @@ describe('the recipe checks reject the shapes a slip would produce', () => {
     expect(bad).not.toBe(recipeText)
     const p = toolchainProblems(bad, envText)
     expect(p.some(x => x.startsWith("prebuild's Rust provisioning differs"))).toBe(true)
-    expect(p).toContain('provisioning carries 1.95.0, which is neither RUST_TOOLCHAIN nor TAURI_CLI_VERSION')
+    expect(p).toContain('provisioning carries 1.95.0, which is neither RUST_TOOLCHAIN nor its release\'s Tauri CLI')
   })
 
   it('a provisioning step moved back into sudo is seen', () => {
@@ -447,9 +466,23 @@ describe('the recipe checks reject the shapes a slip would produce', () => {
   })
 
   it('a different tauri-cli version, a dropped Android target and a different ndk are each seen', () => {
-    expect(toolchainProblems(recipeText.replace('--version 2.11.2', '--version 2.11.3'), envText)).not.toEqual([])
+    const cliMoved = recipeText.replace(/(cargo install tauri-cli --version )\d+\.\d+\.\d+/, '$19.9.9')
+    expect(cliMoved).not.toBe(recipeText)
+    expect(toolchainProblems(cliMoved, envText)).not.toEqual([])
     expect(toolchainProblems(recipeText.replace(' --target armv7-linux-androideabi', ''), envText)).not.toEqual([])
     expect(toolchainProblems(recipeText.replace('ndk: r27c', 'ndk: r28b'), envText)).toEqual(['ndk is r28b, toolchain.env pins r27c'])
+  })
+
+  it('the release after 1.0.87 must install toolchain.env\'s Tauri CLI, and an earlier one the CLI it shipped with', () => {
+    const at = (name: string, cli: string) => recipeText
+      .replace(/versionName: \S+/g, `versionName: ${name}`)
+      .replace(/(cargo install tauri-cli --version )\S+/g, `$1${cli}`)
+    const envCli = parseShellEnv(envText).TAURI_CLI_VERSION!
+    expect(envCli).not.toBe('2.11.2')
+    expect(toolchainProblems(at('1.0.87', '2.11.2'), envText)).toEqual([])
+    expect(toolchainProblems(at('1.0.87', envCli), envText)).not.toEqual([])
+    expect(toolchainProblems(at('1.0.88', envCli), envText)).toEqual([])
+    expect(toolchainProblems(at('1.0.88', '2.11.2'), envText)).not.toEqual([])
   })
 
   it('toolchain.env moving alone is seen, and an NDK the guard cannot name fails closed', () => {

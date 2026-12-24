@@ -45,11 +45,11 @@ android {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "com.dtgibson.snowraven"
         // minSdk 26 (Android 8.0), decided by the user 2026-10-03: the locked
-        // Tauri 2.11.2 Android runtime pins jackson-databind 2.15.3, whose
+        // Tauri 2.13.1 Android runtime pins jackson-databind 2.15.3, whose
         // ExceptionUtil references java.lang.BootstrapMethodError (API 26+), so the
         // app crashes at launch on API 24 and 25 (pipeline/android-release/decisions.md).
         minSdk = 26
-        // targetSdk 36 (Android 16), read 2026-10-03: the tauri-cli 2.11.2 template
+        // targetSdk 36 (Android 16), read 2026-10-03: the tauri-cli template
         // value and the current stable level. F-Droid imposes no target level; 36 is
         // chosen for the permission, storage and edge-to-edge behavior it brings, and
         // is re-read at the next major Android release.

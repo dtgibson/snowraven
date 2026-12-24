@@ -22,13 +22,15 @@
 // reads as `*` and the query is dropped, because the plugin admits any query.
 // A URL the reader cannot pin to one fixed https host throws.
 //
-// HOW THE PLUGIN MATCHES (tauri-plugin-http 2.5.9, `src/scope.rs` and
+// HOW THE PLUGIN MATCHES (tauri-plugin-http 2.10.0, `src/scope.rs` and
 // `src/commands.rs`). Each entry is a URLPattern: the host is exact, the port is
 // the scheme's default, a `*` in the path matches anything including `/`, and
 // an empty or `/` path, query or fragment is widened to `*`. The scope is
-// checked once, on the URL the call asks for, and the redirects reqwest follows
-// after it are not checked, which is why each entry carries a path: an entry
-// that names no fixed path segment admits the whole host. This file was written
+// checked on the URL the call asks for, and on every redirect after it ONLY
+// because `plugins.http.scopeRedirects` is true in tauri.conf.json: the plugin
+// leaves that check off unless the config asks for it, so a row below pins the
+// key. Each entry still carries a path: an entry that names no fixed path
+// segment admits the whole host. This file was written
 // while CI ran Node 20, which has no URLPattern (CI follows `.nvmrc`, Node 24,
 // since security-bloat-deps-and-tests-cleanup), so it checks STRUCTURE (one fixed host, at
 // most one wildcard standing for whole segments, no dot segment or percent
@@ -413,6 +415,56 @@ describe('the http fetch permit (capabilities/default.json, http:allow-fetch)', 
 // the real tree, to read only live code, and to refuse what it must. Without
 // these, a reader that matched nothing would make the rows above vacuous: an
 // empty set of URLs is admitted by any permit.
+// Off by default in the plugin (added in 2.7.0): without the key the scope is
+// checked on the first URL only and a redirect from an admitted host is
+// followed to any host. An older plugin ignores the key, so the version is held
+// too, and an overlay is refused because it would override the shared config.
+function redirectScopeProblems(conf: string, lock: string, overlays: Record<string, string>): string[] {
+  const out: string[] = []
+  const http = (text: string): unknown => (JSON.parse(text) as { plugins?: { http?: unknown } }).plugins?.http
+  const versions = [...lock.matchAll(/\[\[package\]\]\nname = "tauri-plugin-http"\nversion = "(\d+)\.(\d+)\.(\d+)"/g)]
+  if (versions.length !== 1) out.push(`Cargo.lock holds ${versions.length} tauri-plugin-http packages, not one`)
+  for (const [, major, minor] of versions) {
+    if (Number(major) !== 2 || Number(minor) < 7) out.push(`tauri-plugin-http ${major}.${minor} is not a 2.x at 2.7 or later, the line scopeRedirects was read against`)
+  }
+  if ((http(conf) as { scopeRedirects?: unknown } | undefined)?.scopeRedirects !== true) out.push('plugins.http.scopeRedirects is not exactly true')
+  for (const [file, text] of Object.entries(overlays)) {
+    if (http(text) !== undefined) out.push(`${file} carries its own plugins.http`)
+  }
+  return out
+}
+
+describe('every redirect is held to the permit (plugins.http.scopeRedirects)', () => {
+  const conf = read('src-tauri/tauri.conf.json')
+  const lock = read('src-tauri/Cargo.lock')
+  const overlays = Object.fromEntries(readdirSync(join(ROOT, 'src-tauri'))
+    .filter(f => /^tauri\..+\.conf\.json$/.test(f))
+    .map(f => [f, read(`src-tauri/${f}`)]))
+
+  it('the key is exactly true, on a plugin that reads it, and no platform overlay replaces it', () => {
+    expect(Object.keys(overlays)).toContain('tauri.android.conf.json')
+    expect(redirectScopeProblems(conf, lock, overlays)).toEqual([])
+  })
+
+  const setKey = (value: unknown) => {
+    const c = JSON.parse(conf) as { plugins: { http?: unknown } }
+    if (value === undefined) delete c.plugins.http
+    else c.plugins.http = { scopeRedirects: value }
+    return JSON.stringify(c)
+  }
+  it.each([['absent', undefined], ['false', false], ['the text "true"', 'true'], ['1', 1]] as const)('refuses the key when it is %s', (_name, value) => {
+    expect(redirectScopeProblems(setKey(value), lock, {})).toEqual(['plugins.http.scopeRedirects is not exactly true'])
+  })
+
+  it('refuses a plugin older than 2.7, a missing plugin, and an overlay with its own http block', () => {
+    const at = (v: string) => `[[package]]\nname = "tauri-plugin-http"\nversion = "${v}"\n`
+    expect(redirectScopeProblems(conf, at('2.7.0'), {})).toEqual([])
+    expect(redirectScopeProblems(conf, at('2.5.9'), {})).toHaveLength(1)
+    expect(redirectScopeProblems(conf, '', {})).toHaveLength(1)
+    expect(redirectScopeProblems(conf, lock, { 'tauri.x.conf.json': '{"plugins":{"http":{}}}' })).toEqual(['tauri.x.conf.json carries its own plugins.http'])
+  })
+})
+
 describe('the opener and process grants are exactly the ones the page uses (security-bloat-deps-and-tests-cleanup)', () => {
   // `opener:default` also granted reveal_item_in_dir, which nothing calls and
   // which takes any path with no scope, so page script could test whether a

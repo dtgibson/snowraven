@@ -59,7 +59,7 @@ function desktopLocationError(raw: unknown): LocationError {
 
 /**
  * A failure string from tauri-plugin-geolocation on iOS, as a LocationError.
- * The installed plugin (2.3.2) iOS Swift side rejects with exactly these
+ * The installed plugin (2.5.0) iOS Swift side rejects with exactly these
  * (verified in its source):
  *   "Location services are not enabled."  — the GLOBAL Location Services
  *     switch is off; route to permission-denied so the iOS wording fires

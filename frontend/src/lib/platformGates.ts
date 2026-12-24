@@ -95,11 +95,13 @@ export function setupPlatformKind(): SetupPlatformKind {
   return 'windows';
 }
 
-// android-release security M1: on Android, wry 0.55.1 injects every Tauri
-// initialization script into EVERY frame (`addDocumentStartJavaScript(...,
-// setOf("*"))`, ignoring `for_main_frame_only`), exposes the `ipc` bridge
-// through `addJavascriptInterface`, which Android hands to every frame, and
-// stamps each message with the MAIN frame's URL, so a cross-origin iframe's
+// android-release security M1: on Android, wry (read again at 0.58.2) injects
+// every Tauri initialization script into EVERY frame
+// (`addDocumentStartJavaScript(..., setOf("*"))`, ignoring
+// `for_main_frame_only`) and hands the `ipc` bridge to every frame. Since 0.58
+// a WebView with WEB_MESSAGE_LISTENER stamps each message with the sending
+// frame's own origin; any other still goes through `addJavascriptInterface`,
+// which stamps it with the MAIN frame's URL, so there a cross-origin iframe's
 // calls pass `is_local_url` and run with the main window's capabilities (the
 // fs grants under $APPLOCALDATA, clipboard write, opener, http fetch). The
 // Macaulay Library embed is the app's only third-party frame, so on Android no

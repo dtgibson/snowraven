@@ -5,9 +5,10 @@
 //      and `openExternalUrl` reaches a spy rather than native code.
 //   2. A REPLICA of the opener plugin's window-level click listener, the script
 //      the plugin injects into every Tauri webview
-//      (tauri-plugin-opener 2.5.4, src/init-iife.js). Its logic is copied
+//      (tauri-plugin-opener 2.7.3, src/init-iife.js). Its logic is copied
 //      unchanged: skip a cancelled, non-primary, Command or Alt click; find the
-//      nearest anchor on the event path; open it when it is a new-tab link (or
+//      nearest anchor on the event path; open it when it is a new-tab link, by
+//      its own `target` or, when it has none, the page's `<base target>` (or
 //      the click carried Control or Shift) with an http, https, mailto or tel
 //      URL, read from the anchor's `href` at that moment, after cancelling the
 //      click.
@@ -49,7 +50,9 @@ export function installTauriOpener(): TauriOpener {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.altKey) return
     const anchor = e.composedPath()
       .find((n): n is HTMLAnchorElement => n instanceof Node && n.nodeName.toUpperCase() === 'A')
-    if (!anchor || !anchor.href || (anchor.target !== '_blank' && !e.ctrlKey && !e.shiftKey)) return
+    const target = anchor?.getAttribute('target')
+      ?? anchor?.ownerDocument.querySelector('base[target]')?.getAttribute('target')
+    if (!anchor || !anchor.href || (target !== '_blank' && !e.ctrlKey && !e.shiftKey)) return
     const url = new URL(anchor.href)
     if (OPENER_PROTOCOLS.every(p => url.protocol !== p)) return
     e.preventDefault()

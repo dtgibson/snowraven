@@ -59,6 +59,9 @@
     }
   },
   "plugins": {
+    "http": {
+      "scopeRedirects": true
+    },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY2MzYzM0JGQjYzMENGOApSV1Q0REdQN08yTmpCdkpLNS9GQjZFajB5ZmF1TFVTY254SExKVEU5cWhtSW1iVW4xdyswU2ZaVgo=",
       "endpoints": [

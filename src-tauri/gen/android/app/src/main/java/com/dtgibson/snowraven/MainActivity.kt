@@ -70,7 +70,7 @@ class MainActivity : TauriActivity() {
     installLocationPrompt(webView)
   }
 
-  // wry 0.55.1 sets its own WebChromeClient after this hook returns, in the same
+  // wry 0.58.2 sets its own WebChromeClient after this hook returns, in the same
   // main thread task (main_pipe.rs: setWebView, then setWebChromeClient), so the
   // posted step runs once wry's client is in place. It puts LocationPromptClient
   // in front of that client: the page's location question goes to
@@ -163,7 +163,7 @@ class MainActivity : TauriActivity() {
 
 // The app's own origin in the Android WebView. Tauri serves the app on Android
 // at http://tauri.localhost, and at https://tauri.localhost only when the
-// window sets useHttpsScheme, which tauri.conf.json does not (tauri 2.11,
+// window sets useHttpsScheme, which tauri.conf.json does not (tauri 2.13,
 // manager/mod.rs, tauri_protocol_url). A `tauri android dev` build loads the
 // dev server instead, so there the theme channel is ignored and every location
 // question is refused.
@@ -199,9 +199,10 @@ private const val REASK_WINDOW_MS = 1_000L
 // one, and WryActivity pauses the WebView with it, which the page sees as
 // hidden. Chromium drops the page's pending location request while the page is
 // hidden and asks again the moment it is visible, so an answer given to the
-// first question reaches no one. wry 0.55.1's handler answered each repeat by
-// asking Android again, which paused the page again: one refusal, or an
-// approximate grant, looped until Android killed the app. Here a repeat that
+// first question reaches no one. wry's own handler, measured at 0.55.1,
+// answered each repeat by asking Android again, which paused the page again:
+// one refusal, or an approximate grant, looped until Android killed the app.
+// Here a repeat that
 // follows an answer gets that answer, Android is asked only when no request is
 // in flight and no refusal is waiting, and an approximate grant is a grant.
 private class LocationPrompt(private val activity: Activity, private val ask: () -> Unit) {

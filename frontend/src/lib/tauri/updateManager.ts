@@ -52,7 +52,8 @@ export async function downloadAndInstall(
   // Tauri v2's macOS updater does synchronous in-place bundle replacement inside
   // downloadAndInstall — no shell script, no sleep, no `open -a`. By the time the
   // await above resolves, the new binary is already on disk at the original .app path.
-  // relaunch() spawns current_exe (which is now the new binary) then exits.
+  // relaunch() asks LaunchServices to start that bundle again (`open -n -g`, so the
+  // new copy may open behind whatever window is in front), then exits this one.
   // exit(0) would just exit without relaunching, leaving the user with no app.
   const { relaunch } = await import('@tauri-apps/plugin-process');
   await relaunch();

@@ -2,7 +2,7 @@
 //! worker loaded by URL runs under the same policy as the page.
 //!
 //! Tauri sends `app.security.csp` only with a response whose path ends in
-//! `.html` (tauri 2.11.2, `manager/mod.rs` `get_asset`), and a worker started
+//! `.html` (tauri 2.13.1, `manager/mod.rs` `get_asset`), and a worker started
 //! from a URL takes its policy from its own script response, never from the
 //! page that started it (only a `blob:` worker inherits). So MapLibre's worker
 //! and the app's three module workers ran with no policy at all. The header
