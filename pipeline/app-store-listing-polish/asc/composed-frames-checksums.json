@@ -59,9 +59,9 @@
     "family": "ipad-13",
     "position": 1,
     "file": "appstore/screenshots/ipad-13/01-map-explorer.png",
-    "bytes": 1501550,
-    "md5": "1dfa7e3dc00bae62e1b98e8cef2e6c72",
-    "sha256": "97bc4a196f0ad2af4c5d58eaf8c876c9a07b16a29cc7fda7c4f42ff84aafd774"
+    "bytes": 1501756,
+    "md5": "5ea50fe4b56d71e2186dd78e6e01fade",
+    "sha256": "ed0fdf964ad180cb43b2bd4f1d4d6c903517c0165c92a6a530234d85c5f14fd9"
   },
   {
     "family": "ipad-13",
@@ -115,9 +115,9 @@
     "family": "iphone-duo",
     "position": 1,
     "file": "appstore/screenshots/iphone-duo/01-map-explorer.png",
-    "bytes": 934772,
-    "md5": "3622bc4acf82fe75b3275669df240593",
-    "sha256": "ad9d37077393e90e6c2a8e5b3b88bc87cbfaeaeb1cd558bb41a9e008a080e8ce"
+    "bytes": 935104,
+    "md5": "cd3b1d6f03bac95eb86644afd74bc50c",
+    "sha256": "356aaee8b4125814e462f453fd89a320b187d44c7fbfa6e04601bb1730e12c36"
   },
   {
     "family": "iphone-duo",
