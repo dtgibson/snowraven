@@ -329,6 +329,8 @@ Answers, each honest against shipped behavior:
 | Gambling (real money) | No |
 | Unrestricted web access | No (there is no in-app browser; external links open in the system browser) |
 | User-generated content shared between users | No (the app displays only the user's own imported data; nothing is shared between users) |
+| Shared location | No (the app shows your position on your own map and shares it with no other user) |
+| Dating and relationships | No |
 | Made for Kids | No |
 
 ### Export compliance
