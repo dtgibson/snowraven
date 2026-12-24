@@ -4,6 +4,39 @@ Project-level decisions, bug post-mortems, and meaningful reversals recorded her
 
 ---
 
+## Map Explorer counts species the way a life list does: the Species tile, both in-view lists and both popups leave out slashes, spuhs and hybrids and fold subspecies; the tile alone also leaves out escapees, by the user's choice; a hotspot's "species recorded" and "My species" read one figure -- 2026-12-24 (map-explorer-species-count, v1.0.87)
+
+**Fix, shipped as 1.0.87 on every platform and submitted for App Store review.** Release commit `bf3233c2`, tag `v1.0.87`, GitHub release `496387794`, App Store record `7079f1f5` (submission `e9f6ccb5`, `WAITING_FOR_REVIEW`). Every id is in `RELEASE_LEDGER.md`; the run's record is `pipeline/map-explorer-species-count/`.
+
+**What was broken.** Map Explorer's Species tile and its figures for each place counted every distinct bird name, so a slash, spuh or hybrid counted as a species and two forms of one species counted twice. On the synthetic demo data the tile read 154 where the life list reads 149, and Sterling Forest SP read 121 where the rule gives 116.
+
+**The cause.** The tab held two ways of counting. Its county figures and "My species" already used the life-list rule, while the tile, the lists and the popups each counted a `Set` of raw names, so one hotspot popup could show two different numbers for the same thing. It was logged when 1.0.86's demo rows first made it visible (idea `c70e156c`).
+
+**The fix.** Each figure drops a name when `isNonCountableForm(rawName)` and folds the rest with `normalizeSpeciesName`. "Species recorded" and the Hotspots in view row now read `buildHotspotPersonalStats`, the source of "My species", instead of a second set (D-03). No request, host or stored value was added. Pins, locations, observation counts, dates and the Species filter's choices did not change.
+
+**The user's decision (D-01): escapees leave the tile only.** The tile leaves out the escapees Statistics has found, read passively from the set the tab already holds. A place's own figures keep them, so they equal "My species" in the same popup. **What would reverse it:** the user asking for place figures to leave escapees out too, which also changes the "My species" line and the hotspot coloring.
+
+**What a name that does not count shows (D-02).** Filtering to a slash keeps its pins, and the tile reads an honest 0 with one line under the filter: "No sighting here counts toward a life list." With the Filters section collapsed the line is hidden along with the filter; accepted.
+
+**Lessons, each with what would have caught it.**
+1. **Two figures on one surface that mean the same thing were computed twice, by different rules.** **Caught by:** having both read one computed value, so they cannot drift (promoted to `.claude/rules/bird-names.md`).
+2. **A line added to a pinned footer takes its height from the scrolling area beside it.** The first placement of the D-02 line cut the filter area from 60px to 3px at 320x640 with 125% text, and to 0 in two other phone configurations. `1746d95b` moved it under the filter. **Caught by:** measuring the scrolling area before and after at small phone sizes with large text, as the Tester did.
+3. **A builder that goes quiet needs a time limit, not patience.** The first security review hung for over three hours after its scan and wrote nothing; a fresh one, briefed with a timeout on every command and a 30 minute aim, finished in minutes. The release preparation also sat idle for about four hours. The release still shipped within a day of its start. **Caught by:** a timeout on every command in the brief, and a check on any builder that is well past its aim.
+4. **Two sessions share this Mac's processes as well as `main`.** The other session's Tester once stopped every Playwright browser on the Mac, not only its own. **Caught by:** stopping only processes the session started, by pid (added to the release skill's two-ships section). The rest of the ordering worked: 1.0.87 went first and 1.0.88 follows, with notices exchanged before each emulator, compile, archive and `release.sh`, and the other session holding its pushes.
+
+**Convention flags weighed.**
+- **Promoted to `.claude/rules/bird-names.md`:** the one-value rule in lesson 1.
+- **Already standing, applied:** the security review's one Low finding (D-04) was the known shape of a read over user-file names in a module outside `security.md`'s `paths`. The gap predated the fix; the read is declared with its measured cost and the two globs were added. No new rule.
+- **Not promoted:** lesson 2 is one instance, and lesson 3 is how a run is staffed, not a project convention.
+
+**Decisions touched.**
+- The user's 1.0.86 choice to publish the map pictures reading 154 (spuh-and-slash-reports D-12): SUPERSEDED. Five pictures were retaken and approved: the website's two, App Store frame 1 for iPad 13-inch and iPhone Duo, and F-Droid tablet frame 1. The other published frames that draw Map Explorer show no changed figure.
+- The escapee rule's scope (v0.5.87): EXTENDED by one named surface, the Species tile.
+- "Release steps after v1.0.82": APPLIED, with one deviation: the iOS archive was built just after the push instead of before it.
+- The standing decision that an Android device check is Partial on emulator evidence: KEPT.
+
+---
+
 ## Slashes and spuhs on Species Detail: a third control in the taxonomy row lists every slash and spuh in the backup and opens each, and a Potential Slash Reports card counts the slash reports that could have been the selected species, both decided by eBird's own taxonomy from a bundled record and counted toward no species; spuhs stay out of the per-species figure; six made-up rows joined the demo dataset at the user's choice, and comparing every published frame found eleven to retake where the build listed five; Map Explorer's count of every name in view was published as drawn and logged as a fix -- 2026-12-13 (spuh-and-slash-reports, v1.0.86)
 
 **Decision: shipped as 1.0.86 on every platform and submitted for App Store review.** Ids for every leg:
