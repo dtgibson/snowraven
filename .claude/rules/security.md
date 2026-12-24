@@ -29,6 +29,7 @@ paths:
   - "frontend/src/lib/planChartGeometry.ts"
   - "frontend/src/components/PlanChart.tsx"
   - "frontend/src/lib/firstOfYear*.ts"
+  - "frontend/src/lib/sightingsGraph*.ts"
   - "frontend/src/lib/tide*.ts"
   - "frontend/src/lib/wallClock*.ts"
   - "frontend/src/lib/transport.ts"
@@ -238,6 +239,12 @@ them: every workflow's actions are now pinned by SHA under one guard (it was
 native source for `#[tauri::command]` and `build.rs` is where an app manifest
 would bring app commands under the ACL, and the lockfile rule and the updater
 re-read apply to a change of either Cargo file.
+
+The `sightingsGraph*.ts` entry was added by fixes-and-tauri-2-13, in the change
+that gave the two chart builders a declared read over user-file dates: the
+`isWellFormedDate` skip that keeps a key without a month out of their gap fills.
+The entry goes on the module that CALLS the scan; `firstOfYear*.ts`, which holds
+it, was already gated.
 -->
 
 # SnowRaven security standing checks

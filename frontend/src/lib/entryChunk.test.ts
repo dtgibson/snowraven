@@ -389,14 +389,15 @@ describe('entry-chunk exclusion (NFR-03 / QA-30)', () => {
       expect(hasIn(section.files, forbidden), forbidden).toBe(false)
     }
     // The derivation is dependency-free (its one import is a type); the
-    // geometry reaches only the month abbreviations' module, whose own runtime
-    // imports are type-only.
+    // geometry reaches only the month abbreviations' module, whose one runtime
+    // import is the derivation (its date check).
     const derivation = closureFrom(resolve(SRC, 'lib/firstOfYear.ts'))
     expect(derivation.files.size).toBe(1)
     expect([...derivation.externals]).toEqual([])
     const geom = closureFrom(resolve(SRC, 'lib/firstOfYearChartGeometry.ts'))
-    expect(geom.files.size).toBe(2)
+    expect(geom.files.size).toBe(3)
     expect(hasIn(geom.files, 'lib/sightingsGraph.ts')).toBe(true)
+    expect(hasIn(geom.files, 'lib/firstOfYear.ts')).toBe(true)
     expect([...geom.externals]).toEqual([])
   })
 

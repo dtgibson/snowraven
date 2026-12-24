@@ -1,4 +1,9 @@
-import { describe, it, expect } from 'vitest'
+/// <reference types="node" />
+import { beforeAll, describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import ts from 'typescript'
+import { isWellFormedDate } from './firstOfYear'
 import { buildGraphData, buildMediaGraphData } from './sightingsGraph'
 import type { ObservationEntry } from '../types'
 import type { MLExportRow } from './parseMLExport'
@@ -20,6 +25,39 @@ function mlRow(date: string, format: 'Photo' | 'Audio' | 'Video'): MLExportRow {
     ageSex: '', behaviors: '', time: '', year: null, month: null, avgRating: null, numRatings: 0, checklistId: '',
   }
 }
+
+const BAD_DATES = [
+  '', '2024', '2024-06', 'garbage', '05/12/2024', '2024/05/12',
+  '2024-13-40', '2024-02-30', '2023-02-29', '2024-00-10', '2024-06-00', '2024-06-15 08:00',
+]
+const GOOD_OBS = [obs('2024-01-05', 2), obs('2025-03-20', 3)]
+const GOOD_ML = [mlRow('2024-02-10', 'Photo'), mlRow('2025-04-02', 'Audio')]
+
+// A never-ending synchronous loop cannot be stopped by a testTimeout, so the
+// shipped source runs first in a vm context with a time bound, where a hang is
+// a thrown timeout. At the top of the file, because rows in more than one describe
+// call a builder with a blank date: if this throws, vitest skips every row, so
+// a revert is a red file and never a stuck worker.
+beforeAll(() => {
+  const source = readFileSync(new URL('./sightingsGraph.ts', import.meta.url), 'utf8')
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const run = (call: string, input: Record<string, unknown>) => runInNewContext(
+    `const exports = {}; ${code}; (${call}).data.length`,
+    { ...input, require: () => ({ isWellFormedDate }) },
+    { timeout: 2000 },
+  ) as number
+  for (const bad of BAD_DATES) {
+    for (const interval of ['weekly', 'monthly', 'yearly', 'total']) {
+      const media = [...GOOD_ML, mlRow(bad, 'Photo')]
+      const label = `${JSON.stringify(bad)} ${interval}`
+      expect(run('exports.buildMediaGraphData(media, interval)', { media, interval }), label).toBeGreaterThan(1)
+      if (interval === 'total') continue
+      const input = { interval, media, good: GOOD_OBS, withBad: [...GOOD_OBS, obs(bad)] }
+      expect(run('exports.buildGraphData(withBad, [], interval)', input), label).toBeGreaterThan(1)
+      expect(run('exports.buildGraphData(good, media, interval)', input), label).toBeGreaterThan(1)
+    }
+  }
+})
 
 describe('buildGraphData', () => {
   it('returns empty when no observations', () => {
@@ -283,5 +321,41 @@ describe('buildMediaGraphData', () => {
     const rows = [mlRow('2024-05-01', 'Photo'), mlRow('2024-05-01', 'Audio')]
     const result = buildMediaGraphData(rows, 'total')
     expect(result.data).toHaveLength(0)
+  })
+})
+
+// ── Rows without a real date ─────────────────────────────────────────────────
+// A blank or year-only date made a key with no month, and the monthly gap fill
+// in either builder then never reached its end. Each row below asserts by
+// structure: the output with the bad row in equals the output with it left out.
+describe('rows without a real date are left out of both charts', () => {
+  const FORMATS = ['Photo', 'Audio', 'Video'] as const
+  for (const bad of BAD_DATES) {
+    const name = JSON.stringify(bad)
+
+    it.each(['weekly', 'monthly', 'yearly'] as const)(`buildGraphData, %s: ${name}`, interval => {
+      const clean = buildGraphData(GOOD_OBS, GOOD_ML, interval)
+      expect(clean.data.length).toBeGreaterThan(1)
+      expect(buildGraphData([obs(bad, 9), ...GOOD_OBS], GOOD_ML, interval)).toEqual(clean)
+      for (const format of FORMATS) {
+        expect(buildGraphData(GOOD_OBS, [mlRow(bad, format), ...GOOD_ML], interval)).toEqual(clean)
+      }
+      // One real period and one bad row is still one period: no chart.
+      expect(buildGraphData([GOOD_OBS[0], obs(bad)], [], interval).data).toEqual([])
+    })
+
+    it.each(['weekly', 'monthly', 'yearly', 'total'] as const)(`buildMediaGraphData, %s: ${name}`, interval => {
+      const clean = buildMediaGraphData(GOOD_ML, interval)
+      expect(clean.data.length).toBeGreaterThan(1)
+      for (const format of FORMATS) {
+        expect(buildMediaGraphData([mlRow(bad, format), ...GOOD_ML], interval)).toEqual(clean)
+      }
+      expect(buildMediaGraphData([GOOD_ML[0], mlRow(bad, 'Photo')], interval).data).toEqual([])
+    })
+  }
+
+  it('draws no chart when no row has a real date', () => {
+    expect(buildGraphData([obs(''), obs('2024')], [mlRow('garbage', 'Photo')], 'monthly').data).toEqual([])
+    expect(buildMediaGraphData([mlRow('', 'Photo'), mlRow('2024', 'Audio')], 'monthly').data).toEqual([])
   })
 })

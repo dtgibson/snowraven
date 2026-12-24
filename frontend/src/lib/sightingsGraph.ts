@@ -1,5 +1,25 @@
 import type { ObservationEntry } from '../types'
 import type { MLExportRow } from './parseMLExport'
+import { isWellFormedDate } from './firstOfYear'
+
+// A ROW WITHOUT A REAL DATE IS LEFT OUT OF BOTH CHARTS, BEFORE A KEY IS BUILT.
+// The gap fills below step from the first key to the last, and a key made from a
+// blank or partial date has no month: it parses as NaN, no comparison with it is
+// ever true, and the monthly fill never reached its end, which froze the page.
+// So both builders skip every row, sighting or media, that `isWellFormedDate`
+// refuses, at every interval. The row still counts in the tab's other figures.
+//
+// Declared scan (`.claude/rules/security.md`, whose `paths` list names this
+// file): `isWellFormedDate` reads user-file text. Its length test comes first
+// and refuses anything but ten characters in constant time, so it reads at most
+// ten characters a row whatever the cell holds, and each builder calls it once
+// per row: linear in rows, with no regex and no native search.
+//
+// Stated limit: a real date in an absurd year ("0001-01-01") passes. The fills
+// then stay bounded, by the four-digit year, at about 120,000 months or 470,000
+// weeks, but the chart is long and slow to draw, and its keys before year 1000
+// are wrong (unpadded, and in the weekly view read by `Date.UTC` as 1900 and up
+// before year 100).
 
 export type GraphInterval = 'weekly' | 'monthly' | 'yearly'
 
@@ -54,6 +74,7 @@ export function buildGraphData(
   const indivMap = new Map<string, number>()
   const checklistMap = new Map<string, number>()
   for (const o of obs) {
+    if (!isWellFormedDate(o.date)) continue
     const k = keyOf(o.date)
     indivMap.set(k, (indivMap.get(k) ?? 0) + (o.count ?? 0))
     checklistMap.set(k, (checklistMap.get(k) ?? 0) + 1)
@@ -63,7 +84,7 @@ export function buildGraphData(
   const audioMap = new Map<string, number>()
   const videoMap = new Map<string, number>()
   for (const r of mlRows) {
-    if (!r.date) continue
+    if (!isWellFormedDate(r.date)) continue
     const k = keyOf(r.date)
     if (r.format === 'Photo') photoMap.set(k, (photoMap.get(k) ?? 0) + 1)
     else if (r.format === 'Audio') audioMap.set(k, (audioMap.get(k) ?? 0) + 1)
@@ -139,7 +160,7 @@ export function buildMediaGraphData(
   const videoMap = new Map<string, number>()
 
   for (const r of mlRows) {
-    if (!r.date) continue
+    if (!isWellFormedDate(r.date)) continue
     const k = keyOf(r.date)
     if (r.format === 'Photo') photoMap.set(k, (photoMap.get(k) ?? 0) + 1)
     else if (r.format === 'Audio') audioMap.set(k, (audioMap.get(k) ?? 0) + 1)
