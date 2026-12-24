@@ -361,6 +361,22 @@ The entries below are the text as it stood in `CLAUDE.md`, split per ship and ot
   - **Privacy label: NOT LOOKED AT.** No API reads it. The expectation is unchanged, "Data Not Collected": this release adds no request and stores nothing new. A look in the UI is still owed, as at 1.0.84 to 1.0.86.
 - **The reads (GET only).** Before the ship: 44 version records, all `READY_FOR_SALE`; 117 builds, all `VALID`; no 1.0.87 record or train. At the closeout (17:48 UTC): 45 version records (1.0.87 `WAITING_FOR_REVIEW`, 44 `READY_FOR_SALE`); 118 builds, all `VALID`.
 
+### 1.0.88 SHIP (2026-12-24)
+
+**ENTRY FROM THE 1.0.88 SHIP (2026-12-24 UTC and PST): A VALID TESTFLIGHT BUILD AND NO RECORD YET. A DEFERRAL BEHIND 1.0.87, WHICH IS WAITING FOR REVIEW. 1.0.88 carries only itself (fixes-and-tauri-2-13: tabs open at their top, the Species Detail freeze, the iOS privacy manifest and the move to Tauri 2.13).**
+
+**1.0.87 is NOT yet resolved.** Its own record `7079f1f5-4ad6-47ff-aa65-1bb3f5c99b50` reads `WAITING_FOR_REVIEW` (review submission `e9f6ccb5-3de9-46ef-b6fc-36e6be66c21b`, submitted 2026-12-24 17:46:15 UTC by the 1.0.87 session). Apple allows one record in preparation or review at a time, so 1.0.88's record cannot be created until that review ends. **1.0.88 is therefore deferred behind 1.0.87, not skipped and not a rollup:** its record is created and submitted once 1.0.87 is approved and the user's iPhone check of build 1.0.88.1 has passed. The user was offered the other route in this run (withdraw 1.0.87 and let 1.0.88 carry it); if that is chosen, this entry is rewritten in that ship as a rollup of 1.0.87 into 1.0.88. This entry is completed with the record and submission ids when they exist.
+
+- **The build:** the one build on the new 1.0.88 train `37280fcb-8737-4645-9bd2-86e99eaffd57`, **1.0.88 (1.0.88.1)**, uploaded 2026-12-24 20:02 UTC (12:02 PST) by the orchestrator, `VALID`. `altool` printed Delivery UUID `0340b553-b4ee-494b-b41a-b766ad83c7f4`, which is also the id the status read prints for the build. `altool --validate-app` read "VERIFY SUCCEEDED with no errors" before the upload, twice: after the archive and again inside the upload script.
+  - **The IPA:** SHA-256 `490a3c19b4e46a0205358ea6c2d8c885c133c203a2eef27245472a23275d7e43` (16,869,961 bytes), built at the recipe commit `baea6ce9`, which differs from the release commit `2bbc32b0` only in the F-Droid recipe. The release commit stamped both plists 1.0.88 (1.0.88.1), so no stamp commit followed. The archive was built before the push, as the runbook asks.
+  - **The first archive on Tauri 2.13:** a cold build with no `swift` shim (two shims only, `xcodebuild` and `xcrun`), "BUILD SUCCEEDED". All five Swift libraries read platform iOS only; the app reads minimum iOS 16.0 and the widget 17.0, both on SDK 27.2. `verify-ipa.sh` passed every check, both privacy manifests equal to the committed ones included. Widget Swift tests: 143 run, 0 failures.
+- **The user's iPhone check of that exact build: REQUESTED, NOT YET REPORTED.** It is owed before the submission and it is the first device launch on tao 0.38.0 from crates.io, which replaced the vendored copy that carried the 1.0.31 fix and the widgets' cold-start URL (`pipeline/fixes-and-tauri-2-13/decisions.md`, D-15). The request lists a launch, a widget tap with the app closed, a tab opened from Search and from a species link after scrolling, and a rotation, with the location button and one eBird link as routine.
+- **Age rating: the two new questions are answered, No to both.** The user answered `sharedLocation` No and `datingAndRelationships` No in this run. The orchestrator wrote them at 2026-12-24 17:45 UTC on the editable app info's declaration `5ff78ff1-18f1-438c-a1ec-03556ed82594`: PATCH 200, read back equal, no other field moved. The app info is one per app, so the write was made while 1.0.87's record was in preparation, before 1.0.88 had a record of its own, and 1.0.87's submission carries the answers (Apple's deadline for both is 2027-01-12). `asc-1088.mjs age-rating-check` is run again on 1.0.88's record before its submission.
+- **What's New, approved and not yet written to App Store Connect:** "Every tab now opens at its top, and Species Detail no longer freezes when a sighting has a missing or incomplete date.", as the user approved it and equal to the three committed F-Droid changelogs.
+- **Listing read-back and screenshots: OWED on the new record.** `asc-1088.mjs readback` must end "ALL MATCH" with 21 of 21 frames, the promotional text included, before the submission. No frame is retaken: this release changes no surface a published picture draws.
+- **Privacy label: NOT LOOKED AT.** No API reads it. The expectation is unchanged, "Data Not Collected": this release adds no request and stores nothing new, and the privacy manifest it adds declares no collected data. A look in the UI is still owed, as at 1.0.84 to 1.0.87.
+- **The reads (GET only).** At 2026-12-24 21:50 UTC: 45 version records (1.0.87 `WAITING_FOR_REVIEW`, 44 `READY_FOR_SALE`); no 1.0.88 record; 119 builds, all `VALID`.
+
 ## Android (GitHub APK and F-Droid)
 
 ### The rule
@@ -685,6 +701,33 @@ The entries below are the text as it stood in `CLAUDE.md`, split per ship and ot
 - **F-Droid's pictures:** the tablet set's frame 1 was retaken for this tag (the Species total, 154 to 149). The phone set shows no changed figure and is unchanged.
 - **WebView:** 133 (133.0.6943.137), unchanged since the last measurement.
 
+### 1.0.88 SHIP (2026-12-24)
+
+**ENTRY FROM THE 1.0.88 SHIP (2026-12-24 UTC and PST): APK attached; F-Droid included and this tag not yet built, with a merge request for the moved toolchain pin owed and not yet sent.**
+- **The APK:** `SnowRaven_1.0.88_android_universal.apk` is on the v1.0.88 GitHub release (`496553862`, asset `936921602`, 81,097,297 bytes; SHA-256 `b067632c0d57f33ae812a530ab8d0af838cf649af518d086f59a8c71b56ae45f`), attached 2026-12-24 21:46:33 UTC by the orchestrator. `attach.sh` downloaded it back byte-identical, and the asset's own digest equals the signed file's.
+  - It was signed from the CI artifact of the tag's run `51655127119`, with v2 and v3. Preflight passed with no toggles.
+  - Its signer certificate SHA-256 is `42a3576e445bda4a994793f2ffa056663113275c9805eb2f6cffdc252375996a`, the same as 1.0.53 to 1.0.87.
+  - It reads `versionName` 1.0.88 and `versionCode` 1000088.
+- **Its device check is Partial on API 36 emulator evidence, under the standing decision (CLAUDE.md, Versioning: the user owns no Android device), as at 1.0.53 to 1.0.87.**
+  - The exact signed bytes ran on the local `sr-api36-phone` emulator after `release.sh` had ended, on a fresh install and then seeded with the synthetic demo backup and no key. The installed file's SHA-256 equaled the signed file's.
+  - Cold start reached the setup screen on the fresh install and Weather with the demo data. Life Lists and Statistics, each opened from Search after another tab was scrolled down, opened at their top. Species Detail, opened from a species name in a scrolled Life Lists, opened at its top with three charts drawn. Help's GitHub link opened Chrome, and Back returned to Help at the same place.
+  - The crash buffer was empty before and after, and the main log holds no fatal exception, no SnowRaven runtime error and no ANR.
+  - **The location prompts were checked earlier, on the branch build at `0c9221ea` signed with a throwaway key** (security finding S-1: grant, refusal, approximate location and the refusal of another origin, under wry 0.58.2). The merge of 1.0.87 and the release commit changed no Android native file, so they were not repeated on the signed bytes.
+  - **Not run:** the tablet, the API 26 and API 30 emulators, and any physical device.
+  - **Two defects seen there are also in the published 1.0.87 APK, so neither is from this release:** Help's "Weather" contents entry does nothing once Statistics has been opened, and the checklist ID box on Weather is drawn very short on the phone. Both are in the idea inbox as follow-ups.
+- **F-Droid, read at 2026-12-24 21:50 UTC, by GET only:**
+  - **fdroiddata's recipe on `master`:** `CurrentVersion` 1.0.86 and `CurrentVersionCode` 10000864, with no 1.0.87 and no 1.0.88 entry.
+  - **The build logs:** those for 10000871, 10000872, 10000874, 10000881, 10000882 and 10000884 answer 404 (not attempted). 1.0.86's three answer 200.
+  - **The package API:** f-droid.org lists 1.0.86, 1.0.85 and 1.0.84 (`suggestedVersionCode` 10000864).
+  - **So:**
+    - **1.0.88 is included and this tag not yet built.**
+    - **1.0.87 is included and this tag not yet built**, unchanged since its own ship's reading earlier the same day.
+    - 1.0.86, 1.0.85 and 1.0.84 are each included and this tag picked up.
+- **A merge request to fdroiddata is OWED and was not sent in this ship.** This tag moves a toolchain pin (`cargo install tauri-cli --version 2.13.1 --locked`), and the bot copies the previous entry's build steps, so an entry it writes for 1.0.88 would install the old Tauri CLI. The file for the request is prepared and passes `fdroid lint` and `rewritemeta` under ruamel.yaml 0.18.10. It was not sent because the saved GitLab token has expired; the user either saves a new one or pushes the file. Until it merges, F-Droid's build of this tag may fail or be skipped, and this entry is updated at the next ship's reading.
+- **In the repository:** the recipe names 1.0.88 (codes 10000881, 10000882 and 10000884) and the tag's full commit `2bbc32b0060bd55651d7b8ce7af79c683a03514b` (recipe commit `baea6ce9`). The three per-processor changelogs are at the tag.
+- **F-Droid's pictures:** none retaken. This release changes no surface a published picture draws.
+- **WebView:** 133 (133.0.6943.137), unchanged since the last measurement.
+
 ## Desktop (Mac and Windows)
 
 The Mac and Windows legs, recorded per version from 1.0.77 on (earlier versions' desktop releases are in `DECISIONS.md` and each run's `deployment.md`). `release.sh` publishes both from the tag; the record is the GitHub release, the published DMG's three checks and `latest.json`.
@@ -744,3 +787,16 @@ The Mac and Windows legs, recorded per version from 1.0.77 on (earlier versions'
   - **Windows:** `SnowRaven_1.0.87_x64-setup.exe` (10,536,875 bytes, SHA-256 `168c4deef93386baae3bea30260a9b3521eead4d63a7414350f7be8729dd58e1`), byte-identical to the `windows-build` artifact of `51627223902` (re-downloaded and hashed at the closeout), signed for the updater with the local key (unsigned for Authenticode, as always).
   - **Update feed:** `latest.json` at 1.0.87 with `darwin-aarch64`, `darwin-x86_64` and `windows-x86_64`, each signature equal to its `.sig` asset, and `releases/latest/download/latest.json` serves it, so the in-app update reaches every desktop install.
   - **The website** deployed from the same push (run `51623621363`). The live page reads the 1.0.87 pill, its label and the footer, and serves the two retaken pictures (`map.webp`, `map-dark.webp`) byte for byte.
+
+### 1.0.88 SHIP (2026-12-24)
+
+**ENTRY FROM THE 1.0.88 SHIP (2026-12-24 UTC and PST): Mac and Windows released, the first release built on Tauri 2.13.**
+- **1.0.88:** release `496553862` (https://github.com/dtgibson/snowraven/releases/tag/v1.0.88), published 2026-12-24 19:57:22 UTC by `release.sh` (notarization submission `8f62a6e9-13be-456d-865b-3219f4f57f14` Accepted) from the tag `v1.0.88` on `2bbc32b0`. **The sixth ship under the tag-after-green steps. Its first run had no verdict in two jobs, and no check failed:**
+  - **The first run on the release push, `51638811318` on `85ade3ee`, was not green.** Ten of twelve jobs succeeded. `Native` was never acquired by a runner (no step ran). `Real engines (family-tree-leg-18)` spent 47 minutes in GitHub's browser install step, which takes about 45 seconds, and its 55 minute limit cut the check five minutes in. Neither job was re-run. A records commit was pushed on top, which changes no shipped file, and the run on it is the run of record.
+  - **The run of record `51647634806` on `f6671a25` read green in all twelve jobs:** Backend, Frontend and the nine real-engine shards on the first attempt (18:52:53 to 19:17:19 UTC), the new `tab-scroll` shard among them. `Native` was cancelled by GitHub for runner capacity before its first step on attempts 1 and 2 (no step run, "The job was not acquired by Runner of type hosted even after multiple attempts") and was re-run alone each time under the standing rule (CLAUDE.md, Versioning). Attempt 3 ran its nine steps and passed (19:39:06 to 19:42:25 UTC).
+  - The tag followed (tagged 19:43:19 UTC), and both tag builds were green: Windows `51655127135` (19:43:23 to 19:47:42 UTC) and Android `51655127119` (19:43:23 to 19:50:42 UTC). Windows and Android had also built green by hand on the branch (`51622772980`, `51622777262`) and on `85ade3ee` (`51638852096`, `51638855277`) before the tag, because this release moves the whole Tauri stack.
+  - **Mac:** `SnowRaven_1.0.88_universal.dmg` (32,490,736 bytes, SHA-256 `e4f0ab318e6e74cb8b9d57e63d43d009ec64a5b535250e143ae061efcd8140c1`), notarization accepted and stapled. The published file, downloaded back, passes `codesign --verify`, `stapler validate` and `spctl` (accepted, Notarized Developer ID).
+  - **Windows:** `SnowRaven_1.0.88_x64-setup.exe` (10,654,129 bytes, SHA-256 `30660315cbe702f3d84dc17b98af258d8275f87bfbe8e289cc959398ff198e47`), byte-identical to the `windows-build` artifact of `51655127135` (downloaded again and hashed after the release), signed for the updater with the local key (unsigned for Authenticode, as always). **No agent has run the Windows app on Tauri 2.13:** the evidence is the green build and the installer's bytes.
+  - **Update feed:** `latest.json` at 1.0.88 with `darwin-aarch64`, `darwin-x86_64` and `windows-x86_64`, each signature equal to its `.sig` asset, and `releases/latest/download/latest.json` serves it. The updater bundle `SnowRaven-updater.app.tar.gz`, downloaded back, holds SnowRaven.app 1.0.88, universal, accepted by `spctl` as Notarized Developer ID, with the provisioning profile embedded and the iCloud entitlements present.
+  - **The Mac update check is the user's and is REQUESTED, NOT YET REPORTED:** an update in place from 1.0.86 or 1.0.87 to this build is the first run of the updater onto the new framework (plugin 2.14.1), and no agent can run it on a notarized build. The steps ask whether the app reopens by itself, its window comes to the front, Settings reads 1.0.88 and the files and keys are still there.
+  - **The website** deployed from the release push (run `51638811303`). The live page reads the 1.0.88 pill, its label and the footer.

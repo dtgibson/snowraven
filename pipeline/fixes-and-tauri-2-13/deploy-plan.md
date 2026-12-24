@@ -306,3 +306,45 @@ Not run: `fdroid build`, `fdroid scanner`, any Android build or emulator check, 
   - `Native`: no step ran; GitHub's annotation says no runner acquired the job.
   - `Real engines (family-tree-leg-18)`: GitHub's "Install Chromium and WebKit" step took 47 minutes (45 seconds in the run before, and in seven of this run's other shards; 21 minutes in one more, which still passed). The check itself started at minute 50 and was cut by the job's 55 minute limit five minutes in. It takes about eleven.
 - **Route taken:** no job was re-run. This records commit is pushed on top, and the run GitHub starts on it is the run of record; the tag waits for it to be green in every job. No shipped file differs from the release commit, so the tag still goes on `2bbc32b0` and the archive stands.
+
+### Step 13: Android APK
+
+2026-12-24, tag `v1.0.88` on `2bbc32b0`, checkout at `f6671a25`. The attach was a dry run only.
+
+- **Preflight:** passed with no toggles, on run 51655127119's artifact. One expected warning: HEAD is above the tag's commit.
+- **Signed APK:** `SnowRaven_1.0.88_android_universal.apk`, SHA-256 `b067632c0d57f33ae812a530ab8d0af838cf649af518d086f59a8c71b56ae45f`, v2 and v3 signatures.
+- **Signer #1 certificate SHA-256:** `42a3576e445bda4a994793f2ffa056663113275c9805eb2f6cffdc252375996a`, the recorded one.
+- **Emulator:** `sr-api36-phone` (API 36), `-gpu host`, synthetic demo data, no key. The installed file's SHA-256 equaled the signed file's.
+
+| Check | Result |
+|---|---|
+| Cold start, fresh install (setup screen) and with demo data (Weather) | Pass |
+| Life Lists opened from Search after Statistics was scrolled down | Pass, at its top |
+| Statistics reopened from Search after Life Lists was scrolled down | Pass, at its top |
+| Species Detail from a species name in a scrolled Life Lists | Pass, at its top, three charts drawn |
+| Help's GitHub link, then Back | Pass: Chrome's first-run screen, then Help at the same place |
+| Crash buffer, before and after | Pass: empty both times; no fatal exception, SnowRaven runtime error or ANR in the main log |
+
+- **WebView 133 (133.0.6943.137), unchanged since the last measurement.**
+- **`attach.sh` with `DRY_RUN=1`:** every check ok, exit 0. The release had no Android asset at that point.
+- **Cleanup:** app uninstalled, emulator shut down, no emulator process left.
+
+Two existing defects, seen the same on the published 1.0.87 APK, so not from this release:
+
+1. **Help's "Weather" contents entry does nothing once Statistics has been opened.** Statistics stays mounted and its Weather section carries the same element id (`sectionSlug` in `statsPrimitives.tsx`), so `scrollToSection` in `HelpDocs.tsx` finds the hidden one. The code is shared by every platform; only Android was tried. "Projects" is also a name in both lists and was not tried. A fix would look the heading up inside the Help body.
+2. **The checklist ID box on Weather is drawn very short on the phone**, with its text touching the border.
+
+App Store Connect, 13:40 PST: 1.0.87 is WAITING_FOR_REVIEW. 1.0.88 has no record; its build 1.0.88.1 was uploaded at 12:02 PST and is VALID.
+
+Not run: any physical Android device, the tablet, API 26 and API 30 emulators, and the location prompts (step 9).
+
+## Orchestrator, the tag to the Android attach (2026-12-24)
+
+- **Run of record:** `51647634806` on `f6671a25`, green in all twelve jobs. `Native` got no runner on attempts 1 and 2 (no step run) and was re-run alone under the standing rule; attempt 3 passed.
+- **Tag:** `v1.0.88` on `2bbc32b0`, pushed 19:43 UTC. Tag builds green: Windows `51655127135`, Android `51655127119`.
+- **`release.sh`:** exit 0, release published 19:57:22 UTC. The downloaded DMG, the updater bundle, the Windows installer (byte-identical to its CI artifact) and `latest.json` were each read back; the figures are in `RELEASE_LEDGER.md`.
+- **TestFlight:** the IPA above uploaded at 20:02 UTC, build 1.0.88.1 `VALID`.
+- **Android attach:** run for real by the orchestrator at 21:46 UTC with `ANDROID_DEVICE_CHECK=partial` and the hashes from step 13, exit 0, downloaded back byte-identical.
+- **Step 9 was not owed again:** the location prompts were checked at `0c9221ea` (QA report; decisions, D-20), as the release push section above records.
+- **The two defects from step 13** are in the idea inbox as fixes; neither is from this release.
+- **Open:** the user's Mac update check and iPhone check; the App Store record, which waits for 1.0.87's review; the F-Droid merge request, which waits for a GitLab token.
