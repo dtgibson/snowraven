@@ -1,0 +1,1 @@
+Map Explorer now counts species the way your life list does.
