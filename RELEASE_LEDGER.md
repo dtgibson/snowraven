@@ -703,7 +703,7 @@ The entries below are the text as it stood in `CLAUDE.md`, split per ship and ot
 
 ### 1.0.88 SHIP (2026-12-24)
 
-**ENTRY FROM THE 1.0.88 SHIP (2026-12-24 UTC and PST): APK attached; F-Droid included and this tag not yet built, with a merge request for the moved toolchain pin owed and not yet sent.**
+**ENTRY FROM THE 1.0.88 SHIP (2026-12-24 UTC and PST): APK attached; F-Droid merge request open: https://gitlab.com/fdroid/fdroiddata/-/merge_requests/64032 (the moved toolchain pin needs a hand request).**
 - **The APK:** `SnowRaven_1.0.88_android_universal.apk` is on the v1.0.88 GitHub release (`496553862`, asset `936921602`, 81,097,297 bytes; SHA-256 `b067632c0d57f33ae812a530ab8d0af838cf649af518d086f59a8c71b56ae45f`), attached 2026-12-24 21:46:33 UTC by the orchestrator. `attach.sh` downloaded it back byte-identical, and the asset's own digest equals the signed file's.
   - It was signed from the CI artifact of the tag's run `51655127119`, with v2 and v3. Preflight passed with no toggles.
   - Its signer certificate SHA-256 is `42a3576e445bda4a994793f2ffa056663113275c9805eb2f6cffdc252375996a`, the same as 1.0.53 to 1.0.87.
@@ -720,10 +720,10 @@ The entries below are the text as it stood in `CLAUDE.md`, split per ship and ot
   - **The build logs:** those for 10000871, 10000872, 10000874, 10000881, 10000882 and 10000884 answer 404 (not attempted). 1.0.86's three answer 200.
   - **The package API:** f-droid.org lists 1.0.86, 1.0.85 and 1.0.84 (`suggestedVersionCode` 10000864).
   - **So:**
-    - **1.0.88 is included and this tag not yet built.**
-    - **1.0.87 is included and this tag not yet built**, unchanged since its own ship's reading earlier the same day.
+    - **1.0.88: merge request open** (below). The app is included and this tag is not yet built.
+    - **1.0.87 is expected to be superseded on F-Droid by 1.0.88:** it was included and not yet built at this reading, the request below adds no 1.0.87 entry, and the bot adds only the newest tag. The next ship's reading confirms it.
     - 1.0.86, 1.0.85 and 1.0.84 are each included and this tag picked up.
-- **A merge request to fdroiddata is OWED and was not sent in this ship.** This tag moves a toolchain pin (`cargo install tauri-cli --version 2.13.1 --locked`), and the bot copies the previous entry's build steps, so an entry it writes for 1.0.88 would install the old Tauri CLI. The file for the request is prepared and passes `fdroid lint` and `rewritemeta` under ruamel.yaml 0.18.10. It was not sent because the saved GitLab token has expired; the user either saves a new one or pushes the file. Until it merges, F-Droid's build of this tag may fail or be skipped, and this entry is updated at the next ship's reading.
+- **The merge request to fdroiddata was opened at 2026-12-24 23:40 UTC by the orchestrator, on the user's word and with a new token the user saved: https://gitlab.com/fdroid/fdroiddata/-/merge_requests/64032**, from the fork `snowraven/fdroiddata`, branch `snowraven-1.0.88` (commit `46034753`, on fdroiddata `6db7b0f3`). This tag moves a toolchain pin (`cargo install tauri-cli --version 2.13.1 --locked`, 2.11.2 before), and the bot copies the previous entry's build steps, so an entry it writes for 1.0.88 would install the old Tauri CLI. The request adds the three 1.0.88 entries and moves `CurrentVersion` and `CurrentVersionCode` (77 lines added, 2 removed, nothing else), and its file passes `fdroid lint` and `rewritemeta` under ruamel.yaml 0.18.10. GitLab stops pipelines the fork starts, so a maintainer starts its checks, as at the inclusion request. If the bot writes a 1.0.88 entry first (it runs at about 08:20 UTC), the request is rebased onto it. The fork's `master` was 10,382 commits behind and was updated from fdroiddata first; the token expires 2027-12-23.
 - **In the repository:** the recipe names 1.0.88 (codes 10000881, 10000882 and 10000884) and the tag's full commit `2bbc32b0060bd55651d7b8ce7af79c683a03514b` (recipe commit `baea6ce9`). The three per-processor changelogs are at the tag.
 - **F-Droid's pictures:** none retaken. This release changes no surface a published picture draws.
 - **WebView:** 133 (133.0.6943.137), unchanged since the last measurement.
