@@ -1,0 +1,1 @@
+Every tab now opens at its top, and Species Detail no longer freezes when a sighting has a missing or incomplete date.
