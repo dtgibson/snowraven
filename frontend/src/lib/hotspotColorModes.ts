@@ -59,7 +59,8 @@ export interface HotspotPersonalStats {
    *  normalizeSpeciesName folds subspecies to species — the county Species
    *  metric's rule). Escapee provenance deliberately NOT applied (FR-05 /
    *  OQ-5: this surface does not headline a life-list count, and this module
-   *  must stay passive-graph clean). */
+   *  must stay passive-graph clean; the user kept escapees in every place
+   *  figure, map-explorer-species-count D-01). */
   species: number
   /** Distinct checklists (submission ids) — all checklist types (FR-06). */
   checklists: number
@@ -67,10 +68,10 @@ export interface HotspotPersonalStats {
 
 /**
  * One O(n) pass over the parsed observations building BOTH values per
- * locationId. Deliberately NOT the shipped `obsLocationsByLocId.species` set —
- * that one is raw-name with no countable rule (spuhs and forms inflate it),
- * which is right for the shipped popup line it feeds but fails FR-05/QA-04.
- * The two numbers legitimately differ on the same popup; both render, labeled.
+ * locationId. `species` is a hotspot's ONE species figure: the "My species"
+ * color, popup line and list value read it, and so do the visited popup's
+ * "species recorded" line and the in-view row (through the pin's
+ * `speciesCount`), so the numbers in one popup agree.
  */
 export function buildHotspotPersonalStats(
   observations: ObservationEntry[],

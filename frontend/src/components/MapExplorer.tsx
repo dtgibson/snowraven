@@ -63,7 +63,8 @@ import { nextShadingState } from '../lib/shadingExclusion'
 import { computeChecklists, filterObservations } from '../lib/birdingStats'
 import { useHotspotSet } from '../lib/useHotspotSet'
 import { HEAT_INTENSITY_DEFAULT } from '../lib/heat'
-import { normalizeSpeciesName, withNormalizedParents } from '../lib/speciesUtils'
+import { isNonCountableForm, normalizeSpeciesName, withNormalizedParents } from '../lib/speciesUtils'
+import { NO_COUNTED_SIGHTING_NOTE } from '../lib/exoticCopy'
 import { markersInView, pointNeedsPan, MARKER_LIST_CAP, type MarkerBounds } from '../lib/markersInView'
 import { formatDate } from '../lib/formatDate'
 import { BirdName } from './BirdName'
@@ -882,17 +883,29 @@ export function MapExplorer({ onGoToSettings, onNavigateToMediaList, keysVersion
         groups.set(o.locationId, g)
       }
       g.count++
-      g.species.add(o.commonName)
+      // The life-list form rule: judge the RAW name, then fold it, so two forms
+      // of one species count once. Every row still counts as an observation and
+      // keeps its pin. Escapees stay (D-01): this is a PLACE's own list.
+      if (!isNonCountableForm(o.commonName)) g.species.add(normalizeSpeciesName(o.commonName))
       if (o.date > g.lastDate) g.lastDate = o.date
     }
     return [...groups.values()]
   }, [phase, speciesFilter, dateFrom, dateTo, countyFilter, breedingFilter, mediaFilter])
 
+  // The escapee rule, read PASSIVELY (FR-35): the Map Explorer never initiates a
+  // provenance request. Two figures take it: the Species tile just below (D-01,
+  // map-explorer-species-count), and the county Completeness NUMERATOR, where the
+  // eBird regional list that forms the denominator is left unfiltered and the
+  // popup caption says so in words (OQ-03, FR-37).
+  const escapeeNames = useProvenanceLookup(phase.tag === 'ready' ? phase.observations : EMPTY_OBSERVATIONS)
+
+  // The Species tile counts as Life Lists does at its defaults: the places'
+  // countable, folded names less the escapees, whatever filters are active.
   const stats = useMemo(() => {
-    const species = new Set(filteredLocations.flatMap(l => [...l.species]))
+    const species = new Set(filteredLocations.flatMap(l => [...l.species].filter(n => !escapeeNames.has(n))))
     const obs = filteredLocations.reduce((s, l) => s + l.count, 0)
     return { locations: filteredLocations.length, species: species.size, obs }
-  }, [filteredLocations])
+  }, [filteredLocations, escapeeNames])
 
   const allSpecies = useMemo((): string[] => {
     if (phase.tag !== 'ready') return []
@@ -947,14 +960,14 @@ export function MapExplorer({ onGoToSettings, onNavigateToMediaList, keysVersion
     return new Set(phase.observations.map(o => o.locationId))
   }, [phase])
 
-  const obsLocationsByLocId = useMemo((): Map<string, { lat: number; lng: number; locName: string; count: number; lastDate: string; species: Set<string> }> => {
+  const obsLocationsByLocId = useMemo((): Map<string, { lat: number; lng: number; locName: string; count: number; lastDate: string }> => {
     if (phase.tag !== 'ready') return new Map()
-    const map = new Map<string, { lat: number; lng: number; locName: string; count: number; lastDate: string; species: Set<string> }>()
+    const map = new Map<string, { lat: number; lng: number; locName: string; count: number; lastDate: string }>()
     for (const o of phase.observations) {
       if (o.latitude === null || o.longitude === null) continue
       let e = map.get(o.locationId)
-      if (!e) { e = { lat: o.latitude, lng: o.longitude, locName: o.location, count: 0, lastDate: '', species: new Set() }; map.set(o.locationId, e) }
-      e.count++; e.species.add(o.commonName)
+      if (!e) { e = { lat: o.latitude, lng: o.longitude, locName: o.location, count: 0, lastDate: '' }; map.set(o.locationId, e) }
+      e.count++
       if (o.date > e.lastDate) e.lastDate = o.date
     }
     return map
@@ -1210,12 +1223,7 @@ export function MapExplorer({ onGoToSettings, onNavigateToMediaList, keysVersion
 
   // Local (backup-derived) per-county completeness: countable X + the recent
   // new-in-county list. Works offline and with no eBird key (FR-21/FR-24).
-  // The escapee rule, read PASSIVELY (FR-35): the Map Explorer never initiates a
-  // provenance request. Applied to the Completeness NUMERATOR only; the eBird
-  // regional list that forms the denominator is left unfiltered, and the popup
-  // caption now says so in words (OQ-03, FR-37).
-  const escapeeNames = useProvenanceLookup(phase.tag === 'ready' ? phase.observations : EMPTY_OBSERVATIONS)
-
+  // `escapeeNames` is read once, above the sidebar stats.
   const countyLocalCompleteness = useMemo(
     () => (phase.tag === 'ready' ? buildCountyCompletenessLocal(phase.observations, escapeeNames) : null),
     [phase, escapeeNames],
@@ -1232,9 +1240,9 @@ export function MapExplorer({ onGoToSettings, onNavigateToMediaList, keysVersion
 
   // ── Hotspot color modes (color-coded-hotspots) ───────────────────────────────
 
-  // FR-05/FR-06: the countable-rule personal stats — deliberately NOT the
-  // shipped obsLocationsByLocId.species set (raw-name, no countable rule; it
-  // keeps feeding the shipped popup line). One O(n) pass, memoized.
+  // FR-05/FR-06: the countable-rule personal stats, the one source of a
+  // hotspot's species figure: "My species" and the visited popup's "species
+  // recorded" both read it, so the two agree. One O(n) pass, memoized.
   const hotspotPersonalStats = useMemo(
     () => (phase.tag === 'ready' ? buildHotspotPersonalStats(phase.observations) : null),
     [phase],
@@ -1413,7 +1421,7 @@ export function MapExplorer({ onGoToSettings, onNavigateToMediaList, keysVersion
       const pins: HotspotPin[] = data.map(h => {
         if (visitedLocIds.has(h.locId)) {
           const loc = obsLocationsByLocId.get(h.locId)
-          return { kind: 'visited' as const, locId: h.locId, locName: h.locName, lat: h.lat, lng: h.lng, speciesCount: loc?.species.size ?? 0, lastVisit: loc?.lastDate ?? '' }
+          return { kind: 'visited' as const, locId: h.locId, locName: h.locName, lat: h.lat, lng: h.lng, speciesCount: hotspotPersonalStats?.get(h.locId)?.species ?? 0, lastVisit: loc?.lastDate ?? '' }
         }
         return { kind: 'unvisited' as const, locId: h.locId, locName: h.locName, lat: h.lat, lng: h.lng }
       })
@@ -1460,7 +1468,7 @@ export function MapExplorer({ onGoToSettings, onNavigateToMediaList, keysVersion
     } finally {
       setHotspotsLoading(false)
     }
-  }, [lat, lng, radius, visitedLocIds, obsLocationsByLocId])
+  }, [lat, lng, radius, visitedLocIds, obsLocationsByLocId, hotspotPersonalStats])
 
   const handleFindSightings = useCallback(async (overrideLat?: number, overrideLng?: number, overrideRadius?: number, fromViewport?: boolean) => {
     // Any new search starts clean: no bird focus, and a new search number.
@@ -2346,6 +2354,17 @@ export function MapExplorer({ onGoToSettings, onNavigateToMediaList, keysVersion
                   size="panel"
                   className="sr-input-16"
                 />
+                {/* Pins on the map beside a Species tile of 0 (a slash, spuh,
+                    hybrid or escapee picked just above) is right but reads as a
+                    fault, so say why. Nothing is drawn when no sighting matches.
+                    It scrolls with the filters: in the pinned stats footer it
+                    took the scrolling area's height on a small phone with large
+                    text (D-02). */}
+                {stats.obs > 0 && stats.species === 0 && (
+                  <p style={{ margin: '6px 0 0', fontSize: '0.75rem', color: 'var(--sr-text-muted)' }}>
+                    {NO_COUNTED_SIGHTING_NOTE}
+                  </p>
+                )}
               </div>
               {/* Date range */}
               <div style={{ marginBottom: 12 }}>

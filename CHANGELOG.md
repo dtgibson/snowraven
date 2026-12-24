@@ -2,6 +2,15 @@
 
 All notable changes to SnowRaven are documented here.
 
+## [1.0.87] - 2026-12-24
+
+### Fixed
+- **Map Explorer counts species the way your life list does.** The Species total on My Sightings, the species counts in the Sightings in view and Hotspots in view lists, and the species in a location's or a visited hotspot's popup counted every name in the backup, so slashes, spuhs, and hybrids counted as species and two subspecies of one species counted twice. They now leave out forms that do not count and fold subspecies into their species, so a hotspot's "species recorded" is the same number as its "My species". The Species total also leaves out the escapees Statistics has found, as Life Lists does; a single place's figures keep them. Pins, locations, observation counts, and the Species filter's choices are unchanged.
+- Filtering My Sightings to a name that does not count, such as a slash, now says that no sighting there counts toward a life list, instead of showing an empty species list.
+
+### Internal
+- `frontend/src/components/MapExplorerSpeciesCount.test.tsx` reads the total, both lists and both popups through the real component, over every name in the bundled eBird taxonomy and over the demo backup. No request, endpoint, host or stored value is added.
+
 ## [1.0.86] - 2026-12-13
 
 ### Added
