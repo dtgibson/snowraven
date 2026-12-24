@@ -348,3 +348,10 @@ Not run: any physical Android device, the tablet, API 26 and API 30 emulators, a
 - **Step 9 was not owed again:** the location prompts were checked at `0c9221ea` (QA report; decisions, D-20), as the release push section above records.
 - **The two defects from step 13** are in the idea inbox as fixes; neither is from this release.
 - **Open:** the user's Mac update check and iPhone check; the App Store record, which waits for 1.0.87's review; the F-Droid merge request, which waits for a GitLab token.
+
+## Orchestrator, step 16: the App Store, by route C (2026-12-24)
+
+- **The user's direction:** after both device checks had passed (the Mac update worked, the iPhone check passed), the user chose to withdraw 1.0.87 and submit 1.0.88 now, so 1.0.87 rolls up into 1.0.88.
+- **Each step was a dry run first, then sent:** `withdraw-previous` (204; the record read `DEVELOPER_REJECTED` within seconds), `reversion` (version string 200, build 204), `whats-new` (200, read back equal), `readback` (ALL MATCH, 21 fields), `age-rating-check` (complete), `submit --device-checked` (201, 201, 200).
+- **Result:** record `7079f1f5`, now 1.0.88 on build 1.0.88.1, review submission `017b9b3b`, `WAITING_FOR_REVIEW` since 23:52:23 UTC. The ids and times are in `RELEASE_LEDGER.md`.
+- **F-Droid:** merge request 64032 opened at 23:40 UTC with a token the user saved that day.

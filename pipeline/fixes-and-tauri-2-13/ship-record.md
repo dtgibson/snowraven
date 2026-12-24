@@ -2,7 +2,7 @@
 
 By The Chronicler, 2026-12-24, from the run's own records; nothing was read again from GitHub, Apple or F-Droid for this file. Times are UTC. The orchestrator ran every public step. `RELEASE_LEDGER.md` holds the full ids and hashes; `deploy-plan.md` holds the preparation and the step-by-step execution notes.
 
-**The App Store leg is open.** 1.0.88 has no App Store record. It is deferred behind 1.0.87, which is waiting for review.
+**The App Store leg is submitted (added by the orchestrator after this file was written).** On the user's direction, 1.0.87's record was withdrawn while it waited for review, renamed to 1.0.88 on build 1.0.88.1 and resubmitted at 2026-12-24 23:52 UTC (submission `017b9b3b`), so 1.0.87 rolls up into 1.0.88. It reads `WAITING_FOR_REVIEW`.
 
 ## Commits
 
@@ -44,8 +44,8 @@ By The Chronicler, 2026-12-24, from the run's own records; nothing was read agai
 
 ## Still open
 
-- **App Store:** the record, the listing and screenshot read-back, the age rating check and the submission, once Apple approves 1.0.87.
-- **F-Droid:** the merge request for the moved Tauri CLI pin, owed and not sent; it needs a new GitLab token, or the user pushes the file.
+- **App Store:** Apple's review of 1.0.88.
+- **F-Droid:** merge request 64032 for the moved Tauri CLI pin is open and waits for a maintainer.
 - **Privacy label:** no API reads it, and nobody looked.
 
 These and the run's follow-ups are in `ROADMAP.md`.
