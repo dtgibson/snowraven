@@ -30,3 +30,38 @@ One sentence serves both surfaces (`NO_COUNTED_SIGHTING_NOTE` in `frontend/src/l
 ## D-03: the hotspot popup reads the figure "My species" already uses (The Engineer, 2026-12-23)
 
 "Species recorded" and the Hotspots in view row now take their number from `buildHotspotPersonalStats` rather than from a second set with the same rule applied. The two lines in one popup therefore cannot drift apart. One consequence: a record with no coordinates now counts in "species recorded", as it always has in "My species".
+
+## D-04: the per-row read of species names is declared, and its modules join the security rule (The Engineer, 2026-12-24)
+
+Security finding L-1. This lane has no schema, so the read is declared here, as `.claude/rules/security.md` asks. No source changed for it.
+
+**Where it runs.**
+
+- `frontend/src/components/MapExplorer.tsx`, the `filteredLocations` memo (near line 889). This is the read the fix added. The loop already visited every filtered row and put the raw name in a `Set`; it now calls `isNonCountableForm` on the raw name and, when the name counts, `normalizeSpeciesName`, and adds the result to the place's `Set`.
+- `buildHotspotPersonalStats` in `frontend/src/lib/hotspotColorModes.ts`. This pass made the same two calls per row before the fix, which changed only its comments; its result now also feeds "species recorded" and the in-view row. It is declared here because its module was outside the rule too.
+
+In the same change the raw-name `Set` per place was removed from `obsLocationsByLocId`, and the Species tile gained one `Set.has` per place and species against the escapee names.
+
+**Why it is linear.** Each is one pass over the observations with no nested scan. The row count is bounded by the upload cap, not by these modules. Per name, both helpers live in `frontend/src/lib/speciesUtils.ts`, unchanged:
+
+- `isNonCountableForm` does two `Set` lookups against the bundled eBird exception lists, then, for a name in neither, one `endsWith`, one `includes('/')` and one `includes(' x ')` on the normalized name. It has no memo of its own and reaches the one below through `normalizeSpeciesName`.
+- `normalizeSpeciesName` strips a trailing parenthetical with single native passes (`trim`, `endsWith`, `lastIndexOf`, `indexOf`, `slice`) and no regex, so it is linear in the name's length. Its memo admits at most 32,768 names of up to 128 characters; longer names go to a second cache with a budget of 1,048,576 characters, or one name when a single name is larger than that. Both stop admitting when full and never evict, so a name past the limits is recomputed, which is still linear.
+
+**What is not bounded.** Nothing limits a name's length, here or at the parse. A `Set` or `Map` keyed on names is linear in V8 only while its keys are at most 16,383 characters (`security.md`, v1.0.74). That limit applied to the raw-name `Set` before this fix and still applies to the place `Set`s and to both memo caches.
+
+**Measured cost.** The Auditor's figures, CPU milliseconds for one pass at each row count. They are single readings taken in Node on a copy of the loop's name handling that calls the real helpers, not in the component and not in WebKit.
+
+| Name shape | Rows | Before | After |
+|---|---|---|---|
+| Distinct short names | 20k / 40k / 80k | 8.2 / 5.4 / 11.4 | 19.4 / 20.8 / 23.3 |
+| 200 opening parentheses | 20k / 40k / 80k | 15.1 / 20.6 / 46.1 | 15.6 / 34.3 / 63.5 |
+| Unclosed parenthesis, 2,000 characters | 4k / 8k / 16k | 14.8 / 30.6 / 58.0 | 17.0 / 35.3 / 63.1 |
+| 2,000 spaces, near miss | 4k / 8k / 16k | 14.1 / 29.2 / 58.7 | 26.0 / 45.8 / 102.9 |
+| Distinct equal-length names, 20,005 characters | 300 / 600 / 1,200 | 0.3 / 3.9 / 4.3 | 3.6 / 2.0 / 6.1 |
+
+The last row is too small to show the 16,383-character limit.
+
+- **Per draw:** one My Sightings pass, the "After" column. `buildHotspotPersonalStats` is a second pass, which was not timed separately.
+- **Per re-draw:** no separate figure was measured. Both passes are memoized, so an ordinary re-render runs neither. A change of the loaded data runs both again; a change of a My Sightings filter runs only the first, over the rows that pass the filter. A change in the escapee names re-runs only the tile's lookups.
+
+**The gate.** `.claude/rules/security.md` gains `frontend/src/components/MapExplorer*.tsx` and `frontend/src/lib/hotspotColorModes*.ts` in its `paths`. The gap predates this fix: both modules already read species names from the user's file and neither was listed.

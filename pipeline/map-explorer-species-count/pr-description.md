@@ -19,7 +19,7 @@ Map Explorer's Species tile, both in-view lists, the visited-hotspot popup and t
 - **The filter on a name that does not count** (D-02) is one muted sentence in existing tokens, in the panel's scrolling area so the pinned stats footer does not grow.
 - **The change measured in both directions.** The new suite gives every name in the bundled taxonomy its own place and compares the result with eBird's category data, not with the app's predicate: the names dropped are exactly those eBird does not count, nothing is added, and every other name folds to its species. Empty input is the first row. Nine mutants of the fix each turn the suite red.
 - **Why a new test file.** The existing Map Explorer suites stub the marker layers out, and this one needs both real popups.
-- **No new scan over user text.** The two helpers are the existing ones, called once per row at one more site.
+- **One more read over user text, declared in D-04.** The My Sightings pass already visited every row; it now also runs the two existing name helpers on each row's species name. The work is linear, and `.claude/rules/security.md` now loads on the two modules that hold these reads.
 - **No real-engine check was added.** The change is to numbers and one line of ordinary wrapping text. The new line's layout has not been looked at in a browser.
 - `docs/HELP.md` and the guard that pins its Hotspot Reports passage now say the two popup figures are the same number. `.claude/rules/bird-names.md` names the Species tile in the escapee scope and now loads on the files that hold the rule.
 - Version, changelog, published copy and pictures are not touched; proposed text is in `held-copy.md`.

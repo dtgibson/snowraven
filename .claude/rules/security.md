@@ -147,6 +147,8 @@ paths:
   - "frontend/src/lib/macLocationRead.ts"
   - "frontend/src/lib/platformGates.ts"
   - "frontend/src/components/setup/**"
+  - "frontend/src/components/MapExplorer*.tsx"
+  - "frontend/src/lib/hotspotColorModes*.ts"
 ---
 
 <!--
