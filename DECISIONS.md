@@ -4,6 +4,45 @@ Project-level decisions, bug post-mortems, and meaningful reversals recorded her
 
 ---
 
+## Tabs open at their top, a date that is not a date no longer freezes Species Detail, and the apps move to Tauri 2.13: the vendored tao and its patch are gone, a redirect is held to the same permit as the request, the iPhone app and its widgets carry privacy manifests, Apple's two new age rating questions are answered, and a job cut by its time limit is answered with a fresh run, not a re-run -- 2026-12-24 (fixes-and-tauri-2-13, maintain lane, v1.0.88)
+
+**Decision: six items in one release, by the user's choice over a small release first and Tauri second.** Released on the Mac and Windows with the Android APK attached: release commit `2bbc32b0`, tag `v1.0.88`, GitHub release `496553862`. TestFlight build 1.0.88.1 passed the user's iPhone check, and the user reported that the Mac updated in place. **On the App Store 1.0.88 is deferred behind 1.0.87's review**; `RELEASE_LEDGER.md` carries the final ids. The run's record is `pipeline/fixes-and-tauri-2-13/`.
+
+**What changed, and why.**
+1. **A tab opens at its top (D-03 to D-06).** Tabs stay mounted and share the window's one scroll offset, and nothing reset it. One layout effect in `App` now does, before any arrival's own scroll, so a link to a place still lands there. A second reset, on the next scroll event, covers a page still gliding.
+2. **Species Detail no longer hangs (D-01).** A blank or year-only date made a month that never advanced in the gap fill of both chart builders. A row without a real calendar date is left off those charts and still counts everywhere else in the tab.
+3. **Six npm advisories are cleared, with vite at 8.1.7 on purpose (D-08).** The newer vite rewrites the launch frame's inline styles to `inset:0`, which Chromium 58 lacks, and that frame is what tells an old Android WebView why the app will not start.
+4. **Privacy manifests (D-09, D-19).** The app declares file timestamps (`C617.1`) and the widget extension nothing, both measured on release binaries, before and after the Tauri move.
+5. **Tauri 2.13.1, tao 0.38.0, wry 0.58.2 (D-11 to D-19).** `plugins.http.scopeRedirects` is `true`; without it the updated plugin still follows a redirect anywhere.
+6. **Age rating.** The user answered No to `sharedLocation` and `datingAndRelationships`. The app info is one per app, so the answers were written while 1.0.87's record was in preparation and ride its review.
+
+**Decisions touched.**
+- The vendored tao with its `[patch.crates-io]` (v1.0.31, v1.0.36): REVERSED by its own removal condition. tao 0.38.0 carries both changes, and a guard holds the floor and the source (D-15).
+- Holding the 2.11 line with every `tauri-*` crate pinned (v1.0.82): ENDED. The rule under it stands: the crates move together, npm halves included, in one commit (D-11).
+- The fetch permit covering only the first hop (v1.0.51): MODIFIED, every hop is checked (D-13).
+- The `zip` advisories held with a written disposition (v1.0.75): CLOSED by updater 2.14.1. The four facts about its install path were read again and hold (D-16, D-17).
+- The `swift` shim (v1.0.38): RETIRED. swift-rs 1.0.9 builds for iOS by itself (D-19).
+- The malformed-date hang found and left at v1.0.52: CLOSED.
+- The two age rating questions left blank because Apple accepted submissions without them: SUPERSEDED.
+
+**Known limits kept by decision.**
+- **A real date in a very old year still freezes a chart for seconds (D-02).** Opening a species with a year 1 date takes 8.4 s in Chromium and 20.5 s in WebKit, as before. No clamp, because it would drop a date the user entered. **Reversed by** a real backup with such a date or a report; the fix is fewer points on a long axis.
+- **An arrival that scrolls at once, made while the page is still gliding, is put back to the top (D-06).** Only Hotspot Reports' header does this, and it is on screen at the top anyway.
+- **On Android a tab left mid-glide still opened 185px down in 3 of 110 tries (D-20), where 1.0.86 did in 6 of 6.** One fix round was allowed and spent, and the user has asked for no polishing loops on rare states. **Reversed by** a user report, or the same miss on another platform; the fix and its place are in D-20.
+- **An iPad scene the system disconnects and reconnects stays blank until relaunch (D-15),** untested. **Reversed by** a report; the fix re-opens the single-webview invariant.
+
+**Lessons, each with what would have caught it.**
+1. **A check that allows a leftover measured it where it was small.** The scroll harness left the page just past 300px and passed at up to 137px, while a later departure left up to 553px. **Caught by:** measuring at the worst point, as the Tester did (`.claude/rules/testing.md`).
+2. **A guard went green before the check it stands for had run.** The wry version in `MainActivity.kt` was moved ahead of the emulator location check. The Auditor caught it, and the check ran before the tag. **Caught by:** moving such a version only with the result recorded (`.claude/rules/testing.md`).
+3. **A run can end with no verdict and no failure.** On the first release push GitHub gave `Native` no runner, and one shard's browser install took 47 minutes, so the job limit cut its check. Neither was re-run. A records push started a fresh run, green in all twelve jobs once `Native` had been refused a runner twice more and re-run each time. The tag stayed on the release commit because no shipped file had changed (release skill, Windows section).
+4. **A moved toolchain pin owes F-Droid a merge request that can only follow the tag,** because its entries name the tagged commit. It is owed and not sent: the saved GitLab token has expired. The skill had the order backwards.
+
+**Convention flags weighed.**
+- **Promoted:** lessons 1 and 2 to `testing.md`; the scroll reset's contract to `ui.md`; comparing the default permission sets at a Tauri minor upgrade, and privacy manifests declared from the binaries, to `security.md`; comparing the built launch frame at a vite upgrade to CLAUDE.md.
+- **Already standing from the build's own commits:** `scopeRedirects` held at `true`, and the tao floor (`security.md`).
+
+---
+
 ## Map Explorer counts species the way a life list does: the Species tile, both in-view lists and both popups leave out slashes, spuhs and hybrids and fold subspecies; the tile alone also leaves out escapees, by the user's choice; a hotspot's "species recorded" and "My species" read one figure -- 2026-12-24 (map-explorer-species-count, v1.0.87)
 
 **Fix, shipped as 1.0.87 on every platform and submitted for App Store review.** Release commit `bf3233c2`, tag `v1.0.87`, GitHub release `496387794`, App Store record `7079f1f5` (submission `e9f6ccb5`, `WAITING_FOR_REVIEW`). Every id is in `RELEASE_LEDGER.md`; the run's record is `pipeline/map-explorer-species-count/`.
