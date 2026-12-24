@@ -113,6 +113,8 @@ paths:
   - "src-tauri/Info.ios.plist"
   - "src-tauri/gen/apple/snowraven_iOS/Info.plist"
   - "src-tauri/gen/apple/project.yml"
+  - "src-tauri/gen/apple/**/PrivacyInfo.xcprivacy"
+  - "frontend/src/lib/iosPrivacyManifest.test.ts"
   - "frontend/src/lib/alerts/**"
   - "frontend/src/components/settingsSections/AlertsSection.tsx"
   - "src-tauri/src/alerts.rs"

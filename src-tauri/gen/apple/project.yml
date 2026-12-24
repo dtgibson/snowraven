@@ -212,6 +212,11 @@ targets:
     sources:
       - path: snowraven_widgets/Sources
       - path: snowraven_widgets/Assets.xcassets
+      # Its own privacy manifest: Apple reads one per bundle, at the bundle's
+      # root. The app's is snowraven_iOS/PrivacyInfo.xcprivacy, picked up from
+      # that folder. iosPrivacyManifest.test.ts pins both.
+      - path: snowraven_widgets/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         # PRODUCT_NAME stays the target name, so the embedded product reference
