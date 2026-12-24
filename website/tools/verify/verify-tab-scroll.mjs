@@ -14,7 +14,7 @@
 //      SCROLLED px and ends at the top, or on the target its arrival names.
 //   2. WHAT MUST NOT MOVE: pressing the tab already showing, and a jump inside a
 //      tab, which lands on its section; and a switch made while that jump is
-//      still gliding, which ends the glide.
+//      still gliding, which ends the glide and leaves the new tab at its top.
 //   3. FULL SCREEN, on the Family Tree: a normal exit returns the page to its
 //      place, and leaving the tab while expanded, through Search, restores
 //      nothing.
@@ -273,6 +273,41 @@ async function legRoutes(page, label, viewport) {
 
 // -- Leg 2: what must not move ---------------------------------------------------
 
+/**
+ * How far the glide has gone when the tab is left. A long way down and still a
+ * long way from its end is where it moves fastest, and what it carries onto the
+ * new tab when nothing takes it out grows with its speed: leaving just past
+ * 300px measured about a third of the most.
+ */
+const LEAVE_PAST = { phone: 4000, desktop: 2000 }
+
+/**
+ * Leave the tab at the glide's fastest, for a tab in the phone's bar (the More
+ * sheet would hold the glide still first), and end at the top. The PAGE presses
+ * the control, from a timer after the frame that passed the mark, because a
+ * press the driver sends can arrive after a short glide has ended.
+ */
+async function leaveMidGlide(page, label, jump) {
+  const end = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
+  await jump.click()
+  const left = await page.evaluate(({ past, tab }) => new Promise((done, fail) => {
+    const frame = window.__srRealFrame || requestAnimationFrame
+    const button = [...document.querySelectorAll('.sr-navbar-cell, [role="tab"]')]
+      .find(b => b.getClientRects().length > 0 && (b.textContent.trim() || b.getAttribute('aria-label')) === tab)
+    if (!button) { fail(new Error(`no ${tab} control on the nav`)); return }
+    const until = performance.now() + 5000
+    const look = () => {
+      if (window.scrollY > past) setTimeout(() => { const y = Math.round(window.scrollY); button.click(); done(y) }, 0)
+      else if (performance.now() > until) fail(new Error(`the glide stopped at ${window.scrollY}, short of ${past}`))
+      else frame(look)
+    }
+    frame(look)
+  }), { past: LEAVE_PAST[label.split(' ')[1]], tab: 'Weather' })
+  await shown(page, 'Weather')
+  const y = await atRest(page)
+  check(`${label} a switch while that jump is gliding`, y === 0, `left at ${left} of ${end}; offset ${y}`, { defect: true })
+}
+
 async function legStays(page, label) {
   await strip(page, null)
   await goTo(page, 'Breeding Codes')
@@ -291,15 +326,7 @@ async function legStays(page, label) {
 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   await atRest(page)
-  await jump().click()
-  await page.waitForFunction(() => window.scrollY > 300, null, { timeout: 5000 })
-  await selectTab(page, 'Breeding Codes')
-  await shown(page, 'Breeding Codes')
-  const y = await atRest(page)
-  // Chromium applies the frame of the glide already under way after the reset, so
-  // the page can rest a little below the top (up to about 140px measured, a known
-  // limit). What must not happen is the rest of the glide.
-  check(`${label} a switch while that jump is gliding`, y < SCROLLED, `offset ${y}`, { defect: true })
+  await leaveMidGlide(page, label, jump())
 }
 
 // -- Leg 3: full screen ------------------------------------------------------------

@@ -46,4 +46,44 @@ describe('useTabScrollReset', () => {
     rerender(<Shell tab="species-detail" />)
     expect(calls).toEqual([TOP, 'arrival'])
   })
+
+  // Chromium adds the glide's last frame to the offset AFTER the reset (D-06),
+  // and the scroll event that says so opens the next frame.
+  describe('while the page is still moving', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      vi.stubGlobal('scrollY', 2000)
+    })
+    afterEach(() => { vi.useRealTimers() })
+    const scrolled = () => window.dispatchEvent(new Event('scroll'))
+
+    it('goes to the top once more when the next frame opens, and leaves later scrolls alone', () => {
+      const { rerender } = render(<Shell tab="weather" />)
+      scrolled()
+      rerender(<Shell tab="statistics" />)
+      expect(calls).toEqual([TOP])
+      scrolled()
+      expect(calls).toEqual([TOP, TOP])
+      scrolled()
+      expect(calls).toEqual([TOP, TOP])
+    })
+
+    it('leaves the next frame alone once the page has been still', () => {
+      const { rerender } = render(<Shell tab="weather" />)
+      scrolled()
+      vi.advanceTimersByTime(150)
+      rerender(<Shell tab="species-detail" />)
+      scrolled()
+      expect(calls).toEqual([TOP, 'arrival'])
+    })
+
+    it('waits for no event when the page was already at its top', () => {
+      vi.stubGlobal('scrollY', 0)
+      const { rerender } = render(<Shell tab="weather" />)
+      scrolled()
+      rerender(<Shell tab="statistics" />)
+      scrolled()
+      expect(calls).toEqual([TOP])
+    })
+  })
 })
