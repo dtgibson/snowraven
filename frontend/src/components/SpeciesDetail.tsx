@@ -880,7 +880,7 @@ export function SpeciesDetail({ onGoToSettings, onGoToWeather, filesVersion, req
 
   // ── Ready state ────────────────────────────────────────────────────────
   return (
-    <div ref={rootRef} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+    <div ref={rootRef} className="sr-sd-root" style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
 
       {/* Toolbar. .sr-ctl-row keeps the three switches at the same phone-tier size
           as the .sr-input-16 combobox directly beneath them (globals.css). Order:

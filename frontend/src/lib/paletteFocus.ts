@@ -68,8 +68,8 @@ function plausible(el: HTMLElement | null | undefined): el is HTMLElement {
  * hidden` ancestor, a future `inert` spelling, an engine quirk -- falls through
  * to the next one instead of ending the restore on nothing.
  */
-function tryFocus(el: HTMLElement): boolean {
-  el.focus()
+function tryFocus(el: HTMLElement, opts?: FocusOptions): boolean {
+  el.focus(opts)
   return document.activeElement === el
 }
 
@@ -94,7 +94,10 @@ export function restoreOpenerFocus(
   const fallback = opener?.fallback?.()
   if (plausible(fallback) && tryFocus(fallback)) return 'fallback'
 
-  if (plausible(finalFallback) && tryFocus(finalFallback)) return 'final'
+  // `<main>` is the whole page's content, so focusing it needs no scroll, and a
+  // plain focus() makes one: it carried a tab just opened from Search down past
+  // its own header (118px at phone width).
+  if (plausible(finalFallback) && tryFocus(finalFallback, { preventScroll: true })) return 'final'
 
   return 'none'
 }

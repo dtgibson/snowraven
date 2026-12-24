@@ -167,6 +167,8 @@ jobs:
             timeout: 45
           - shard: slash-spuh
             timeout: 25
+          - shard: tab-scroll
+            timeout: 25
           - shard: rest
             timeout: 75
     timeout-minutes: ${{ matrix.timeout }}

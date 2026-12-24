@@ -59,6 +59,7 @@ const REPO_DIST = fileURLToPath(new URL('../../../frontend/dist/', import.meta.u
 const ORDER = [
   'verify-webkit-tab-premise.mjs',
   'verify-palette.mjs',
+  'verify-tab-scroll.mjs',
   'verify-backlog-alert.mjs',
   'verify-named-birds-header.mjs',
   'verify-named-bird-media-links.mjs',
@@ -211,6 +212,10 @@ const BUDGET_MS = {
   // near 5, so 900 s is four times the reading rounded up to 300 s, the margin
   // the other budgeted harnesses carry for a shared runner.
   'verify-slash-spuh.mjs': 900_000,
+  // Eleven routes, the stays, full screen and the inset at two widths in both
+  // engines. MEASURED on the dev Mac: 152 s at full speed and 232 s at
+  // SR_VERIFY_SLOW_MS=300, so 900 s is four times the slower, near enough.
+  'verify-tab-scroll.mjs': 900_000,
 }
 const rawTimeout = Number(process.env.SR_VERIFY_TIMEOUT_MS)
 const OVERRIDE_MS = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : null
@@ -294,7 +299,8 @@ const budgetFor = unit => OVERRIDE_MS ?? unit.budgetMs ?? BUDGET_MS[unit.harness
 //
 // THE SLASHES AND SPUHS HARNESS HAS A SHARD OF ITS OWN (spuh-and-slash-reports
 // schema 12.7), so adding it moves no existing job's bound, `rest`'s included,
-// and its rehearsal (`--shard=slash-spuh`) runs it alone.
+// and its rehearsal (`--shard=slash-spuh`) runs it alone. The tab scroll harness
+// (fixes-and-tauri-2-13) has one of its own for the same reason.
 const FT = 'verify-family-tree.mjs'
 const SHARDS = [
   { name: 'family-tree-chromium-legs-1-17', units: [{ harness: FT, args: ['--engine=chromium', '--legs=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17'], budgetMs: 3_600_000 }] },
@@ -304,6 +310,7 @@ const SHARDS = [
   { name: 'hotspot-reports-pigeon', units: [{ harness: 'verify-hotspot-reports.mjs' }, { harness: 'verify-all-white-pigeon.mjs' }] },
   { name: 'setup-flow', units: [{ harness: 'verify-setup-flow.mjs' }] },
   { name: 'slash-spuh', units: [{ harness: 'verify-slash-spuh.mjs' }] },
+  { name: 'tab-scroll', units: [{ harness: 'verify-tab-scroll.mjs' }] },
   { name: 'rest', rest: true },
 ]
 

@@ -9627,6 +9627,15 @@ select:focus-visible {
    ring block, which sets no radius, so nothing competes for the property. */
 .sr-sd-detail:focus-visible { border-radius: 12px; }
 
+/* Apps only: an arrival (a species opened from another tab, a pick from Slashes
+   and spuhs) scrolls one of these two to the window's top edge, which in the
+   apps is under the status bar. The margin stops it below the bar. The two
+   gates are the same as every other inset rule's, near the top of this file. */
+.sr-ios-app .sr-sd-root,
+.sr-ios-app .sr-sd-detail { scroll-margin-top: env(safe-area-inset-top, 0px); }
+.sr-android-app .sr-sd-root,
+.sr-android-app .sr-sd-detail { scroll-margin-top: var(--sr-inset-top, 0px); }
+
 /* Phone tier. A trailing block, like the two above, because these rules must
    follow the base rules they refine; the established tier block sits earlier
    in this file. The toggles keep the shipped height (decisions.md D-09). */

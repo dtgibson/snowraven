@@ -6,7 +6,7 @@
 // branch of the liveness gate is exercised, and the four returned labels are
 // what let a test assert the BRANCH rather than only the outcome -- so a gate
 // that happened to reach the right element for the wrong reason still fails.
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { restoreOpenerFocus } from './paletteFocus'
 
 function mount(html: string): HTMLElement {
@@ -71,6 +71,18 @@ describe('the liveness gate, in order', () => {
     mount('<main id="final" tabindex="-1"></main>')
     expect(restoreOpenerFocus(null, byId('final'))).toBe('final')
     expect(document.activeElement).toBe(byId('final'))
+  })
+
+  it('focuses the final fallback without scrolling to it, and a trigger as before', () => {
+    // The final fallback is <main>; a plain focus() moved a tab just opened from
+    // Search down past its header. Where the page lands is verify-tab-scroll.mjs's.
+    mount('<button id="t"></button><main id="final" tabindex="-1"></main>')
+    const onMain = vi.spyOn(byId('final'), 'focus')
+    const onTrigger = vi.spyOn(byId('t'), 'focus')
+    restoreOpenerFocus(null, byId('final'))
+    expect(onMain).toHaveBeenCalledWith({ preventScroll: true })
+    restoreOpenerFocus({ trigger: () => byId('t') }, byId('final'))
+    expect(onTrigger).toHaveBeenCalledWith(undefined)
   })
 
   it('REJECTS <body> as a trigger, which is what the chord captures most of the time', () => {

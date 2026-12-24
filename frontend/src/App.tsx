@@ -11,6 +11,7 @@ import { isTauri } from './lib/platform'
 import { showICloudSync } from './lib/platformGates'
 import { notifyFilesChanged } from './lib/filesChanged'
 import { useFilesEpoch } from './lib/useFilesEpoch'
+import { useTabScrollReset } from './lib/useTabScrollReset'
 import { notifyKeysChanged } from './lib/keysChanged'
 import { useKeysEpoch } from './lib/useKeysEpoch'
 import { widgetsSupported } from './lib/widgets/widgetHandover'
@@ -219,6 +220,8 @@ export default function App() {
     setLinkTabId(pendingLink.id)
     setActiveTab('map-explorer')
   }
+  // Whichever route changed the tab, it opens at its top.
+  useTabScrollReset(activeTab)
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ kind: 'idle' })
   const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null)
   // The data-file epoch (lib/filesChanged.ts): bumped by a Settings upload or
