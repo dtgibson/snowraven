@@ -31,9 +31,9 @@
 //     core:window:default. Tauri checks a deny before any allow, so a lookup
 //     that reached the webview's IPC is refused there (defense in depth; the
 //     identifiers themselves are validated by tauri-build at compile time).
-//   - OUTSIDE IT: tao, tauri and every plugin's own code (vendored or not), a
+//   - OUTSIDE IT: tao, tauri and every plugin's own code, a
 //     call reached through a renamed import or a macro, and Swift in the
-//     extensions. The vendored tao is deliberately not patched (brief).
+//     extensions.
 //
 // All four Rust spellings are guarded although only two are the measured
 // aborts: the other two are the same family in tao's iOS code, and nothing in

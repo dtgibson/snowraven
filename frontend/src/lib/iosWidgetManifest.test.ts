@@ -3,7 +3,7 @@
 // FR-49; QA-20, QA-34, QA-39, QA-40, QA-49).
 //
 // The widget feature lives in files nothing in CI can build (a Swift extension
-// target, Apple plists, entitlements, an xcodegen spec, a vendored Rust crate),
+// target, Apple plists, entitlements, an xcodegen spec, a Rust dependency),
 // so what they must agree on is pinned here, in pure JS, on every CI run:
 //   * the `snowraven` URL scheme, identical in the three iOS plist sources
 //     (the Tauri overlay, the generated plist the build reads, and the xcodegen
@@ -14,7 +14,14 @@
 //     17.0 while the app stays on 16.0, embedded by the app, and its version
 //     keys build settings stamped from the app's plist, never a literal;
 //   * the App Group, the same single id in both entitlement files;
-//   * the vendored tao forward that delivers a cold-start widget tap.
+//   * a tao that delivers a cold-start widget tap: 0.38 or later, from
+//     crates.io. tao 0.38 hands the launching URL to the app as Event::Opened
+//     (`connect_scene` in its platform_impl/ios/app_state.rs, reading
+//     URLContexts through an Option, because the generated binding aborts on
+//     the nil an ordinary launch carries), and 0.36 fixed the scene
+//     configuration use-after-free that crashed 1.0.31 at launch
+//     (tauri-apps/tao#1244). Both were a vendored patch until then. What this
+//     row cannot see is tao's own code, so a tao upgrade re-reads both places.
 //
 // Each check is a pure function over file text, run once against the real
 // files and once against a one-character mutation of them, so a check that
@@ -31,7 +38,8 @@ const PROJECT_YML = 'src-tauri/gen/apple/project.yml'
 const EXT_PLIST = 'src-tauri/gen/apple/snowraven_widgets/Info.plist'
 const APP_ENT = 'src-tauri/gen/apple/snowraven_iOS/snowraven_iOS.entitlements'
 const EXT_ENT = 'src-tauri/gen/apple/snowraven_widgets/snowraven_widgets.entitlements'
-const TAO_SCENE = 'src-tauri/vendor/tao/src/platform_impl/ios/scene.rs'
+const CARGO_LOCK = 'src-tauri/Cargo.lock'
+const CARGO_TOML = 'src-tauri/Cargo.toml'
 const MAC_PLIST = 'src-tauri/Info.plist'
 const TAURI_CONF = 'src-tauri/tauri.conf.json'
 
@@ -126,29 +134,18 @@ function appGroups(xml: string): PlistValue | undefined {
   return dict(xml)['com.apple.security.application-groups']
 }
 
-/** Rust source with // comments removed (so the forward cannot be satisfied by prose). */
-function stripRustComments(src: string): string {
-  return src.split('\n').map(l => l.replace(/\/\/.*$/, '')).join('\n')
-}
-
-/** The cold-start forward sits inside scene_willConnectToSession_options and emits Opened. */
-function taoForwardProblems(src: string): string[] {
-  const code = stripRustComments(src)
-  const start = code.indexOf('fn scene_willConnectToSession_options(')
-  const end = code.indexOf('#[unsafe(method(sceneDidDisconnect:))]', start)
-  if (start < 0 || end < 0) return ['scene_willConnectToSession_options not found']
-  const body = code.slice(start, end)
+/** Cargo resolves one tao, from crates.io, at a version that carries both iOS fixes. */
+function taoSourceProblems(lock: string, cargoToml: string): string[] {
   const out: string[] = []
-  if (!body.includes('app_state::connect_scene(scene, connection_options);')) out.push('the upstream connect_scene call')
-  if (!/let contexts: Option<Retained<NSSet<UIOpenURLContext>>> =\s*objc2::msg_send!\[connection_options, URLContexts\];/.test(body)) {
-    out.push('the Option-typed URLContexts read')
+  const blocks = lock.split('[[package]]\n').filter(b => b.startsWith('name = "tao"\n'))
+  if (blocks.length !== 1) out.push(`Cargo.lock holds ${blocks.length} tao packages, not one`)
+  for (const b of blocks) {
+    const [, major, minor] = /^version = "(\d+)\.(\d+)\./m.exec(b) ?? []
+    if (Number(major) === 0 ? !(Number(minor) >= 38) : !(Number(major) >= 1)) out.push(`tao ${major}.${minor} predates the cold-start forward (0.38)`)
+    if (!/^source = "registry\+https:\/\/github\.com\/rust-lang\/crates\.io-index"$/m.test(b)) out.push('tao does not come from crates.io')
   }
-  // The generated binding declares a non-optional return and panics on the
-  // nil UIKit returns for an ordinary launch: an abort on EVERY launch,
-  // measured. Never call it here.
-  if (body.includes('.URLContexts()')) out.push('the crashing URLContexts() binding')
-  if (!body.includes('Event::Opened { urls }')) out.push('the Event::Opened emit')
-  if (body.includes('SceneRequested')) out.push('the forward must never emit SceneRequested')
+  const toml = cargoToml.split('\n').map(l => l.replace(/#.*$/, '')).join('\n')
+  if (/^\s*\[(patch|replace)\b/m.test(toml)) out.push('src-tauri/Cargo.toml patches a dependency')
   return out
 }
 
@@ -230,9 +227,9 @@ describe('the App Group (FR-47, QA-49)', () => {
   })
 })
 
-describe('the vendored cold-start forward (schema.md section 4.3)', () => {
-  it('scene_willConnectToSession_options forwards the launching URLs as Event::Opened', () => {
-    expect(taoForwardProblems(read(TAO_SCENE))).toEqual([])
+describe('the tao that delivers a cold-start widget tap (schema.md section 4.3)', () => {
+  it('is one tao, 0.38 or later, from crates.io, with nothing patched over it', () => {
+    expect(taoSourceProblems(read(CARGO_LOCK), read(CARGO_TOML))).toEqual([])
   })
 })
 
@@ -240,7 +237,9 @@ describe('the vendored cold-start forward (schema.md section 4.3)', () => {
 
 describe('each check goes red on a one-character mutation of its source (QA-49)', () => {
   const extPlist = read(EXT_PLIST)
-  const tao = read(TAO_SCENE)
+  const lock = read(CARGO_LOCK)
+  const cargoToml = read(CARGO_TOML)
+  const TAO_BLOCK = /(\[\[package\]\]\nname = "tao"\nversion = ")[^"]+/
   const cases: [string, () => string[] | boolean][] = [
     ['overlay scheme', () => urlTypeProblems(overlay.replace('<string>snowraven</string>', '<string>snowravex</string>'))],
     ['generated scheme', () => urlTypeProblems(generated.replace('<string>snowraven</string>', '<string>snowravem</string>'))],
@@ -258,9 +257,12 @@ describe('each check goes red on a one-character mutation of its source (QA-49)'
     ['version stamp', () => projectProblems(yml.replace('Add :CFBundleVersion string $B', 'Add :CFBundleVersion string 1'))],
     ['xcodegen entitlements key', () => projectProblems(yml.replace('    scheme:\n      environmentVariables:', '    entitlements:\n      path: snowraven_iOS/snowraven_iOS.entitlements\n    scheme:\n      environmentVariables:'))],
     ['app group', () => JSON.stringify(appGroups(read(APP_ENT).replace(APP_GROUP, 'group.com.dtgibson.snowravem'))) === JSON.stringify([APP_GROUP])],
-    ['tao forward removed', () => taoForwardProblems(tao.replace('connection_options, URLContexts]', 'connection_options, URLContextz]'))],
-    ['tao crashing binding', () => taoForwardProblems(tao.replace('let urls: Vec<url::Url> = contexts', 'let _c = connection_options.URLContexts();\n        let urls: Vec<url::Url> = contexts'))],
-    ['tao forward commented out', () => taoForwardProblems(tao.replace(/(\n\s*)(app_state::handle_nonuser_event\(EventWrapper::StaticEvent\(Event::Opened \{ urls \}\)\);)/, '$1// $2'))],
+    ['tao below the forward', () => taoSourceProblems(lock.replace(TAO_BLOCK, '$1' + '0.37.3'), cargoToml)],
+    ['tao from a path (a path package has no source line)', () => taoSourceProblems(lock.replace(/(\[\[package\]\]\nname = "tao"\nversion = "[^"]+"\n)source = .*\n/, '$1'), cargoToml)],
+    ['tao from git', () => taoSourceProblems(lock.replace(/(\[\[package\]\]\nname = "tao"\nversion = "[^"]+"\nsource = ")registry/, '$1git'), cargoToml)],
+    ['tao missing', () => taoSourceProblems(lock.replace('name = "tao"\n', 'name = "taoo"\n'), cargoToml)],
+    ['tao patched', () => taoSourceProblems(lock, `${cargoToml}\n[patch.crates-io]\ntao = { path = "vendor/tao" }\n`)],
+    ['tao replaced in its own patch table', () => taoSourceProblems(lock, `${cargoToml}\n[patch.crates-io.tao]\ngit = "https://example.org/tao"\n`)],
   ]
   it.each(cases)('%s', (_name, run) => {
     const r = run()
@@ -272,6 +274,6 @@ describe('each check goes red on a one-character mutation of its source (QA-49)'
     expect(overlay.replace('<string>snowraven</string>', '<string>snowravex</string>')).not.toBe(overlay)
     expect(yml.replace('deploymentTarget: "17.0"', 'deploymentTarget: "16.0"')).not.toBe(yml)
     expect(read(EXT_PLIST).replace('$(MARKETING_VERSION)', '1.0.36')).not.toBe(read(EXT_PLIST))
-    expect(read(TAO_SCENE).replace('connection_options, URLContexts]', 'connection_options, URLContextz]')).not.toBe(read(TAO_SCENE))
+    expect(lock.replace(TAO_BLOCK, '$10.37.3')).not.toBe(lock)
   })
 })

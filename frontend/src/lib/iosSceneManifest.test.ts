@@ -21,11 +21,11 @@
 // later was the FIX, tauri-apps/tao#1245, first released in tao 0.36.0. Until
 // then the implementation returned a pointer to a `Retained` dropped at function
 // exit, so UIKit received a freed `UISceneConfiguration` and RELEASE builds
-// crashed on launch (tauri-apps/tao#1244) -- which is what shipped in 1.0.31 and
-// why `src-tauri/vendor/tao` exists. The guard's conclusion is UNCHANGED and this
-// file is deliberately not weakened: the manifest was the trigger of that crash,
-// not its cause, and a newer tao retires the vendored patch rather than this
-// manifest.
+// crashed on launch (tauri-apps/tao#1244) -- which is what shipped in 1.0.31. A
+// vendored copy of tao carried the fix until the app moved to tao 0.38 from
+// crates.io (`iosWidgetManifest.test.ts` holds that floor). The guard's
+// conclusion is UNCHANGED and this file is deliberately not weakened: the
+// manifest was the trigger of that crash, not its cause.
 //
 // THE FAILURE IS SILENT, WHICH IS WHY THE VALUES ARE PINNED RATHER THAN
 // DOCUMENTED. Measured on an iOS 27.0 simulator: with

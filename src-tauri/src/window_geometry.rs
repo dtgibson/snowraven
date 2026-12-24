@@ -66,7 +66,7 @@
 //! Both were measured on macOS 26.6 (Darwin 25.6), in a dev binary and again in
 //! a signed `.app` bundle, not inferred:
 //!
-//! 1. **`available_monitors()` returns an EMPTY list.** tao 0.35's macOS
+//! 1. **`available_monitors()` returns an EMPTY list.** tao's macOS
 //!    implementation is backed by `CGGetActiveDisplayList`, which now reports a
 //!    count of zero; reproduced standalone against `core-graphics` 0.25 with no
 //!    tauri in the picture, so it is a platform change rather than anything in

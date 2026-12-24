@@ -6430,7 +6430,3 @@ dependencies = [
  "syn 2.0.117",
  "winnow",
 ]
-
-[[patch.unused]]
-name = "tao"
-version = "0.35.3"

@@ -87,8 +87,9 @@ targets:
         # makes true. Its implementation returned a pointer to a Retained
         # dropped at function exit, so UIKit received a freed
         # UISceneConfiguration and the app crashed on launch in RELEASE builds
-        # (tauri-apps/tao#1244). That is why src-tauri/vendor/tao exists. The
-        # manifest was the trigger, not the fault, and is still correct.
+        # (tauri-apps/tao#1244). tao#1245 fixed that in 0.36, and the app takes
+        # tao 0.38 or later from crates.io. The manifest was the trigger, not
+        # the fault, and is still correct.
         #
         # UIApplicationSupportsMultipleScenes must be TRUE, and this was settled
         # by LAUNCHING on an iOS 27.0 simulator (iPhone 18 Pro), not by reading
