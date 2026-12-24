@@ -294,3 +294,15 @@ The bump, upload, App Store and pre-tag scripts print what they would do unless 
 - **Tree afterwards:** both iOS plists are unchanged. The build rewrote two lines of `src-tauri/gen/apple/snowraven.xcodeproj/project.pbxproj`, `PRODUCT_NAME = SnowRaven;` to `PRODUCT_NAME = "SnowRaven";`. Left in place; it must be reverted or committed before `release.sh`, which refuses a dirty tree.
 
 Not run: `fdroid build`, `fdroid scanner`, any Android build or emulator check, any upload, and a launch of this build on a device.
+
+## Orchestrator, the release push (2026-12-24)
+
+- **Sign-off:** the user approved the ship, the What's New sentence ("Tabs and the freeze") and the website version stamp in the orchestrator's session. The release commit is `2bbc32b0`; the recipe commit above it is `baea6ce9`.
+- **Age rating:** the user answered No to both new questions in the orchestrator's session. They were written at 17:45 UTC while 1.0.87's record was in preparation, because the app info is one per app and that record opened the editable window: declaration `5ff78ff1`, `sharedLocation=false`, `datingAndRelationships=false`, PATCH 200, read back equal with no other field moved. The 1.0.87 session held its submission for the write and then submitted, so the answers ride that review. `asc-1088.mjs age-rating-set` gained `--on-previous` for this.
+- **1.0.87 on the App Store:** its own record, waiting for review, so nothing rolls up and 1.0.88's record waits for Apple's approval of it.
+- **Step 9 (Android location check):** already done on the emulator at `0c9221ea` (QA report, "Android emulator errand"; decisions, D-20). The merge of 1.0.87 changed no Android native file, so it was not repeated.
+- **Push:** `438f363f..85ade3ee` to `main`, no tag. The Windows and Android builds started by hand on `85ade3ee` were both green (runs 51638852096 and 51638855277).
+- **First `Pipeline` run on the push, 51638811318: not green, and no check failed.** Ten of twelve jobs succeeded. Two had no verdict:
+  - `Native`: no step ran; GitHub's annotation says no runner acquired the job.
+  - `Real engines (family-tree-leg-18)`: GitHub's "Install Chromium and WebKit" step took 47 minutes (45 seconds in the run before, and in seven of this run's other shards; 21 minutes in one more, which still passed). The check itself started at minute 50 and was cut by the job's 55 minute limit five minutes in. It takes about eleven.
+- **Route taken:** no job was re-run. This records commit is pushed on top, and the run GitHub starts on it is the run of record; the tag waits for it to be green in every job. No shipped file differs from the release commit, so the tag still goes on `2bbc32b0` and the archive stands.
