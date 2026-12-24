@@ -8,7 +8,7 @@ Map Explorer's Species tile, both in-view lists, the visited-hotspot popup and t
 
 1. Load `website/demo/snowraven-demo-ebird-backup.csv` and open Map Explorer, My Sightings. The Species tile reads 149, as Life Lists does (it read 154).
 2. In Sightings in view, Sterling Forest SP reads 116 species (it read 121). The other nine places are unchanged.
-3. Pick "Downy/Hairy Woodpecker" in the Species filter. The pin and its observation stay, the tile reads 0, and a line under the figures, and in the pin's popup, says that no sighting here counts toward a life list.
+3. Pick "Downy/Hairy Woodpecker" in the Species filter. The pin and its observation stay, the tile reads 0, and a line under the filter, and in the pin's popup, says that no sighting here counts toward a life list.
 4. With an eBird key, open Hotspots, search near a place you have birded, set Color pins by to My species, and open a visited hotspot. "My species" and "species recorded" show one number.
 5. Automated: `cd frontend && npx vitest run src/components/MapExplorerSpeciesCount.test.tsx`
 
@@ -16,7 +16,7 @@ Map Explorer's Species tile, both in-view lists, the visited-hotspot popup and t
 
 - **One figure per hotspot.** `speciesCount` on a visited pin now reads `buildHotspotPersonalStats`, the source of "My species"; the second, raw-name set in `obsLocationsByLocId` is gone (D-03). As before, a pin holds the number from when its search ran.
 - **Escapees are read passively.** The `useProvenanceLookup` call moved above the tile's memo, unchanged. Map Explorer still never starts the check, and no request is added.
-- **The filter on a name that does not count** (D-02) is one muted sentence in existing tokens.
+- **The filter on a name that does not count** (D-02) is one muted sentence in existing tokens, in the panel's scrolling area so the pinned stats footer does not grow.
 - **The change measured in both directions.** The new suite gives every name in the bundled taxonomy its own place and compares the result with eBird's category data, not with the app's predicate: the names dropped are exactly those eBird does not count, nothing is added, and every other name folds to its species. Empty input is the first row. Nine mutants of the fix each turn the suite red.
 - **Why a new test file.** The existing Map Explorer suites stub the marker layers out, and this one needs both real popups.
 - **No new scan over user text.** The two helpers are the existing ones, called once per row at one more site.

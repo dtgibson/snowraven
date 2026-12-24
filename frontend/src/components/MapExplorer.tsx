@@ -2354,6 +2354,17 @@ export function MapExplorer({ onGoToSettings, onNavigateToMediaList, keysVersion
                   size="panel"
                   className="sr-input-16"
                 />
+                {/* Pins on the map beside a Species tile of 0 (a slash, spuh,
+                    hybrid or escapee picked just above) is right but reads as a
+                    fault, so say why. Nothing is drawn when no sighting matches.
+                    It scrolls with the filters: in the pinned stats footer it
+                    took the scrolling area's height on a small phone with large
+                    text (D-02). */}
+                {stats.obs > 0 && stats.species === 0 && (
+                  <p style={{ margin: '6px 0 0', fontSize: '0.75rem', color: 'var(--sr-text-muted)' }}>
+                    {NO_COUNTED_SIGHTING_NOTE}
+                  </p>
+                )}
               </div>
               {/* Date range */}
               <div style={{ marginBottom: 12 }}>
@@ -2506,14 +2517,6 @@ export function MapExplorer({ onGoToSettings, onNavigateToMediaList, keysVersion
           </div>
         ))}
       </div>
-      {/* Pins on the map beside a Species tile of 0 (a slash, spuh, hybrid or
-          escapee picked in the Species filter) is right but reads as a fault, so
-          say why. Nothing is drawn when no sighting matches the filters. */}
-      {stats.obs > 0 && stats.species === 0 && (
-        <p style={{ margin: 0, padding: '0 16px 12px', flexShrink: 0, textAlign: 'center', fontSize: '0.75rem', color: 'var(--sr-text-muted)' }}>
-          {NO_COUNTED_SIGHTING_NOTE}
-        </p>
-      )}
     </div>
   )
 

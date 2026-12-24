@@ -19,12 +19,13 @@ What would reverse it: the user asking for the place figures to leave escapees o
 
 Picking a slash, spuh, hybrid or (once Statistics has confirmed it) an escapee in My Sightings' Species filter keeps its pins and observations while the Species tile correctly reads 0. A bare 0 beside pins, and a popup heading with nothing under it, both read as faults. So:
 
-- The tile keeps its honest **0**, and one muted line under the three figures says "No sighting here counts toward a life list." It is drawn only when there are sightings and none of them counts; with no sightings at all, the 0 needs no explanation.
+- The tile keeps its honest **0**, and one muted line directly under the Species filter says "No sighting here counts toward a life list." It is drawn only when there are sightings and none of them counts; with no sightings at all, the 0 needs no explanation.
+- The line sits in the panel's scrolling area, not in the pinned footer with the figures, where it was first built. QA measured that first placement taking its height out of the scrolling filters: 60px down to 3px at 320x640 with 125% text, 25px to 0 at 375x667 with 150%, and 15px to 0 at 390x844 with 200%, which put the filter that clears the state out of easy reach. Under the filter it is beside the choice that causes the 0, and the pinned part of the panel is what it was before this build. With the Filters section collapsed the line is hidden along with the filter.
 - A place's popup shows the same sentence under "Species seen here" when its list is empty.
 - The in-view row keeps "0 species", and a visited hotspot's popup keeps "0 species recorded". Both are true, and with "My species" on, the hotspot popup already says "Only spuh and slash entries so far."
 - For an escapee the tile reads 0 with the sentence, and the popup still names the bird, because D-01 keeps escapees in place figures.
 
-One sentence serves both surfaces (`NO_COUNTED_SIGHTING_NOTE` in `frontend/src/lib/exoticCopy.ts`). It names no kind of form, so it stays true for an escapee under the tile. Not chosen: listing the uncounted names in the popup (it would put a slash back under "Species seen here"), and counting the picked name as 1 (the tile would disagree with the life list again).
+One sentence serves both surfaces (`NO_COUNTED_SIGHTING_NOTE` in `frontend/src/lib/exoticCopy.ts`). It names no kind of form, so it stays true for an escapee beside the tile. Not chosen: listing the uncounted names in the popup (it would put a slash back under "Species seen here"), and counting the picked name as 1 (the tile would disagree with the life list again).
 
 ## D-03: the hotspot popup reads the figure "My species" already uses (The Engineer, 2026-12-23)
 

@@ -216,6 +216,20 @@ describe('My Sightings counts species the way a life list does', () => {
 })
 
 describe('the Species filter on a name that does not count', () => {
+  it('the note sits in the scrolling filters, never in the pinned stats footer', async () => {
+    pickSpecies(await renderMap(), SLASH)
+    const scroller = (el: Element | null): Element | null => {
+      while (el && (el as HTMLElement).style.overflowY !== 'auto') el = el.parentElement
+      return el
+    }
+    const scroll = scroller(document.getElementById('sr-map-filter-panel'))!
+    expect(scroll).not.toBeNull()
+    expect(scroll.contains(screen.getByText(NO_COUNTED_SIGHTING_NOTE))).toBe(true)
+    // Outside the scrolling area the panel holds the three figures and no more.
+    const pinned = [...scroll.parentElement!.children].filter(el => el !== scroll)
+    expect(pinned.map(el => el.textContent)).toEqual(['1Locations0Species1Obs'])
+  })
+
   it.each([SLASH, SPUH, HYBRID])('%s: the sighting stays, the figures read 0 and both places say why', async (name) => {
     pickSpecies(await renderMap(), name)
     expect([statValue('Locations'), statValue('Species'), statValue('Obs')]).toEqual(['1', '0', '1'])
