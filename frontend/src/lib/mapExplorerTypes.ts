@@ -65,6 +65,9 @@ export interface LocationGroup {
   lat: number
   lng: number
   count: number
+  /** The place's countable species: forms that do not count dropped on the raw
+   *  name, the rest folded with normalizeSpeciesName. Escapees are kept; only the
+   *  Species tile leaves them out. May be empty while `count` is not. */
   species: Set<string>
   lastDate: string
 }

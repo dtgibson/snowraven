@@ -9,6 +9,7 @@ import type { FeatureCollection, Point } from 'geojson'
 import { heatWeightDivisor, heatRadiusPx, heatIntensityFactor } from '../../lib/heat'
 import { pinFillRadiusExpr, pinOpacityExpr, ATLAS_DIM_FACTOR, PIN_STROKE_WIDTH, POINT_SIZE_RADIUS_FACTOR, updateMapCursor } from '../../lib/mapPins'
 import { formatDate } from '../../lib/formatDate'
+import { NO_COUNTED_SIGHTING_NOTE } from '../../lib/exoticCopy'
 import type { LocationGroup, DisplayMode, PointSize } from '../../lib/mapExplorerTypes'
 
 // Resolved value of a --sr-* token, refreshed on a light/dark theme change. GL
@@ -133,6 +134,9 @@ export function SightingMarkers({ locations, displayMode, pointSize = 'normal', 
         </div>
         <div style={{ fontSize: '0.75rem', color: 'var(--sr-text-muted)', marginBottom: 10 }}>Last: {formatDate(selLoc.lastDate)}</div>
         <div style={{ fontSize: '0.625rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--sr-text-muted)', marginBottom: 5 }}>Species seen here</div>
+        {selLoc.species.size === 0 && (
+          <div style={{ fontSize: '0.75rem', color: 'var(--sr-text-muted)' }}>{NO_COUNTED_SIGHTING_NOTE}</div>
+        )}
         {[...selLoc.species].slice(0, 5).map(s => (
           <div key={s} className="sr-wrap-anywhere" style={{ fontSize: '0.75rem', color: 'var(--sr-text)', marginBottom: 2 }}>{s}</div>
         ))}

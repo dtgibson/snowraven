@@ -10,6 +10,10 @@
 // `components/SpeciesDetailEscapees.test.tsx` covers it, including the
 // empty-set no-op and the confirmation step, through the real passive hook.
 //
+// Since map-explorer-species-count it also reaches the Map Explorer's Species
+// tile, inline in the component as well; `components/MapExplorerSpeciesCount.test.tsx`
+// covers it through the real passive hook.
+//
 // Two properties are asserted for every surface, because together they are what
 // makes the feature safe to ship half-resolved:
 //

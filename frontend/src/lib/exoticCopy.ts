@@ -39,6 +39,15 @@ export const COUNT_RULE_SENTENCE = countRuleSentence(true)
 export const COUNT_RULE_SENTENCE_NO_ESCAPEES = countRuleSentence(false)
 
 /**
+ * Map Explorer's My Sightings, where sightings are shown and none of them is a
+ * counted species: under the Species tile at 0, and in a place's popup in place
+ * of its empty species list (map-explorer-species-count, D-02). It names no kind,
+ * so it is true for a slash, spuh or hybrid on both surfaces and for an escapee
+ * under the tile (a popup lists its escapees, so it never shows this for one).
+ */
+export const NO_COUNTED_SIGHTING_NOTE = 'No sighting here counts toward a life list.'
+
+/**
  * The two rule sentences are ONE base plus an optional clause, so they are
  * generated rather than written twice (design-system.md's manifest rule: when a
  * preference's copy multiplies, generate every string from one source). Writing
