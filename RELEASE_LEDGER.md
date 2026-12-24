@@ -343,6 +343,24 @@ The entries below are the text as it stood in `CLAUDE.md`, split per ship and ot
   - **Privacy label: NOT LOOKED AT.** No API reads it, and nobody looked at it in the App Store Connect UI during this ship. The expectation is unchanged, "Data Not Collected": this release adds no request and stores nothing new. It is still owed a look in the UI, as at 1.0.84 and 1.0.85.
 - **The reads (GET only).** At 17:01 UTC: 43 version records, all `READY_FOR_SALE` (1.0.85 the newest); 116 builds, all `VALID`; the latest review submission `78024f96` `COMPLETE`; no 1.0.86 record or train. At the closeout (22:23 UTC): 44 version records (1.0.86 `WAITING_FOR_REVIEW`, 43 `READY_FOR_SALE`); 117 builds, all `VALID`.
 
+### 1.0.87 SHIP (2026-12-24)
+
+**ENTRY FROM THE 1.0.87 SHIP (2026-12-24 UTC and PST): ON ITS OWN NEW RECORD, SUBMITTED. 1.0.87 carries only itself (map-explorer-species-count).**
+
+**1.0.86 is RESOLVED.** Its own record `6ac7f809` is `READY_FOR_SALE` and its review submission `bb26fe8c` is `COMPLETE`. 1.0.85's record `73bb1799` stays `READY_FOR_SALE` (`78024f96` `COMPLETE`). Nothing was in review when the 1.0.87 record was created, and no version between them lacks a record, so nothing rolls up or is deferred. The user was offered a rollup of 1.0.87 into 1.0.88 and did not take it.
+
+- **The build:** the one build on the new 1.0.87 train `ecc10a92-c7f3-4c1f-b3f2-8cef631b73a5`, **1.0.87 (1.0.87.1), build id `79b7cecc-be5a-4e66-a9cb-7d619e29efbf`**, uploaded 2026-12-24 16:47:37 UTC (08:47 PST), `VALID`. `altool --validate-app` read "VERIFY SUCCEEDED with no errors" before the upload.
+  - **The IPA:** SHA-256 `373446aff065eaffd0e0be2fbe481a64db7da0f9b8385e7fbe57c0bee2fe29d0` (16,832,143 bytes), built from the release commit's shipped tree. The release commit stamped both plists 1.0.87 (1.0.87.1), so no stamp commit followed.
+  - **The archive departed from the runbook's order, as 1.0.85's did:** by the scratch files' times it was built from 16:21:30 to 16:23:16 UTC, just after `main` was pushed (its run was created at 16:20:46), where the runbook builds it before any push. The run of record was green, so nothing had to be remade.
+- **The user's iPhone check of that exact build: it launches.** The user reported that the app launches fine. The request also listed the Map Explorer steps; no result for them was reported, so they are recorded as not reported, not as passed. The user passed the build, which the request said would mean submit. Between the `v1.0.86` and `v1.0.87` tags the only changes under `src-tauri` are version stamps.
+- **1.0.87 is on its own new record `7079f1f5-4ad6-47ff-aa65-1bb3f5c99b50`**, created 2026-12-24 17:30:20 UTC on build 1.0.87.1, `AFTER_APPROVAL`, no phased release. **It was submitted as review submission `e9f6ccb5-3de9-46ef-b6fc-36e6be66c21b` at 2026-12-24 17:46:15 UTC and reads `WAITING_FOR_REVIEW`.**
+  - **What's New:** "Map Explorer now counts species the way your life list does." (60 characters), as the user approved it and equal to the three committed F-Droid changelogs. Written to en-US `113ee393-dd04-429f-b5a1-994b3709d5d7`.
+  - **Listing read-back:** ALL MATCH against `appstore/LISTING.md` and the review notes section, 21 fields, the promotional text (137 characters) included. Re-read at the closeout with the same result.
+  - **Screenshots:** the iPad 13-inch and iPhone Duo sets were replaced whole with the retaken frame 1 the user approved. The iPhone 6.9-inch set carried over, because its frame shows no changed figure. The read-back ended "ALL MATCH", 21 of 21 frames, and again at the closeout.
+  - **Age rating: COMPLETE on this submission.** `sharedLocation` and `datingAndRelationships`, unanswered at 1.0.84 to 1.0.86, are answered (Apple's deadline for both is 2027-01-12). The user answered No to both in the other session, the 1.0.88 run. That session wrote them on the editable app info `5ff78ff1-18f1-438c-a1ec-03556ed82594` at about 17:45 UTC, just before this submission, which carries them. This run wrote neither field; its read-only check reads that declaration complete. The approved declaration `d3469458` still reads both unanswered, which is expected until this version is approved.
+  - **Privacy label: NOT LOOKED AT.** No API reads it. The expectation is unchanged, "Data Not Collected": this release adds no request and stores nothing new. A look in the UI is still owed, as at 1.0.84 to 1.0.86.
+- **The reads (GET only).** Before the ship: 44 version records, all `READY_FOR_SALE`; 117 builds, all `VALID`; no 1.0.87 record or train. At the closeout (17:48 UTC): 45 version records (1.0.87 `WAITING_FOR_REVIEW`, 44 `READY_FOR_SALE`); 118 builds, all `VALID`.
+
 ## Android (GitHub APK and F-Droid)
 
 ### The rule
@@ -643,6 +661,30 @@ The entries below are the text as it stood in `CLAUDE.md`, split per ship and ot
 - **F-Droid's pictures:** the tablet set's frames 1 and 4 were retaken for this tag (the new Species Detail control in frame 4, and the demo's map count in frame 1). The phone set is unchanged.
 - **WebView:** 133 (133.0.6943.137), unchanged since the last measurement.
 
+### 1.0.87 SHIP (2026-12-24)
+
+**ENTRY FROM THE 1.0.87 SHIP (2026-12-24 UTC and PST): APK attached; F-Droid included and this tag not yet built.**
+- **The APK:** `SnowRaven_1.0.87_android_universal.apk` is on the v1.0.87 GitHub release (`496387794`, asset `935723373`, 80,348,802 bytes; SHA-256 `153ca52767d7ff790e5c26245e3f10c0615e2bfe3dd370d8787aef0137b50666`), attached 2026-12-24 17:06:20 UTC by the orchestrator. The asset's own digest equals the signed file's.
+  - It was signed from the CI artifact of the tag's run `51627223848`, with v2 and v3.
+  - Its signer certificate SHA-256 is `42a3576e445bda4a994793f2ffa056663113275c9805eb2f6cffdc252375996a`, the same as 1.0.53 to 1.0.86.
+  - It reads `versionName` 1.0.87 and `versionCode` 1000087.
+- **Its device check is Partial on API 36 emulator evidence, under the standing decision (CLAUDE.md, Versioning: the user owns no Android device), as at 1.0.53 to 1.0.86.**
+  - The exact signed bytes ran on the local `sr-api36-phone` emulator after `release.sh` had ended, seeded with the synthetic demo backup and no key.
+  - The app opened. On Map Explorer's My Sightings the Species tile reads 149 and Sterling Forest SP reads 116 species.
+  - **Not seen there:** the emulator had no network, so map tiles, pins and popups were not drawn.
+  - The log holds no SnowRaven `AndroidRuntime` line and no ANR.
+- **F-Droid, read at 2026-12-24 17:48 UTC, by GET only:**
+  - **fdroiddata's recipe on `master`:** `CurrentVersion` 1.0.86 and `CurrentVersionCode` 10000864, with no 1.0.87 entry. Its newest recipe commit is `33a771e6` ("bot: Update SnowRaven to 10000864", 2026-12-14 08:21:13 UTC), before the `v1.0.87` tag (tagged 2026-12-24 16:42:38 UTC).
+  - **The build logs:** those for 10000871, 10000872 and 10000874 answer 404 (not attempted). 1.0.86's three end `Successfully built com.dtgibson.snowraven:<code> from 04b45dc8...`, and 1.0.85's three `... from 70e869aa...`.
+  - **The package API:** f-droid.org lists 1.0.86, 1.0.85 and 1.0.84 (`suggestedVersionCode` 10000864).
+  - **So:**
+    - **1.0.87 is included and this tag not yet built.**
+    - **1.0.86, 1.0.85 and 1.0.84 are each included and this tag picked up**, all three published since the 1.0.86 ship's reading.
+    - 1.0.79, 1.0.80 and 1.0.81 stay superseded on F-Droid by 1.0.82.
+- **Nothing was sent to fdroiddata:** this tag changes no toolchain pin and no recipe build step, and with versions, codes and commits masked the in-repo recipe equals fdroiddata's (read before the tag). The in-repo recipe names 1.0.87 (codes 10000871, 10000872 and 10000874) and the tag's full commit `bf3233c2c0d4d384db9941e1211bfe86ecd7a05d` (recipe commit `532ccdca`). The three per-processor changelogs are at the tag.
+- **F-Droid's pictures:** the tablet set's frame 1 was retaken for this tag (the Species total, 154 to 149). The phone set shows no changed figure and is unchanged.
+- **WebView:** 133 (133.0.6943.137), unchanged since the last measurement.
+
 ## Desktop (Mac and Windows)
 
 The Mac and Windows legs, recorded per version from 1.0.77 on (earlier versions' desktop releases are in `DECISIONS.md` and each run's `deployment.md`). `release.sh` publishes both from the tag; the record is the GitHub release, the published DMG's three checks and `latest.json`.
@@ -693,3 +735,12 @@ The Mac and Windows legs, recorded per version from 1.0.77 on (earlier versions'
 
 **ENTRY FROM THE 1.0.86 SHIP (2026-12-13 UTC and PST): Mac and Windows released.**
 - **1.0.86:** release `480678744` (https://github.com/dtgibson/snowraven/releases/tag/v1.0.86), published 2026-12-13 18:14:59 UTC by `release.sh` (notarization submission `ea92719c-6387-49d6-9b85-ba5d92b3a300` Accepted) from the tag `v1.0.86` on `04b45dc8`. **The fourth ship under the tag-after-green steps, and green on its first run:** `main` was pushed to `bdc3b822` (the recipe commit after the release commit) at about 17:30 UTC, a fast-forward from `38a15d1e`, and its run of record `49140870099` ran from 17:30:39 to 17:51:23 UTC and read green in all eleven jobs on its first attempt: Backend, Frontend, Native and the eight real-engine shards, the new `slash-spuh` shard included (17:30:41 to 17:34:57 UTC). The tag followed (tagged 17:52:00 UTC), and both tag builds were green: Windows `49143144558` (17:52:03 to 18:02:36 UTC) and Android `49143144602` (17:52:04 to 18:09:39 UTC). The iOS archive was built before the push, as the runbook asks. **Mac:** `SnowRaven_1.0.86_universal.dmg` (32,275,232 bytes, SHA-256 `fb0c2e82988215d8099a08d7364387464f33c87f847c15d9a3b004316ea5524e`), notarization accepted and stapled; the published file, downloaded back at the closeout, passes `codesign --verify` (valid, satisfies its Designated Requirement), `stapler validate` and `spctl` (accepted, Notarized Developer ID). **Windows:** `SnowRaven_1.0.86_x64-setup.exe` (10,597,908 bytes, SHA-256 `950ce6647e220a8b0508addd8b79a993586209c4a215e6f3d1fc8fe9d4e31786`), byte-identical to the `windows-build` artifact of `49143144558`, the Windows run on the tag's commit (re-downloaded and compared at the closeout), signed for the updater with the local key (unsigned for Authenticode, as always). **Update feed:** `latest.json` at 1.0.86 with `darwin-aarch64`, `darwin-x86_64` and `windows-x86_64`, each signature equal to its `.sig` asset, and `releases/latest/download/latest.json` serves it, so the in-app update reaches every desktop install. **The website** deployed from the same push (run `49140870109`), and the live page reads the 1.0.86 pill, its label and the footer, with the retaken pictures (`species.webp`, `family-tree.webp`, `map.webp`, `map-dark.webp`) and the demo download's six new rows.
+
+### 1.0.87 SHIP (2026-12-24)
+
+**ENTRY FROM THE 1.0.87 SHIP (2026-12-24 UTC and PST): Mac and Windows released.**
+- **1.0.87:** release `496387794` (https://github.com/dtgibson/snowraven/releases/tag/v1.0.87), published 2026-12-24 17:01:46 UTC by `release.sh` (notarization submission `a6a00313-88e9-4b85-a21e-a95ea2cdfc11` Accepted) from the tag `v1.0.87` on `bf3233c2`. **The fifth ship under the tag-after-green steps, and green on its first run:** the run of record `51623621353` on `532ccdca` (the recipe commit after the release commit) ran from 16:20:46 to 16:42:10 UTC and read green in every job on its first attempt: Backend, Frontend, Native and each real-engine shard. The tag followed (tagged 16:42:38 UTC), and both tag builds were green: Windows `51627223902` (16:42:41 to 16:52:58 UTC) and Android `51627223848` (16:42:41 to 16:56:36 UTC).
+  - **Mac:** `SnowRaven_1.0.87_universal.dmg` (32,275,342 bytes, SHA-256 `ec15f713d8e4d29f3bd6ce1d6c0a57c799dfe5e784de5b4d35fa2e93269d9bb4`), notarization accepted and stapled. The published file, downloaded back, passes `codesign --verify`, `stapler validate` and `spctl` (accepted, Notarized Developer ID).
+  - **Windows:** `SnowRaven_1.0.87_x64-setup.exe` (10,536,875 bytes, SHA-256 `168c4deef93386baae3bea30260a9b3521eead4d63a7414350f7be8729dd58e1`), byte-identical to the `windows-build` artifact of `51627223902` (re-downloaded and hashed at the closeout), signed for the updater with the local key (unsigned for Authenticode, as always).
+  - **Update feed:** `latest.json` at 1.0.87 with `darwin-aarch64`, `darwin-x86_64` and `windows-x86_64`, each signature equal to its `.sig` asset, and `releases/latest/download/latest.json` serves it, so the in-app update reaches every desktop install.
+  - **The website** deployed from the same push (run `51623621363`). The live page reads the 1.0.87 pill, its label and the footer, and serves the two retaken pictures (`map.webp`, `map-dark.webp`) byte for byte.
