@@ -546,7 +546,7 @@ h2.sect {
           <path d="M282,258 C300,244 340,240 362,252 C378,262 376,282 356,290 C330,300 296,296 284,282 C276,272 274,264 282,258 Z" fill="#F1EEE7"/>
           <!-- Bay Farm -->
           <path d="M356,300 C372,294 390,300 392,314 C394,326 380,334 366,330 C352,326 348,308 356,300 Z" fill="#F1EEE7"/>
-          <!-- Lake Merritt -->
+          <!-- Lake Marlowe -->
           <path d="M372,178 C380,170 396,170 400,180 C404,190 394,198 384,196 C374,194 368,186 372,178 Z" fill="#C9D8E4"/>
           <!-- Lake Chabot -->
           <path d="M560,330 C570,324 582,328 582,338 C582,348 570,352 562,346 C556,340 554,334 560,330 Z" fill="#C9D8E4"/>
@@ -687,27 +687,27 @@ h2.sect {
    Data: a realistic Alameda County search (fictional counts/ids)
    ================================================================ */
 const HOTSPOTS = [
-  { id:'L127440', name:'Cesar Chavez Park',                              kind:'visited',   x:285, y:66,  my:{sp:64,  cl:12}, act:{w:29, m:51}, raw:71,  last:'Aug 11, 2026' },
-  { id:'L302019', name:'Berkeley Aquatic Park',                          kind:'visited',   x:300, y:112, my:{sp:58,  cl:9},  act:{w:22, m:43}, raw:63,  last:'Jul 27, 2026' },
+  { id:'L127440', name:'Cedar Chapel Park',                              kind:'visited',   x:285, y:66,  my:{sp:64,  cl:12}, act:{w:29, m:51}, raw:71,  last:'Aug 11, 2026' },
+  { id:'L302019', name:'Beckford Aquatic Park',                          kind:'visited',   x:300, y:112, my:{sp:58,  cl:9},  act:{w:22, m:43}, raw:63,  last:'Jul 27, 2026' },
   { id:'L166095', name:'Tilden Regional Park',                           kind:'visited',   x:474, y:70,  my:{sp:71,  cl:23}, act:{w:26, m:49}, raw:78,  last:'Aug 2, 2026'  },
-  { id:'L748112', name:'Emeryville Marina',                              kind:'visited',   x:278, y:150, my:{sp:41,  cl:6},  act:{w:18, m:37}, raw:44,  last:'Jun 14, 2026' },
+  { id:'L748112', name:'Emberfield Marina',                              kind:'visited',   x:278, y:150, my:{sp:41,  cl:6},  act:{w:18, m:37}, raw:44,  last:'Jun 14, 2026' },
   { id:'L516020', name:'Sibley Volcanic Regional Preserve',              kind:'unvisited', x:528, y:150, act:{w:9,  m:21} },
-  { id:'L438831', name:'Middle Harbor Shoreline Park',                   kind:'unvisited', x:298, y:222, act:{w:35, m:66} },
-  { id:'L281062', name:'Lake Merritt',                                   kind:'visited',   x:388, y:172, my:{sp:76,  cl:44}, act:{w:33, m:58}, raw:81,  last:'Aug 20, 2026' },
+  { id:'L438831', name:'Cedar Hollow Overlook',                   kind:'unvisited', x:298, y:222, act:{w:35, m:66} },
+  { id:'L281062', name:'Lake Marlowe',                                   kind:'visited',   x:388, y:172, my:{sp:76,  cl:44}, act:{w:33, m:58}, raw:81,  last:'Aug 20, 2026' },
   { id:'L488210', name:'Crab Cove, Crown Memorial State Beach',          kind:'visited',   x:296, y:262, my:{sp:47,  cl:7},  act:{w:16, m:29}, raw:51,  last:'May 30, 2026' },
-  { id:'L905311', name:'Elsie Roemer Bird Sanctuary',                    kind:'visited',   x:352, y:288, my:{sp:54,  cl:11}, act:{w:0,  m:0},  raw:57,  last:'Jul 6, 2026'  },
-  { id:'L242043', name:'Arrowhead Marsh, MLK Jr. Regional Shoreline',    kind:'visited',   x:388, y:302, my:{sp:96,  cl:31}, act:{w:41, m:74}, raw:104, last:'Aug 17, 2026' },
+  { id:'L905311', name:'Heron Hollow Commons',                    kind:'visited',   x:352, y:288, my:{sp:54,  cl:11}, act:{w:0,  m:0},  raw:57,  last:'Jul 6, 2026'  },
+  { id:'L242043', name:'Arrowwood Marsh, MLK Jr. Regional Shoreline',    kind:'visited',   x:388, y:302, my:{sp:96,  cl:31}, act:{w:41, m:74}, raw:104, last:'Aug 17, 2026' },
   { id:'L603580', name:'Anthony Chabot Regional Park',                   kind:'visited',   x:546, y:308, my:{sp:49,  cl:8},  act:{w:14, m:32}, raw:52,  last:'Apr 19, 2026' },
   { id:'L389014', name:'Hayward Regional Shoreline',                     kind:'visited',   x:340, y:400, my:{sp:88,  cl:19}, act:{w:47, m:83}, raw:95,  last:'Aug 22, 2026' },
   { id:'L620957', name:'Eden Landing Ecological Reserve',                kind:'unvisited', x:362, y:462, act:{w:38, m:69} },
   { id:'L771806', name:'Garin Regional Park',                            kind:'unvisited', x:548, y:452, act:{w:0,  m:4}  },
   { id:'L849771', name:'Quarry Lakes Regional Recreation Area',          kind:'visited',   x:500, y:512, my:{sp:83,  cl:27}, act:{w:31, m:57}, raw:89,  last:'Aug 8, 2026'  },
   { id:'L295126', name:'Alameda Creek Regional Trail, Niles',            kind:'visited',   x:556, y:540, my:{sp:2,   cl:1},  act:{w:6,  m:15}, raw:3,   last:'Feb 3, 2026'  },
-  { id:'L640022', name:'Coyote Hills Regional Park',                     kind:'visited',   x:392, y:566, my:{sp:142, cl:52}, act:{w:52, m:91}, raw:156, last:'Aug 23, 2026' },
+  { id:'L640022', name:'Cobalt Hills Regional Park',                     kind:'visited',   x:392, y:566, my:{sp:142, cl:52}, act:{w:52, m:91}, raw:156, last:'Aug 23, 2026' },
   { id:'L455310', name:'Ardenwood Historic Farm',                        kind:'visited',   x:462, y:588, my:{sp:0,   cl:1},  act:{w:12, m:26}, raw:1,   last:'Mar 22, 2026' },
   { id:'L662394', name:'Sunol Regional Wilderness',                      kind:'unvisited', x:652, y:552, act:{w:11, m:24} },
   { id:'P1',      name:'Backyard, Fruitvale',                            kind:'personal',  x:438, y:246, obs:214, last:'Aug 24, 2026' },
-  { id:'P2',      name:'Office window, Emeryville',                      kind:'personal',  x:312, y:168, obs:37,  last:'Aug 21, 2026' },
+  { id:'P2',      name:'Office window, Riverton ',                      kind:'personal',  x:312, y:168, obs:37,  last:'Aug 21, 2026' },
 ];
 
 const RAMP   = ['var(--sr-hotspot-1)','var(--sr-hotspot-2)','var(--sr-hotspot-3)','var(--sr-hotspot-4)','var(--sr-hotspot-5)'];
@@ -1150,7 +1150,7 @@ document.getElementById('themeToggle').addEventListener('click', () => {
   const sw = c => `<span class="sw" style="background:${c}"></span>`;
   const g = [];
   g.push(card('My species · on the ramp', `
-    <div class="pname">Coyote Hills Regional Park</div>
+    <div class="pname">Cobalt Hills Regional Park</div>
     <div class="modeline">${sw('#0E2A47')}<span>My species: 142</span></div>
     <div class="shipped">156 species recorded</div>
     <div class="mut">Last visit: Aug 23, 2026</div>
@@ -1177,7 +1177,7 @@ document.getElementById('themeToggle').addEventListener('click', () => {
     <div class="mut">From cache, fetched 9:40 AM.</div>
     <span class="ebd">View on eBird <span aria-hidden="true">→</span></span>`));
   g.push(card('Recent activity · quiet', `
-    <div class="pname">Elsie Roemer Bird Sanctuary</div>
+    <div class="pname">Heron Hollow Commons</div>
     <div class="modeline">${sw('#F1EEE8')}<span>No species reported in the last week</span></div>
     <div class="mut">Quiet right now. An answer, not a gap.</div>
     <span class="ebd">View on eBird <span aria-hidden="true">→</span></span>`));

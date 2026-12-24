@@ -21,7 +21,7 @@ import { restMaster, restPerBird } from '../lib/namedBirdTimelineCopy'
 
 afterEach(cleanup)
 
-const sighting = (date: string, location = 'Pierce and Washington', submissionId = `S${date}-${location}`): NamedSighting => ({
+const sighting = (date: string, location = 'Pascal and Wellington', submissionId = `S${date}-${location}`): NamedSighting => ({
   date, submissionId, comment: '', location, locationId: 'L1', latitude: null, longitude: null,
 })
 
@@ -45,19 +45,19 @@ const bird = (key: string, name: string, sightings: NamedSighting[], commonName 
   }
 }
 
-const RAVENS = bird('ravens', 'Bridge-Ravens', [
-  sighting('2026-05-21', 'Solano Hill'),
-  // The real two-checklist morning: Buchanan Curl at 07:00, Pierce at 07:50.
+const RAVENS = bird('ravens', 'Quarry-Ravens', [
+  sighting('2026-05-21', 'Sorrel Hill'),
+  // The real two-checklist morning: Bramwell Curl at 07:00, Pierce at 07:50.
   // Production hands these over LATE FIRST, so the expected name below is the
   // reverse of the input and this fixture can actually reject the defect.
-  sighting('2026-06-12', 'Buchanan Curl', 'S356193531'),
-  sighting('2026-06-12', 'Pierce and Washington', 'S356373753'),
+  sighting('2026-06-12', 'Bramwell Curl', 'S900000009'),
+  sighting('2026-06-12', 'Pascal and Wellington', 'S900000010'),
   sighting('2026-06-15'),
   sighting('2026-07-10'),
 ])
-const TURKEYS = bird('turkeys', 'Freeway-Turkey-Fam', [
-  sighting('2026-06-08', 'Buchanan Curl'),
-  sighting('2026-07-03', 'Freeway Underpass'),
+const TURKEYS = bird('turkeys', 'Orchard-Turkey-Fam', [
+  sighting('2026-06-08', 'Bramwell Curl'),
+  sighting('2026-07-03', 'Railway underpass'),
 ], 'Wild Turkey')
 
 const TODAY = '2026-09-06'
@@ -71,7 +71,7 @@ const card = (range: 'last-sighting' | 'today' = 'last-sighting') => {
   const { axis, lanes } = lanesFor([RAVENS], range)
   return render(
     <NamedBirdTickList
-      variant="card" ariaLabel="Sightings of Bridge-Ravens over time"
+      variant="card" ariaLabel="Sightings of Quarry-Ravens over time"
       lanes={lanes} axis={axis} restLine={restPerBird}
     />,
   )
@@ -115,7 +115,7 @@ describe('the listbox contract', () => {
     // Asserted as ATTRIBUTES, not as props: the attribute is the property that
     // makes WebKit's default tab mode irrelevant.
     expect(lb.getAttribute('tabindex')).toBe('0')
-    expect(lb.getAttribute('aria-label')).toBe('Sightings of Bridge-Ravens over time')
+    expect(lb.getAttribute('aria-label')).toBe('Sightings of Quarry-Ravens over time')
     expect(document.querySelectorAll('div[role="listbox"][tabindex="0"]')).toHaveLength(1)
     expect(document.querySelectorAll('[role="option"][tabindex]')).toHaveLength(0)
   })
@@ -166,16 +166,16 @@ describe('the listbox contract', () => {
 describe('each option carries its whole payload', () => {
   it('names the date and the places on a card, and the bird in front on the master', () => {
     card()
-    expect(screen.getByRole('option', { name: 'Jun 15, 2026, Pierce and Washington' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Jun 15, 2026, Pascal and Wellington' })).toBeTruthy()
     cleanup()
     master()
-    expect(screen.getByRole('option', { name: 'Bridge-Ravens, Jun 15, 2026, Pierce and Washington' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Quarry-Ravens, Jun 15, 2026, Pascal and Wellington' })).toBeTruthy()
   })
 
   it('names BOTH places when one date carries two checklists', () => {
     master()
     expect(screen.getByRole('option', {
-      name: 'Bridge-Ravens, Jun 12, 2026, Buchanan Curl and Pierce and Washington',
+      name: 'Quarry-Ravens, Jun 12, 2026, Bramwell Curl and Pascal and Wellington',
     })).toBeTruthy()
   })
 
@@ -216,14 +216,14 @@ describe('the readout', () => {
   it('names the sighting on line 1 and the position IN DATES on line 2', () => {
     card()
     fireEvent.keyDown(listbox(), { key: 'End' })
-    expect(line1()).toBe('Jul 10, 2026 · Pierce and Washington')
+    expect(line1()).toBe('Jul 10, 2026 · Pascal and Wellington')
     expect(line2()).toBe('4 of 4 dates')
   })
 
   it('leads with the bird\'s name on the master', () => {
     master()
     fireEvent.keyDown(listbox(), { key: 'Home' })
-    expect(line1()).toBe('Bridge-Ravens · May 21, 2026 · Solano Hill')
+    expect(line1()).toBe('Quarry-Ravens · May 21, 2026 · Sorrel Hill')
   })
 
   it('is never a link in any state', () => {
@@ -258,15 +258,15 @@ describe('the keyboard map', () => {
   it('Arrow Up and Down move one BIRD on the master, landing nearest in date', () => {
     master()
     const lb = listbox()
-    fireEvent.keyDown(lb, { key: 'Home' })               // Bridge-Ravens, May 21
-    expect(line1()).toContain('Bridge-Ravens')
+    fireEvent.keyDown(lb, { key: 'Home' })               // Quarry-Ravens, May 21
+    expect(line1()).toContain('Quarry-Ravens')
     fireEvent.keyDown(lb, { key: 'ArrowDown' })
     // The turkeys' nearest date to May 21 is Jun 8, their first.
-    expect(line1()).toBe('Freeway-Turkey-Fam · Jun 8, 2026 · Buchanan Curl')
+    expect(line1()).toBe('Orchard-Turkey-Fam · Jun 8, 2026 · Bramwell Curl')
     fireEvent.keyDown(lb, { key: 'ArrowDown' })
-    expect(line1()).toContain('Freeway-Turkey-Fam')      // clamps at the last lane
+    expect(line1()).toContain('Orchard-Turkey-Fam')      // clamps at the last lane
     fireEvent.keyDown(lb, { key: 'ArrowUp' })
-    expect(line1()).toContain('Bridge-Ravens')
+    expect(line1()).toContain('Quarry-Ravens')
   })
 
   it('the lane the arrow keys are in takes the active-lane class', () => {
@@ -274,7 +274,7 @@ describe('the keyboard map', () => {
     fireEvent.keyDown(listbox(), { key: 'Home' })
     const on = document.querySelectorAll('.sr-nbt-lane.is-on')
     expect(on).toHaveLength(1)
-    expect(within(on[0] as HTMLElement).getByText('Bridge-Ravens')).toBeTruthy()
+    expect(within(on[0] as HTMLElement).getByText('Quarry-Ravens')).toBeTruthy()
   })
 
   it('Arrow Up and Down do NOTHING on a card, structurally: it holds one lane', () => {
@@ -409,13 +409,13 @@ describe('the master strip\'s lanes', () => {
     master()
     const groups = screen.getAllByRole('group')
     expect(groups.map(g => g.getAttribute('aria-label')))
-      .toEqual(['Bridge-Ravens, Common Raven', 'Freeway-Turkey-Fam, Wild Turkey'])
+      .toEqual(['Quarry-Ravens, Common Raven', 'Orchard-Turkey-Fam, Wild Turkey'])
     // The bird's name is announced ONCE, by the group, and the visible label that
     // repeats it is hidden from the accessibility tree.
     for (const [i, g] of groups.entries()) {
       const label = g.querySelector('.sr-nbt-lanelabel')!
       expect(label.getAttribute('aria-hidden')).toBe('true')
-      expect(label.textContent).toBe(['Bridge-RavensCommon Raven', 'Freeway-Turkey-FamWild Turkey'][i])
+      expect(label.textContent).toBe(['Quarry-RavensCommon Raven', 'Orchard-Turkey-FamWild Turkey'][i])
     }
   })
 
@@ -423,7 +423,7 @@ describe('the master strip\'s lanes', () => {
     const { axis, lanes } = lanesFor([RAVENS, TURKEYS])
     render(<NamedBirdTickList variant="master" ariaLabel="x" lanes={lanes} axis={axis} restLine={restMaster} />)
     expect(screen.getAllByRole('group').map(g => g.getAttribute('aria-label')))
-      .toEqual(['Bridge-Ravens', 'Freeway-Turkey-Fam'])
+      .toEqual(['Quarry-Ravens', 'Orchard-Turkey-Fam'])
   })
 
   it('the in-listbox caption and both axis end dates are aria-hidden', () => {
@@ -475,7 +475,7 @@ describe('the selection is keyed by BIRD PLUS DATE, so it survives the axis movi
     fireEvent.keyDown(lb, { key: 'ArrowRight' })
     fireEvent.keyDown(lb, { key: 'ArrowRight' })
     const named = line1()
-    expect(named).toContain('Bridge-Ravens')
+    expect(named).toContain('Quarry-Ravens')
     expect(named).toContain('Jun 15, 2026')
     const leftBefore = document.getElementById(lb.getAttribute('aria-activedescendant')!)!.style.left
 
@@ -496,7 +496,7 @@ describe('the selection is keyed by BIRD PLUS DATE, so it survives the axis movi
     )
     expect(line1()).toBe(named)
     expect(document.getElementById(listbox().getAttribute('aria-activedescendant')!)!
-      .getAttribute('aria-label')).toContain('Bridge-Ravens, Jun 15, 2026')
+      .getAttribute('aria-label')).toContain('Quarry-Ravens, Jun 15, 2026')
   })
 })
 

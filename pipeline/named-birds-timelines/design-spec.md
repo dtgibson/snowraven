@@ -51,7 +51,7 @@ shared value, not exactly two placements); every instance reads and writes the o
 Unchanged from the approved pass.
 
 ```
-›  Bridge-Ravens   Common Raven Corvus corax          May 21, 2026 – Jul 10, 2026   9 sightings
+›  Quarry-Ravens   Common Raven Corvus corax          May 21, 2026 – Jul 10, 2026   9 sightings
                                                       50 days · first to last sighting
 ```
 
@@ -72,10 +72,10 @@ and untouched.
 │ ▤ SIGHTINGS OVER TIME                                                │  ← block B
 │ ▬▬▮▬▬▬▬▬▬▬▬▬▬▬▬▮▮▮▮▮▮▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▮▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬ │  ← the listbox
 │ May 21, 2026                                          Jul 10, 2026   │  ← axis labels
-│ Jun 15, 2026 · Pierce and Washington                                 │  ← readout, line 1
+│ Jun 15, 2026 · Pascal and Wellington                                 │  ← readout, line 1
 │ 8 of 9 dates                                                         │  ← readout, line 2
 │                                                                      │
-│ Jul 10, 2026 · Pierce and Washington · S370415516   (reports follow) │
+│ Jul 10, 2026 · Pascal and Wellington · S900000014   (reports follow) │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -121,14 +121,14 @@ Measure to  [Last sighting] [Today]                            ← outside the l
 
 ┌ role="listbox" tabIndex={0} ──────────────────────────────────────────┐
 │ 3 NAMED BIRDS · FIRST TO LAST SIGHTING            (aria-hidden)       │
-│ ┌ role="group" aria-label="Bridge-Ravens, Common Raven" ────────────┐ │
-│ │ Bridge-Ravens      ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮  │ │
+│ ┌ role="group" aria-label="Quarry-Ravens, Common Raven" ────────────┐ │
+│ │ Quarry-Ravens      ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮  │ │
 │ │   Common Raven      (label aria-hidden; the group name carries it) │ │
 │ └────────────────────────────────────────────────────────────────────┘ │
 │ … one group per bird …                                                 │
 │                    Jul 16, 2025                      Jul 10, 2026      │  (aria-hidden)
 └────────────────────────────────────────────────────────────────────────┘
-Bridge-Ravens · Jun 15, 2026 · Pierce and Washington            ← readout, line 1
+Quarry-Ravens · Jun 15, 2026 · Pascal and Wellington            ← readout, line 1
 8 of 9 dates                                                    ← readout, line 2
 ```
 
@@ -179,9 +179,9 @@ name, keyboard operation and a focus indicator. Neither strip is `inert`; neithe
 The mark's name is **the whole payload**, so a screen-reader user never needs the visible
 readout:
 
-- Per-bird: `Jun 15, 2026, Pierce and Washington`
-- Master: `Bridge-Ravens, Jun 15, 2026, Pierce and Washington`
-- Two checklists on one date: `Jun 12, 2026, Buchanan Curl and Pierce and Washington`
+- Per-bird: `Jun 15, 2026, Pascal and Wellington`
+- Master: `Quarry-Ravens, Jun 15, 2026, Pascal and Wellington`
+- Two checklists on one date: `Jun 12, 2026, Bramwell Curl and Pascal and Wellington`
 
 Position in the set comes from `aria-posinset` / `aria-setsize`, **never from words in the
 name** — the name must not say "2 of 7" and then have the screen reader say it again.
@@ -257,7 +257,7 @@ press selects the **nearest sighting by horizontal position**. That partitions t
 every sighting owns a slice, no slice is zero, and **overlap becomes irrelevant to hit testing**.
 
 This is the answer to the hit-target problem, and the problem is not hypothetical:
-Bridge-Ravens has six dates inside eight days, which at 320px is six marks inside about six
+Quarry-Ravens has six dates inside eight days, which at 320px is six marks inside about six
 pixels. A 3px mark is not a target and cannot be made one without spacing, jitter or binning,
 all of which are forbidden and would falsify the picture.
 

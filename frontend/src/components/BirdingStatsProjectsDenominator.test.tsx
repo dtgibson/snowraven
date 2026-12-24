@@ -7,7 +7,7 @@
 // `checklists` memo, which derives from `filteredObs`, which carries "Count all
 // forms". Two consequences, both on the user's real export:
 //
-//   * `S290076558`'s only row is a `hawk sp.`, so with the toggle off that
+//   * `S900000004`'s only row is a `hawk sp.`, so with the toggle off that
 //     checklist vanished from the export entirely and the "exact number of
 //     requests" FR-49 requires the never-run state to name read 3,299 against a
 //     file holding 3,300 checklists. The exact figure was a function of a

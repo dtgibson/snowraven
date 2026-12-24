@@ -28,7 +28,7 @@ const D = '2026-09-01'
 function rec(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     speciesCode: 'linspa', comName: "Lincoln's Sparrow", sciName: 'Melospiza lincolnii',
-    locId: 'L123456', locName: 'Arrowhead Marsh', obsDt: `${D} 08:15`,
+    locId: 'L123456', locName: 'Arrowwood Marsh', obsDt: `${D} 08:15`,
     howMany: 2, lat: 37.745, lng: -122.206, obsValid: true, obsReviewed: false,
     locationPrivate: false, subId: 'S100000001',
     ...over,

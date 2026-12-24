@@ -58,7 +58,7 @@ _FAKE_CHECKLIST = {
         {"speciesCode": "rocpig1", "howManyStr": "6", "exoticCategory": "X", "userDoNotCount": "DNC"},
     ],
 }
-_FAKE_REGION = {"result": "Albany Bulb"}
+_FAKE_REGION = {"result": "Alder Bluff"}
 
 
 def _make_resp(payload, status=200):
@@ -111,7 +111,7 @@ def test_checklist_resolves_location_and_normalizes_subform(monkeypatch):
     assert resp.status_code == 200
     data = resp.json()
     # Location name resolved from locId (checklist/view had none).
-    assert data["locName"] == "Albany Bulb"
+    assert data["locName"] == "Alder Bluff"
     assert data["obsDt"] == "2025-03-02 10:55"
     by_name = {s["commonName"]: s for s in data["species"]}
     # The sub-form "rocpig1" shows its real species name + code, not the raw code.
@@ -201,7 +201,7 @@ def test_without_the_flag_the_location_name_is_still_resolved(monkeypatch):
          patch("routers.taxonomy.get_client", return_value=shared):
         resp = client.get("/checklists/S12345678", params={"fields": "somethingelse"})
     assert resp.status_code == 200
-    assert resp.json()["locName"] == "Albany Bulb"
+    assert resp.json()["locName"] == "Alder Bluff"
     urls = [c.args[0] for c in shared.get.await_args_list]
     assert any("/ref/region/info/" in u for u in urls)
 

@@ -738,9 +738,9 @@ function daysBetween(a, b) { return Math.round((Date.UTC(+b.slice(0, 4), +b.slic
 // Marin the weekend county, so both repeat; Mexico has an empty County cell,
 // as eBird backups do outside the US and Canada.
 const PLACES = [
-  ['Arrowhead Marsh', 'Alameda', 'US-CA'], ['Lake Merritt', 'Alameda', 'US-CA'], ['Coyote Hills Regional Park', 'Alameda', 'US-CA'],
+  ['Arrowwood Marsh', 'Alameda', 'US-CA'], ['Lake Marlowe', 'Alameda', 'US-CA'], ['Cobalt Hills Regional Park', 'Alameda', 'US-CA'],
   ['Hayward Regional Shoreline', 'Alameda', 'US-CA'], ['Sunol Regional Wilderness', 'Alameda', 'US-CA'], ['Mines Road', 'Alameda', 'US-CA'],
-  ['Arrowhead Marsh', 'Alameda', 'US-CA'], ['Lake Merritt', 'Alameda', 'US-CA'], ['Coyote Hills Regional Park', 'Alameda', 'US-CA'],
+  ['Arrowwood Marsh', 'Alameda', 'US-CA'], ['Lake Marlowe', 'Alameda', 'US-CA'], ['Cobalt Hills Regional Park', 'Alameda', 'US-CA'],
   ['Point Reyes National Seashore--Outer Point', 'Marin', 'US-CA'], ['Abbotts Lagoon', 'Marin', 'US-CA'], ['Bolinas Lagoon', 'Marin', 'US-CA'],
   ['Las Gallinas Valley Sanitary District ponds', 'Marin', 'US-CA'], ['Rodeo Lagoon', 'Marin', 'US-CA'], ['Muir Woods National Monument', 'Marin', 'US-CA'],
   ['Don Edwards NWR--Alviso', 'Santa Clara', 'US-CA'], ['Bodega Bay', 'Sonoma', 'US-CA'], ['Mount Diablo State Park', 'Contra Costa', 'US-CA'],
@@ -764,8 +764,8 @@ const HAND = [
   ['Rustic Bunting', 'native', '2026-10-31', '8:12 AM', 'S258117734', 'Point Reyes Lighthouse', 'Marin', 'US-CA'],
   ['Sharp-tailed Sandpiper', 'native', '2026-10-12', '3:40 PM', 'S256820019', 'Hayward Regional Shoreline', 'Alameda', 'US-CA'],
   ['Brown Booby', 'native', '2026-09-20', '11:05 AM', 'S255301188', 'Pigeon Point Lighthouse', 'San Mateo', 'US-CA'],
-  ['Blackpoll Warbler', 'native', '2026-09-14', '9:27 AM', 'S254873320', 'Coyote Hills Regional Park', 'Alameda', 'US-CA'],
-  ['Baird\'s Sandpiper', 'native', '2026-08-30', '7:48 AM', 'S253910045', 'Arrowhead Marsh', 'Alameda', 'US-CA'],
+  ['Blackpoll Warbler', 'native', '2026-09-14', '9:27 AM', 'S254873320', 'Cobalt Hills Regional Park', 'Alameda', 'US-CA'],
+  ['Baird\'s Sandpiper', 'native', '2026-08-30', '7:48 AM', 'S253910045', 'Arrowwood Marsh', 'Alameda', 'US-CA'],
   ['Vaux\'s Swift', 'native', '2026-08-22', null, 'S253402210', 'Rio Lindo Academy chimney', 'Sonoma', 'US-CA'],
   ['Lucy\'s Warbler', 'native', '2026-07-05', '6:50 AM', 'S250118806', 'Patagonia Lake State Park', 'Santa Cruz', 'US-AZ'],
   ['Five-striped Sparrow', 'native', '2026-07-04', '10:20 AM', 'S250061391', 'California Gulch', 'Santa Cruz', 'US-AZ'],
@@ -779,16 +779,16 @@ const HAND = [
   ['Xantus\'s Hummingbird', 'native', '2026-02-12', '9:05 AM', 'S240118822', 'Estero San Jose', '', 'MX-BCS'],
   ['Gray Thrasher', 'native', '2026-02-11', '7:40 AM', 'S240080315', 'Estero San Jose', '', 'MX-BCS'],
   ['Belding\'s Yellowthroat', 'native', '2026-02-11', '7:40 AM', 'S240080315', 'Estero San Jose', '', 'MX-BCS'],
-  ['Scaly-breasted Munia', 'exotic', '2025-11-02', '2:15 PM', 'S232558104', 'Lake Merritt', 'Alameda', 'US-CA'],
+  ['Scaly-breasted Munia', 'exotic', '2025-11-02', '2:15 PM', 'S232558104', 'Lake Marlowe', 'Alameda', 'US-CA'],
   ['Great Gray Owl', 'native', '2025-06-21', '5:52 AM', 'S224807719', 'Yosemite National Park--Crane Flat', 'Mariposa', 'US-CA'],
-  ['Mandarin Duck', 'escapee', '2025-03-09', '10:40 AM', 'S218009463', 'Lake Merritt', 'Alameda', 'US-CA'],
+  ['Mandarin Duck', 'escapee', '2025-03-09', '10:40 AM', 'S218009463', 'Lake Marlowe', 'Alameda', 'US-CA'],
   ['Bar-tailed Godwit', 'native', '2024-09-07', '1:25 PM', 'S194300571', 'Abbotts Lagoon', 'Marin', 'US-CA'],
   ['Northern Hawk Owl', 'native', '2024-02-17', '9:10 AM', 'S162250980', 'Sax-Zim Bog', 'St. Louis', 'US-MN'],
   ['Boreal Chickadee', 'native', '2024-02-17', '8:35 AM', 'S162250980', 'Sax-Zim Bog', 'St. Louis', 'US-MN'],
   ['Pine Grosbeak', 'native', '2024-02-16', '11:20 AM', 'S162190222', 'Sax-Zim Bog', 'St. Louis', 'US-MN'],
   ['Black-backed Woodpecker', 'native', '2024-02-16', '11:20 AM', 'S162190222', 'Sax-Zim Bog', 'St. Louis', 'US-MN'],
   ['Pin-tailed Whydah', 'exotic', '2023-08-19', '3:05 PM', 'S147552012', 'Irvine Regional Park', 'Orange', 'US-CA'],
-  ['Black Swan', 'escapee', '2023-05-06', null, 'S136410887', 'Lake Merritt', 'Alameda', 'US-CA'],
+  ['Black Swan', 'escapee', '2023-05-06', null, 'S136410887', 'Lake Marlowe', 'Alameda', 'US-CA'],
 ];
 // Later sightings of the showcase birds, inside Marin: under Marin, CA each of
 // these dates the row instead of the world first above.

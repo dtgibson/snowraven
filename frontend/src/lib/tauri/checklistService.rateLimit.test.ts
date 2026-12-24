@@ -149,12 +149,12 @@ describe('the fields=projects flag (FR-25, QA-26)', () => {
 
   it('without the flag the species list and the location name are unchanged', async () => {
     http.fetch.mockResolvedValue(ok({
-      locId: 'L99', locName: 'Albany Bulb', obsDt: '2026-04-11 07:20',
+      locId: 'L99', locName: 'Alder Bluff', obsDt: '2026-04-11 07:20',
       obs: [{ speciesCode: 'amerob', howManyStr: '3' }],
     }))
     const res = await getChecklist('S12345678')
     expect(res.species).toHaveLength(1)
-    expect(res.locName).toBe('Albany Bulb')
+    expect(res.locName).toBe('Alder Bluff')
     // Absent project fields are the stated empty values (QA-24).
     expect(res.projId).toBe('')
     expect(res.projectIds).toEqual([])

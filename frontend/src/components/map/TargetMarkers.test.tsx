@@ -40,12 +40,12 @@ const fresh = '2026-06-12'
 const pins: DisplayTargetPin[] = [
   {
     speciesCode: 'lewwoo', comName: "Lewis's Woodpecker", locId: 'L100',
-    locName: 'Coyote Hills Regional Park', lat: 37.55, lng: -122.09,
+    locName: 'Cobalt Hills Regional Park', lat: 37.55, lng: -122.09,
     recentDate: fresh, checklistCount: 1, subId: 'S111', missingTypes: ['Photo'],
   },
   {
     speciesCode: 'sagthr', comName: 'Sage Thrasher', locId: 'L100',
-    locName: 'Coyote Hills Regional Park', lat: 37.55, lng: -122.09,
+    locName: 'Cobalt Hills Regional Park', lat: 37.55, lng: -122.09,
     recentDate: fresh, checklistCount: 1, subId: 'S222', missingTypes: ['Audio'],
   },
   {
@@ -68,7 +68,7 @@ describe('TargetMarkers', () => {
   it('renders a real <button> per location group with a descriptive aria-label', () => {
     render(<TargetMarkers {...baseProps} sel={null} onSelect={() => {}} />)
     // L100 has two species → "{n} species" chip.
-    const many = screen.getByRole('button', { name: '2 target species at Coyote Hills Regional Park' })
+    const many = screen.getByRole('button', { name: '2 target species at Cobalt Hills Regional Park' })
     expect(many.tagName).toBe('BUTTON')
     // L200 has one species → its name (+ no missing media).
     const one = screen.getByRole('button', { name: "Lawrence's Goldfinch, at Hayward Regional Shoreline" })
@@ -102,7 +102,7 @@ describe('TargetMarkers', () => {
   it('opens the popup listing every species at the selected group (either mode)', () => {
     render(<TargetMarkers {...baseProps} sel="L100" onSelect={() => {}} markerMode="dots" />)
     const popup = screen.getByTestId('popup')
-    expect(popup.textContent).toContain('Coyote Hills Regional Park')
+    expect(popup.textContent).toContain('Cobalt Hills Regional Park')
     expect(within(popup).getByText("Lewis's Woodpecker")).toBeTruthy()
     expect(within(popup).getByText('Sage Thrasher')).toBeTruthy()
   })

@@ -24,7 +24,7 @@ describe('buildCountyAggregates', () => {
     obs({ submissionId: 'S2', commonName: 'California Scrub-Jay', date: '2024-01-02', locationId: 'LP', location: 'Point Pinos', county: 'Monterey', stateProvince: 'US-CA' }),
     obs({ submissionId: 'S3', commonName: 'Spotted Towhee', date: '2024-01-03', locationId: 'LC', location: 'Carmel River SB', county: 'Monterey', stateProvince: 'US-CA' }),
     // Alameda, CA — 1 checklist
-    obs({ submissionId: 'S4', commonName: 'Mallard', date: '2024-01-04', locationId: 'LA', location: 'Lake Merritt', county: 'Alameda', stateProvince: 'US-CA' }),
+    obs({ submissionId: 'S4', commonName: 'Mallard', date: '2024-01-04', locationId: 'LA', location: 'Lake Marlowe', county: 'Alameda', stateProvince: 'US-CA' }),
     // Ontario, Canada — non-US, must be excluded (FR-26)
     obs({ submissionId: 'S5', commonName: 'Blue Jay', date: '2024-01-05', locationId: 'LO', location: 'Toronto', county: 'Toronto', stateProvince: 'CA-ON' }),
   ]

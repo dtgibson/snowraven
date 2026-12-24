@@ -327,7 +327,7 @@ a:focus-visible { outline: 3px solid var(--sr-accent); outline-offset: 3px; box-
       <li><b>Only the Last report place.</b> The date above it, the ticks, the distance and the sort order are untouched.</li>
       <li><b>A personal place looks exactly as today.</b> Same muted gray, same size, same line, same wrap.</li>
       <li><b>Hotspot green, one line per row, 0.75rem.</b> The same weight and glyph as a hotspot in Checklists and Named Birds, so a long list stays calm: nothing is bolder or larger than the date it sits under.</li>
-      <li><b>The spoken name</b> is the app's shared one: "Open Lake Merritt on eBird (opens in a new tab)".</li>
+      <li><b>The spoken name</b> is the app's shared one: "Open Lake Marlowe on eBird (opens in a new tab)".</li>
       <li><b>Both themes, AA.</b> Light accent #277448 is 5.71:1 on white and 5.47:1 on the row-hover surface; dark accent #34D399 is 9.22:1 on the card.</li>
       <li><b>No new tokens, no new component.</b> One change inside the shared hotspot link (the glyph rides with the last word), three short rules on the existing <code>.sr-tg-place</code> line and one phone-tier rule.</li>
     </ul>
@@ -341,17 +341,17 @@ a:focus-visible { outline: 3px solid var(--sr-accent); outline-offset: 3px; box-
   // dates[0] is today, dates[1] yesterday (lastLabel in TargetsList.tsx).
   var ROWS = [
     { n: 'Pacific Golden-Plover', s: 'Pluvialis fulva', lifer: true,  m: 1.4, y: 0.6, rep: 6, last: 'Today',        place: 'Hayward Regional Shoreline--Winton Ave. entrance', hs: 'L249325', mi: '12.4' },
-    { n: 'Red-necked Grebe',      s: 'Podiceps grisegena', lifer: false, m: 2.1, y: 1.8, rep: 3, last: 'Yesterday',    place: 'Lake Merritt', hs: 'L227003', mi: '3.1' },
+    { n: 'Red-necked Grebe',      s: 'Podiceps grisegena', lifer: false, m: 2.1, y: 1.8, rep: 3, last: 'Yesterday',    place: 'Lake Marlowe', hs: 'L227003', mi: '3.1' },
     { n: 'Vermilion Flycatcher',  s: 'Pyrocephalus rubinus', lifer: true, m: 0.3, y: 0.2, rep: 2, last: 'Sep 29, 2026', place: 'Castro Valley backyard', hs: null, mi: '7.9' },
-    { n: 'Chestnut-sided Warbler',s: 'Setophaga pensylvanica', lifer: false, m: 0.8, y: 0.3, rep: 5, last: 'Today',    place: 'Lake Merritt--Lakeside Park/Garden Center', hs: 'L326742', mi: '3.4' },
-    { n: 'Tropical Kingbird',     s: 'Tyrannus melancholicus', lifer: false, m: 1.1, y: 0.4, rep: 4, last: 'Sep 28, 2026', place: 'Coyote Hills Regional Park', hs: 'L250009', mi: '18.7' },
-    { n: 'Yellow-headed Blackbird', s: 'Xanthocephalus xanthocephalus', lifer: false, m: 0.9, y: 0.5, rep: 2, last: 'Sep 30, 2026', place: 'Martin Luther King Jr. Regional Shoreline--Arrowhead Marsh', hs: 'L227004', mi: '6.2' },
+    { n: 'Chestnut-sided Warbler',s: 'Setophaga pensylvanica', lifer: false, m: 0.8, y: 0.3, rep: 5, last: 'Today',    place: 'Lake Marlowe--Lakeside Park/Garden Center', hs: 'L326742', mi: '3.4' },
+    { n: 'Tropical Kingbird',     s: 'Tyrannus melancholicus', lifer: false, m: 1.1, y: 0.4, rep: 4, last: 'Sep 28, 2026', place: 'Cobalt Hills Regional Park', hs: 'L250009', mi: '18.7' },
+    { n: 'Yellow-headed Blackbird', s: 'Xanthocephalus xanthocephalus', lifer: false, m: 0.9, y: 0.5, rep: 2, last: 'Sep 30, 2026', place: 'Martin Luther King Jr. Regional Shoreline--Arrowwood Marsh', hs: 'L227004', mi: '6.2' },
     { n: 'Lapland Longspur',      s: 'Calcarius lapponicus', lifer: true, m: 0.5, y: 0.3, rep: 1, last: 'Sep 25, 2026', place: "Hayward Regional Shoreline--Frank's Dump (west)", hs: 'L2184441', mi: '13.0' },
     { n: 'Ruff',                  s: 'Calidris pugnax', lifer: true, m: 0.6, y: 0.4, rep: 3, last: 'Sep 27, 2026', place: 'Eden Landing Ecological Reserve', hs: 'L446434', mi: '16.5' },
     { n: "Lewis's Woodpecker",    s: 'Melanerpes lewis', lifer: false, m: 0.4, y: 0.2, rep: 1, last: 'Sep 23, 2026', place: 'Niles Canyon Rd pullout, Fremont', hs: null, mi: '21.3' },
     { n: 'Snow Bunting',          s: 'Plectrophenax nivalis', lifer: true, m: 0.2, y: 0.1, rep: 0, last: null, place: null, hs: null, mi: null },
-    { n: "Lucy's Warbler",        s: 'Leiothlypis luciae', lifer: false, m: 0.3, y: 0.1, rep: 2, last: 'Sep 20, 2026', place: 'Albany Bulb', hs: 'L274776', mi: '9.8' },
-    { n: 'Brant',                 s: 'Branta bernicla', lifer: false, m: 3.6, y: 2.2, rep: 8, last: 'Today',        place: 'Elsie Roemer Bird Sanctuary', hs: 'L227002', mi: '5.7' }
+    { n: "Lucy's Warbler",        s: 'Leiothlypis luciae', lifer: false, m: 0.3, y: 0.1, rep: 2, last: 'Sep 20, 2026', place: 'Alder Bluff', hs: 'L274776', mi: '9.8' },
+    { n: 'Brant',                 s: 'Branta bernicla', lifer: false, m: 3.6, y: 2.2, rep: 8, last: 'Today',        place: 'Heron Hollow Commons', hs: 'L227002', mi: '5.7' }
   ];
   var MAX_M = 3.6, MAX_Y = 2.2;
 
@@ -479,7 +479,7 @@ a:focus-visible { outline: 3px solid var(--sr-accent); outline-offset: 3px; box-
   // Another surface: a Species detail recent-sightings row (SpeciesDetail.tsx
   // ~1710: a wrapping flex row of date link, dot, HotspotLink at 0.75rem muted
   // with sr-wrap-anywhere). Left: the shipped two-box link. Right: amended.
-  var SD_NAME = 'Martin Luther King Jr. Regional Shoreline--Arrowhead Marsh';
+  var SD_NAME = 'Martin Luther King Jr. Regional Shoreline--Arrowwood Marsh';
   var SD_STYLE = ';font-size:calc(0.75 * var(--rem));color:var(--sr-text-muted)';
   function sdRow(linkFn) {
     return '<div class="sd-row"><span class="dt">Sep 30, 2026</span><span class="dot" aria-hidden="true">·</span>' + linkFn(SD_NAME, 'L227004', SD_STYLE).replace('class="hl"', 'class="hl sr-wrap-anywhere"') + '</div>';

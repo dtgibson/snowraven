@@ -2571,7 +2571,7 @@ naming, and a big "lightweight" performance win — with no change to your data.
 ## [0.0.4] - 2026-05-08
 
 ### Added
-- Checklist confirmation line displayed after a successful weather lookup, showing the resolved checklist ID, location name, and observation time (e.g. `S334315671 / Berkeley Community Garden / 2026-05-07 17:26`)
+- Checklist confirmation line displayed after a successful weather lookup, showing the resolved checklist ID, location name, and observation time (e.g. `S900000007 / Beckford Community Garden / 2026-05-07 17:26`)
 
 ## [0.0.3] - 2026-05-07
 

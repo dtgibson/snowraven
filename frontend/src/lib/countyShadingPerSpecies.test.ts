@@ -42,9 +42,9 @@ function obs(o: Partial<ObservationEntry> & { commonName: string; county: string
 // Alameda: 3 Common Raven checklists + 2 checklists with no raven at all.
 // Sonoma: 1 Common Raven checklist. Marin: 4 checklists, NO raven.
 const BACKUP: ObservationEntry[] = [
-  obs({ submissionId: 'S1', commonName: 'Common Raven', county: 'Alameda', stateProvince: 'US-CA', locationId: 'LA1', location: 'Albany Hill' }),
-  obs({ submissionId: 'S2', commonName: 'Common Raven', county: 'Alameda', stateProvince: 'US-CA', locationId: 'LA1', location: 'Albany Hill' }),
-  obs({ submissionId: 'S3', commonName: 'Common Raven', county: 'Alameda', stateProvince: 'US-CA', locationId: 'LA2', location: 'Solano Hill' }),
+  obs({ submissionId: 'S1', commonName: 'Common Raven', county: 'Alameda', stateProvince: 'US-CA', locationId: 'LA1', location: 'Alder Hill' }),
+  obs({ submissionId: 'S2', commonName: 'Common Raven', county: 'Alameda', stateProvince: 'US-CA', locationId: 'LA1', location: 'Alder Hill' }),
+  obs({ submissionId: 'S3', commonName: 'Common Raven', county: 'Alameda', stateProvince: 'US-CA', locationId: 'LA2', location: 'Sorrel Hill' }),
   obs({ submissionId: 'S4', commonName: 'American Robin', county: 'Alameda', stateProvince: 'US-CA' }),
   obs({ submissionId: 'S5', commonName: 'American Robin', county: 'Alameda', stateProvince: 'US-CA' }),
   obs({ submissionId: 'S6', commonName: 'Common Raven', county: 'Sonoma', stateProvince: 'US-CA' }),
@@ -89,7 +89,7 @@ describe('the per-species aggregate (FR-09, FR-10)', () => {
     const agg = buildCountyAggregates(ravenObs, computeChecklists(ravenObs))
     const top = agg.get('CA|alameda')!.topLocations
     expect(top.map(l => [l.name, l.count])).toEqual([
-      ['Albany Hill', 2], ['Solano Hill', 1],
+      ['Alder Hill', 2], ['Sorrel Hill', 1],
     ])
   })
 

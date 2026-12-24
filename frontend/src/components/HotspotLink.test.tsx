@@ -88,7 +88,7 @@ describe('HotspotLink full-name link', () => {
     ['Pier', '', 'Pier'],
     ['Crissy Field', 'Crissy ', 'Field'],
     ['Hayward Regional Shoreline--Winton Ave. entrance', 'Hayward Regional Shoreline--Winton Ave. ', 'entrance'],
-    ['MLK Jr. Regional Shoreline--Arrowhead Marsh', 'MLK Jr. Regional Shoreline--Arrowhead ', 'Marsh'],
+    ['Marlowe Regional Shoreline--Arrowwood Marsh', 'Marlowe Regional Shoreline--Arrowwood ', 'Marsh'],
     // The last token is itself hyphenated: the cut is at the last SPACE only.
     ['Alviso--Marina', '', 'Alviso--Marina'],
     ['Don Edwards NWR--Alviso--Marina', 'Don Edwards ', 'NWR--Alviso--Marina'],
@@ -142,7 +142,7 @@ describe('HotspotLink full-name link', () => {
   })
 
   it('the glyph lives in the same inline-block as the last word, never in the lead or bare in the anchor', () => {
-    const p = parts('Coyote Hills Regional Park')
+    const p = parts('Cobalt Hills Regional Park')
     expect(p.spans).toHaveLength(2)
     expect(p.a.querySelectorAll('svg')).toHaveLength(1)
     const svg = p.a.querySelector('svg')!
@@ -192,9 +192,9 @@ describe('HotspotLink full-name link', () => {
 
 const UNCHANGED_CASES: Record<string, HotspotLinkProps> = {
   'truncate link': { locId: 'L42', name: 'Hayward Regional Shoreline--Winton Ave. entrance', isHotspot: true, truncate: true, title: 'Hayward Regional Shoreline--Winton Ave. entrance', style: { fontSize: '0.75rem', color: 'var(--sr-text-muted)', minWidth: 0 } },
-  'truncate link, md, caller layout keys': { locId: 'L43', name: 'Coyote Hills Regional Park', isHotspot: true, truncate: true, size: 'md', style: { color: 'var(--sr-text-muted)', maxWidth: '100%', justifyContent: 'flex-end' } },
+  'truncate link, md, caller layout keys': { locId: 'L43', name: 'Cobalt Hills Regional Park', isHotspot: true, truncate: true, size: 'md', style: { color: 'var(--sr-text-muted)', maxWidth: '100%', justifyContent: 'flex-end' } },
   'compact link': { locId: 'L7', name: 'Pier 7', isHotspot: true, compact: true, className: 'sr-map-icon-btn-touch', style: { flexShrink: 0, width: 26, height: 26, justifyContent: 'center' } },
-  'compact link, md': { locId: 'L8', name: 'Lake Merritt', isHotspot: true, compact: true, size: 'md' },
+  'compact link, md': { locId: 'L8', name: 'Lake Marlowe', isHotspot: true, compact: true, size: 'md' },
   'plain, personal': { locId: 'L1234', name: 'My Backyard', isHotspot: false, style: { color: 'var(--sr-text-muted)' } },
   'plain, personal, truncate': { locId: 'L1234', name: 'My Backyard Feeder Station', isHotspot: false, truncate: true, title: 'My Backyard Feeder Station', style: { fontSize: '0.75rem' } },
   'plain, junk id': { locId: 'not-an-id', name: 'Mystery Spot', isHotspot: true },

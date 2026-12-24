@@ -818,7 +818,7 @@ FastAPI serves the built frontend as static files — no separate web server nee
 
 ### Checklist Confirmation Header (complete — May 2026)
 
-A one-line confirmation displayed after a successful weather lookup, showing the resolved checklist ID, location name, and observation time — matching the raincrow.app format (e.g. `S334315671 / Berkeley Community Garden / 2026-05-07 17:26`).
+A one-line confirmation displayed after a successful weather lookup, showing the resolved checklist ID, location name, and observation time — matching the raincrow.app format (e.g. `S900000007 / Beckford Community Garden / 2026-05-07 17:26`).
 
 **What it does:**
 - Appears between the `<hr>` divider and the "Weather output" label on successful lookup

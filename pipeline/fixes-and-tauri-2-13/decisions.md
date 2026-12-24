@@ -354,3 +354,44 @@ findings and asked for one fix round, not a loop; that round was spent on D-06.
 - S-1 (security report) is discharged by the same errand: with precise location
   granted, the app's own page got a position and pages from five other origins
   in the same web view were refused with no permission request, under wry 0.58.2.
+
+## D-21. The user's own data is replaced in every tracked record, mockup and test (user direction, 2026-12-24)
+
+- What happened: the closeout's scan of this run's records against the stored
+  backup found a real checklist id in an old `DECISIONS.md` entry. A scan of
+  every tracked text file then found the same kind of value in older run
+  folders, mockups and tests, all written before the made-up-id rule
+  (CLAUDE.md, Environment, v1.0.78 and v1.0.80): real checklist and location
+  ids, the names of places the user reports from, six quoted checklist
+  comments, two of the user's own named-bird tags, and a list of the regions in
+  the backup. The user asked for all of it to be cleared.
+- What was done: each value was replaced with a made-up one, the same value by
+  the same replacement everywhere (ids above eBird's live numbering, place
+  names of the same length where a test depends on it). 85 files changed and no
+  shipped file is among them. After it: the frontend suite, lint, typecheck and
+  the backend suite pass, apart from the local-only Life Lists timing row,
+  which failed with this Mac at a load above 400 from another session's
+  simulator and reads no file this change touched.
+- How it was checked: the scan was run again over every tracked file. What
+  still matches is one of four kinds, each left on purpose:
+  - public reference data (NOAA station names, atlas block names, a county
+    outline coordinate);
+  - the app's own weather and tide block wording, which the user's comments
+    hold because the app wrote it;
+  - made-up test rows whose common species, year and state happen to match;
+  - three shipped files and one generated pair, listed next.
+- Left for the next release, because each is a shipped file or is generated
+  beside one: the place search placeholder in `WeatherForecastPanel.tsx`, the
+  widget sample rows in `SampleData.swift`, the widget fixture and its inputs
+  (`widgetRows.fixture.json`, `widgetRows.fixtureInputs.ts`), and an example
+  list in a comment in `regionNames.ts`. They hold three public hotspot names
+  and four region codes, no id and no private place. Changing them changes the
+  shipped app, so it takes a version.
+- Not changed: mockups are still set in the same part of the world at the
+  level of city and county names, and tests still use real county names where
+  the county lookup needs them.
+- Not done, and the user's decision: git history still holds every replaced
+  value, and the repository is public. Removing them means rewriting the
+  public history, which changes every commit id, the release tags and the
+  commits F-Droid's recipe names for each version.
+- The mapping from real to made-up values is not in the repository.

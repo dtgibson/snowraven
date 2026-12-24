@@ -58,7 +58,7 @@ function installFetch() {
         ok: true, status: 200,
         json: async () => ({
           regionCode: REGION, date,
-          species: [{ speciesCode: 'linspa', obsDt: `${date} 08:00`, locId: 'L123', locName: 'Arrowhead Marsh', lat: 37.75, lng: -122.2 }],
+          species: [{ speciesCode: 'linspa', obsDt: `${date} 08:00`, locId: 'L123', locName: 'Arrowwood Marsh', lat: 37.75, lng: -122.2 }],
         }),
       }
     }

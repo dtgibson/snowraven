@@ -11,15 +11,15 @@ function cell(place: string | null, lat: number | null, lng: number | null): Liv
 describe('listPlaces', () => {
   it('distinct names, alphabetical by localeCompare, first position met kept', () => {
     const cells = new Map<string, LiveCell>([
-      ['a', cell('Lake Merritt', 37.8, -122.25)],
-      ['b', cell('Arrowhead Marsh', 37.74, -122.2)],
-      ['c', cell('Lake Merritt', 1, 1)],           // same name, later: ignored
-      ['d', cell('coyote Hills', 37.55, -122.09)],  // localeCompare, not code units
+      ['a', cell('Lake Marlowe', 37.8, -122.25)],
+      ['b', cell('Arrowwood Marsh', 37.74, -122.2)],
+      ['c', cell('Lake Marlowe', 1, 1)],           // same name, later: ignored
+      ['d', cell('cobalt Hills', 37.55, -122.09)],  // localeCompare, not code units
     ])
     expect(listPlaces(cells)).toEqual([
-      { name: 'Arrowhead Marsh', lat: 37.74, lng: -122.2 },
-      { name: 'coyote Hills', lat: 37.55, lng: -122.09 },
-      { name: 'Lake Merritt', lat: 37.8, lng: -122.25 },
+      { name: 'Arrowwood Marsh', lat: 37.74, lng: -122.2 },
+      { name: 'cobalt Hills', lat: 37.55, lng: -122.09 },
+      { name: 'Lake Marlowe', lat: 37.8, lng: -122.25 },
     ])
   })
 

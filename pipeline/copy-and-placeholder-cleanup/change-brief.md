@@ -16,7 +16,7 @@ Three targeted copy and placeholder updates:
 
 ## Why now
 
-User-reported: the OpenWeather warning leaves users with no OpenWeather key confused about their options. The Mac/Linux heading is misleading Mac users toward the server install path. The placeholder coordinates are UC Berkeley — an arbitrary choice; Point Reyes is a more evocative birding landmark.
+User-reported: the OpenWeather warning leaves users with no OpenWeather key confused about their options. The Mac/Linux heading is misleading Mac users toward the server install path. The placeholder coordinates are Beckford College — an arbitrary choice; Point Reyes is a more evocative birding landmark.
 
 ## User-facing impact
 

@@ -40,11 +40,11 @@ const allHotspots = () => true
 describe('NamedBirdLocations', () => {
   it('renders the ranked locations with their counts, most-recorded first', () => {
     render(<NamedBirdLocations
-      sightings={sightingsFor([['Lake Merritt', 'L1', 3], ['Arrowhead Marsh', 'L2', 1]])}
+      sightings={sightingsFor([['Lake Marlowe', 'L1', 3], ['Arrowwood Marsh', 'L2', 1]])}
       isHotspot={noHotspots}
     />)
     expect(screen.getByText('Top locations')).toBeTruthy()
-    expect(screen.getByText('Lake Merritt')).toBeTruthy()
+    expect(screen.getByText('Lake Marlowe')).toBeTruthy()
     expect(screen.getByText('3 sightings')).toBeTruthy()
     // Singular for a single sighting, matching the card header's own wording.
     expect(screen.getByText('1 sighting')).toBeTruthy()
@@ -52,18 +52,18 @@ describe('NamedBirdLocations', () => {
 
   it('ranks by THIS individual, not the species — an unnamed pile elsewhere does not win', () => {
     const rows = [
-      obs({ submissionId: 'S1', location: 'Lake Merritt', locationId: 'L1', speciesComments: '[name:Winky]' }),
-      obs({ submissionId: 'S2', location: 'Lake Merritt', locationId: 'L1', speciesComments: '[name:Winky]' }),
-      obs({ submissionId: 'S3', location: 'Berkeley Marina', locationId: 'L3', speciesComments: '[name:Winky]' }),
-      // Same species, no name tag, recorded far more often at Berkeley Marina.
-      ...Array.from({ length: 6 }, (_, i) => obs({ submissionId: `X${i}`, location: 'Berkeley Marina', locationId: 'L3', speciesComments: 'drake' })),
+      obs({ submissionId: 'S1', location: 'Lake Marlowe', locationId: 'L1', speciesComments: '[name:Winky]' }),
+      obs({ submissionId: 'S2', location: 'Lake Marlowe', locationId: 'L1', speciesComments: '[name:Winky]' }),
+      obs({ submissionId: 'S3', location: 'Beckford Marina', locationId: 'L3', speciesComments: '[name:Winky]' }),
+      // Same species, no name tag, recorded far more often at Beckford Marina.
+      ...Array.from({ length: 6 }, (_, i) => obs({ submissionId: `X${i}`, location: 'Beckford Marina', locationId: 'L3', speciesComments: 'drake' })),
     ]
     const winky = computeNamedBirds(rows)[0]
     const { container } = render(<NamedBirdLocations sightings={winky.sightings} isHotspot={noHotspots} />)
     const ranks = [...container.querySelectorAll('div')].filter(d => /^\d+\.$/.test(d.textContent ?? ''))
     expect(ranks.length).toBe(0) // ranks are spans, not divs — sanity on the query below
     expect(screen.getByText('2 sightings')).toBeTruthy()
-    // Berkeley Marina is Winky's third-ranked place with ONE sighting, not seven.
+    // Beckford Marina is Winky's third-ranked place with ONE sighting, not seven.
     expect(screen.getByText('1 sighting')).toBeTruthy()
     expect(screen.queryByText('7 sightings')).toBeNull()
   })
@@ -125,12 +125,12 @@ describe('NamedBirdLocations', () => {
   })
 
   it('links a public hotspot and leaves a personal location as plain text', () => {
-    const sightings = sightingsFor([['Lake Merritt', 'L1', 2], ['Back fence', 'L2', 1]])
+    const sightings = sightingsFor([['Lake Marlowe', 'L1', 2], ['Back fence', 'L2', 1]])
     render(<NamedBirdLocations
       sightings={sightings}
       isHotspot={(locId) => locId === 'L1'}
     />)
-    const link = screen.getByRole('link', { name: /open lake merritt on ebird/i })
+    const link = screen.getByRole('link', { name: /open lake marlowe on ebird/i })
     expect(link.getAttribute('href')).toBe('https://ebird.org/hotspot/L1')
     expect(screen.queryByRole('link', { name: /back fence/i })).toBeNull()
     expect(screen.getByText('Back fence')).toBeTruthy()
@@ -138,10 +138,10 @@ describe('NamedBirdLocations', () => {
 
   it('links the single-location sentence when that one place is a hotspot', () => {
     render(<NamedBirdLocations
-      sightings={sightingsFor([['Arrowhead Marsh', 'L7', 4]])}
+      sightings={sightingsFor([['Arrowwood Marsh', 'L7', 4]])}
       isHotspot={allHotspots}
     />)
-    const link = screen.getByRole('link', { name: /open arrowhead marsh on ebird/i })
+    const link = screen.getByRole('link', { name: /open arrowwood marsh on ebird/i })
     expect(link.getAttribute('href')).toBe('https://ebird.org/hotspot/L7')
   })
 

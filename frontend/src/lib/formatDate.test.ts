@@ -262,13 +262,13 @@ describe('formatSightingDuration — the corrected arithmetic', () => {
   // below was run against BOTH the shipped algorithm and this one before it was
   // written down; the shipped answer is in the comment.
   const CASES: ReadonlyArray<[string, string, string, string]> = [
-    ['the bridge-ravens defect: a 90-day span is not "2 mos."', '2026-05-21', '2026-08-19', '2 mos. 29 days'],   // shipped: 2 mos.
+    ['the quarry-ravens defect: a 90-day span is not "2 mos."', '2026-05-21', '2026-08-19', '2 mos. 29 days'],   // shipped: 2 mos.
     ['the same span in a leap year',                            '2024-01-10', '2024-04-09', '2 mos. 29 days'],   // shipped: 2 mos.
     ['the February borrow defect',                              '2026-02-27', '2026-03-01', '2 days'],           // shipped: 4 days
     ['the one-day February case',                               '2026-02-28', '2026-03-01', '1 day'],            // shipped: 3 days
     ['a 364-day span is not "11 mos."',                         '2026-01-01', '2026-12-31', '11 mos. 29 days'],  // shipped: 11 mos.
     ['a month-end start no longer over-claims a month',         '2026-01-31', '2026-03-01', '29 days'],          // shipped: 1 mo.
-    ["the reference export's bridge-ravens span",               '2026-05-21', '2026-07-10', '50 days'],          // shipped: 1 mo.
+    ["the reference export's quarry-ravens span",               '2026-05-21', '2026-07-10', '50 days'],          // shipped: 1 mo.
     ['same-day first and last',                                 '2026-07-04', '2026-07-04', 'Same day'],         // shipped: 1 day
     ['a genuine one-day span still reads "1 day"',              '2026-07-04', '2026-07-05', '1 day'],
     ['a clean anniversary',                                     '2025-09-06', '2026-09-06', '1 yr.'],

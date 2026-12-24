@@ -70,15 +70,15 @@ describe('the four choices', () => {
     const { result } = await mounted()
     act(() => result.current.choosePlace('search', 'Livermore', 37.68, -121.77))
     expect(result.current).toMatchObject({ kind: 'search', name: 'Livermore', anchor: { lat: 37.68, lng: -121.77 } })
-    act(() => result.current.choosePlace('place', 'Arrowhead Marsh', 37.74, -122.2))
-    expect(result.current).toMatchObject({ kind: 'place', name: 'Arrowhead Marsh', anchor: { lat: 37.74, lng: -122.2 } })
+    act(() => result.current.choosePlace('place', 'Arrowwood Marsh', 37.74, -122.2))
+    expect(result.current).toMatchObject({ kind: 'place', name: 'Arrowwood Marsh', anchor: { lat: 37.74, lng: -122.2 } })
     act(() => result.current.chooseDefault())
     expect(result.current).toMatchObject({ kind: 'default', name: null, anchor: { lat: 37.8044, lng: -122.2712 } })
   })
 
   it('My location: success measures from the device; failure keeps the previous anchor and says why', async () => {
     const { result } = await mounted()
-    act(() => result.current.choosePlace('place', 'Arrowhead Marsh', 37.74, -122.2))
+    act(() => result.current.choosePlace('place', 'Arrowwood Marsh', 37.74, -122.2))
     H.locate.mockRejectedValueOnce({ code: 'permission-denied' })
     let ok: boolean | undefined
     await act(async () => { ok = await result.current.chooseDevice() })
@@ -110,11 +110,11 @@ describe('a late device position only ends its own request', () => {
     let pending!: Promise<boolean>
     act(() => { pending = result.current.chooseDevice() })
     expect(result.current.locating).toBe(true)
-    act(() => result.current.choosePlace('place', 'Arrowhead Marsh', 37.74, -122.2))
+    act(() => result.current.choosePlace('place', 'Arrowwood Marsh', 37.74, -122.2))
     expect(result.current.locating).toBe(false)
     await act(async () => { gate.resolve({ lat: 1, lng: 2 }); await pending })
     await expect(pending).resolves.toBe(false)
-    expect(result.current).toMatchObject({ kind: 'place', name: 'Arrowhead Marsh' })
+    expect(result.current).toMatchObject({ kind: 'place', name: 'Arrowwood Marsh' })
   })
 
   it('an older locate cannot end a NEWER one that is still running', async () => {
@@ -142,10 +142,10 @@ describe('session-only: the storage seam never sees the choice', () => {
     H.locate.mockResolvedValueOnce({ lat: 37.123456, lng: -122.654321 })
     await act(async () => { await result.current.chooseDevice() })
     act(() => result.current.choosePlace('search', 'Livermore', 37.68, -121.77))
-    act(() => result.current.choosePlace('place', 'Arrowhead Marsh', 37.74, -122.2))
+    act(() => result.current.choosePlace('place', 'Arrowwood Marsh', 37.74, -122.2))
     act(() => result.current.chooseDefault())
     expect(H.calls).toEqual([['getSetting', 'map-defaults']])
-    act(() => result.current.choosePlace('place', 'Arrowhead Marsh', 37.74, -122.2))
+    act(() => result.current.choosePlace('place', 'Arrowwood Marsh', 37.74, -122.2))
     unmount()
     const again = await mounted()
     expect(again.result.current.kind).toBe('default')

@@ -17,7 +17,7 @@ the same control.
 
 ## Why Now
 
-The user reported this as a defect they are living with: their bridge ravens read
+The user reported this as a defect they are living with: their quarry ravens read
 roughly "2 mo." and they know that is wrong. It is wrong, in two independent
 ways, and both are in shipped code that also backs a published claim on the
 website. That makes part 1 a correctness repair on a user-visible figure, not a
@@ -47,7 +47,7 @@ defects follow, all reproduced by running the shipped algorithm:
    prints `2 mos.`; 2024-01-10 to 2024-04-09, also 90 days, prints `2 mos.`; and
    364 days prints `11 mos.`. So `2 mos.` on a card covers everything from two
    months to one day short of three. **This is the most likely source of the
-   bridge-ravens complaint**: a span the user counts as roughly three months
+   quarry-ravens complaint**: a span the user counts as roughly three months
    displays as two.
 
 2. **The 30-day borrow is arithmetically wrong for every month that is not 30
@@ -75,9 +75,9 @@ timeline in part 2 is the same complaint arriving a second time.
 
 Reproduction note, stated honestly: the exact `2 mo.` string could not be
 reproduced from any export on this machine. The repo's reference export at
-`data/ebird-backup.csv` holds 9 `[name:bridge-ravens]` sightings from 2026-05-21
+`data/ebird-backup.csv` holds 9 `[name:quarry-ravens]` sightings from 2026-05-21
 to 2026-07-10, which is 50 real days and renders `1 mo.`; the desktop app's
-stored copy is older still and carries no bridge-ravens tag at all. The user's
+stored copy is older still and carries no quarry-ravens tag at all. The user's
 live export is newer than both. The defect class above is established from the
 code and holds regardless, but the Engineer should confirm the shipped figure
 against the user's current export before and after.
@@ -90,7 +90,7 @@ two named birds against each other in time at all.
 
 ## Success Criteria
 
-- The bridge-ravens card shows a figure the user recognises as true, and the
+- The quarry-ravens card shows a figure the user recognises as true, and the
   surface says which two dates it measures rather than leaving it to be inferred.
 - A 90-day span no longer reads "2 mos."; 2026-02-27 to 2026-03-01 no longer
   reads "4 days".

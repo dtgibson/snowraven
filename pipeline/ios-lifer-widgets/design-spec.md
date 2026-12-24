@@ -27,7 +27,7 @@ Sizes: `systemSmall` 1 row, `systemMedium` 3 rows, `systemLarge` 8 rows, the fir
 Two-line row on a hairline separator (`--w-sep`) between rows, none above the first:
 
 - Line 1: species common name (13.5pt semibold, primary color) leading, distance trailing (13.5pt semibold, accent, tabular figures, `widgetAccentable`), e.g. `3.2 mi`. Under Media Targets set to Any, the missing-media glyphs follow the name (see *Glyph rules*).
-- Line 2: `Today · Coyote Hills Regional Park` (10.5pt, secondary color): recency, middle dot, location name. Truncates with an ellipsis at the trailing end.
+- Line 2: `Today · Cobalt Hills Regional Park` (10.5pt, secondary color): recency, middle dot, location name. Truncates with an ellipsis at the trailing end.
 - Row padding 3pt top and bottom on medium, 5pt on large; the name and the distance share a baseline.
 
 Every row is its own `Link` to its bird link (FR-34; medium and large; see *Tap-through*). Rows are not individually distinguishable as links visually; the whole widget reads as one tappable surface, which is the WidgetKit norm.

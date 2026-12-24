@@ -392,8 +392,8 @@ Drawn from the user's own export at
   `1 / 2 / 3 / 4 / 5–8 / 9–15 / 16–20 / 21–45 / 46–61 / 62+`.
 - Statistics species metric: 10 classes,
   `1–2 / 3 / 4 / 5–10 / 11–14 / 15–18 / 19–35 / 36–45 / 46–67 / 68+`.
-- Location names and per-location counts (Pierce and Washington, Solano Hill -
-  Gateview Crest, Albany Hill Park, and the rest).
+- Location names and per-location counts (Pascal and Wellington, Sorrel Hill -
+  Greyview Crest, Alder Hill Park, and the rest).
 
 **Illustrative, and labelled as such in the mockup** (the sweep has not run, so
 these cannot be real yet): the atlas total of 147 checklists, the span

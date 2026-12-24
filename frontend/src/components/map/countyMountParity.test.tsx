@@ -69,7 +69,7 @@ vi.mock('../speciesDetail/MapBoundsFitter', () => ({ MapBoundsFitter: () => null
 // reached by SITE 1 or SITE 2, whose hosts import neither storage nor transport.
 const STATS_OBS = [
   { submissionId: 'S1', commonName: 'Common Raven', scientificName: 'Corvus corax',
-    date: '2026-04-01', location: 'Albany Hill', locationId: 'L1',
+    date: '2026-04-01', location: 'Alder Hill', locationId: 'L1',
     latitude: 37.9, longitude: -122.3, county: 'Alameda', stateProvince: 'US-CA',
     count: 1, breedingCode: null, speciesComments: '', catalogIds: [] },
   { submissionId: 'S2', commonName: 'Steller\u2019s Jay', scientificName: 'Cyanocitta stelleri',
@@ -126,7 +126,7 @@ const MARKERS = [{
 
 const OBS: ObservationEntry[] = [{
   submissionId: 'S1', commonName: 'Common Raven', scientificName: 'Corvus corax',
-  date: '2026-04-01', location: 'Albany Hill', locationId: 'L1',
+  date: '2026-04-01', location: 'Alder Hill', locationId: 'L1',
   latitude: 37.9, longitude: -122.3, county: 'Alameda', stateProvince: 'US-CA',
   count: 1, breedingCode: null, speciesComments: '', catalogIds: [],
 }]

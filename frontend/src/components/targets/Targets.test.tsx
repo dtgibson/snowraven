@@ -478,12 +478,12 @@ describe('color is tokens only (QA-68)', () => {
 
 // Today's answer names three places, one per recorded species; every other day
 // is empty. Coordinates are real Alameda points, so the distances are real.
-// Lake Merritt is a public hotspot (its id is in HOTSPOT_IDS); Arrowhead Marsh
+// Lake Marlowe is a public hotspot (its id is in HOTSPOT_IDS); Arrowwood Marsh
 // is a personal location (a valid id the Set does not hold).
 const PLACES = {
-  'Lake Merritt': { lat: 37.8024, lng: -122.2566, code: 'sonspa', locId: 'L100' },
-  'Arrowhead Marsh': { lat: 37.7466, lng: -122.2014, code: 'linspa', locId: 'L200' },
-  'Coyote Hills': { lat: 37.5563, lng: -122.0936, code: 'amerob', locId: 'L300' },
+  'Lake Marlowe': { lat: 37.8024, lng: -122.2566, code: 'sonspa', locId: 'L100' },
+  'Arrowwood Marsh': { lat: 37.7466, lng: -122.2014, code: 'linspa', locId: 'L200' },
+  'Cobalt Hills': { lat: 37.5563, lng: -122.0936, code: 'amerob', locId: 'L300' },
 } as const
 const HOTSPOT_IDS = ['L100', 'L300', 'L999']
 const OAKLAND = { lat: 37.8044, lng: -122.2712, dist: 10 }
@@ -562,7 +562,7 @@ describe('the measuring-point chooser (FR-51a, QA-53a)', () => {
     // Places in this list: alphabetical, each with its distance from Oakland.
     const list = d.getByRole('group', { name: 'Places in this list' })
     const items = within(list).getAllByRole('button').map(b => b.textContent)
-    expect(items.map(x => x!.replace(/[0-9.]+ mi$/, ''))).toEqual(['Arrowhead Marsh', 'Coyote Hills', 'Lake Merritt'])
+    expect(items.map(x => x!.replace(/[0-9.]+ mi$/, ''))).toEqual(['Arrowwood Marsh', 'Cobalt Hills', 'Lake Marlowe'])
     for (const x of items) expect(x).toMatch(/[0-9]+\.[0-9] mi$/)
     // No request was made to build it.
     expect(nominatimCalls()).toHaveLength(0)
@@ -573,34 +573,34 @@ describe('the measuring-point chooser (FR-51a, QA-53a)', () => {
     liveTransport()
     await liveReady()
     breedingOn()
-    // Coyote Hills is the robin's place: the robin is not a target even with
+    // Cobalt Hills is the robin's place: the robin is not a target even with
     // Breeding on (it has a breeding code), so the section is built from the
     // whole county's live data, not only the rows on screen.
     expect(within(screen.getByRole('table')).queryByText('American Robin')).toBeNull()
     const sparrowBefore = distanceCell('Song Sparrow')
     fireEvent.click(trigger(/Default Location\. Change$/))
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^Coyote Hills/ })).toBeTruthy()
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Arrowhead Marsh/ }))
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^Cobalt Hills/ })).toBeTruthy()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Arrowwood Marsh/ }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    await waitFor(() => expect(statusLine()).toBe('Distances from Arrowhead Marsh, a place in this list.'))
-    const t = trigger(/^Distances are measured from Arrowhead Marsh\. Change$/)
+    await waitFor(() => expect(statusLine()).toBe('Distances from Arrowwood Marsh, a place in this list.'))
+    const t = trigger(/^Distances are measured from Arrowwood Marsh\. Change$/)
     await waitFor(() => expect(document.activeElement).toBe(t))
-    // Lincoln's Sparrow was last reported AT Arrowhead Marsh; the Song Sparrow's
+    // Lincoln's Sparrow was last reported AT Arrowwood Marsh; the Song Sparrow's
     // distance moved with the anchor.
     expect(distanceCell("Lincoln's Sparrow")).toBe('0.0 mi')
     expect(distanceCell('Song Sparrow')).not.toBe(sparrowBefore)
-    expect(slider().getAttribute('aria-label')).toBe('Distance from Arrowhead Marsh to the last report')
+    expect(slider().getAttribute('aria-label')).toBe('Distance from Arrowwood Marsh to the last report')
     // The slider's description is the plain sentence, never the line's subtree,
     // which would splice the trigger's accessible name ("... Change") into it.
     const describedBy = (slider().getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
-    expect(describedBy.map(id => document.getElementById(id)?.textContent).join(' ')).toBe('Distances from Arrowhead Marsh, a place in this list.')
+    expect(describedBy.map(id => document.getElementById(id)?.textContent).join(' ')).toBe('Distances from Arrowwood Marsh, a place in this list.')
     for (const id of describedBy) expect(document.getElementById(id)!.querySelector('button')).toBeNull()
     // The distance sort orders from the new point: Lincoln's Sparrow first.
     fireEvent.change(screen.getByRole('combobox', { name: 'Sort targets' }), { target: { value: 'distance' } })
     await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row')[2].textContent).toMatch(/^Lincoln's Sparrow/))
     // The chosen place carries aria-current next time.
     fireEvent.click(t)
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^Arrowhead Marsh/ }).getAttribute('aria-current')).toBe('true')
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^Arrowwood Marsh/ }).getAttribute('aria-current')).toBe('true')
   })
 
   it('Escape closes it and returns focus to the trigger', async () => {
@@ -748,30 +748,30 @@ describe('the Last report place links a public hotspot (targets-hotspot-link)', 
     liveTransport()
     await liveReady()
     breedingOn()
-    const link = await screen.findByRole('link', { name: 'Open Lake Merritt on eBird (opens in a new tab)' })
+    const link = await screen.findByRole('link', { name: 'Open Lake Marlowe on eBird (opens in a new tab)' })
     expect(link.getAttribute('href')).toBe('https://ebird.org/hotspot/L100')
     expect(link.getAttribute('target')).toBe('_blank')
-    expect(link.textContent).toBe('Lake Merritt')
+    expect(link.textContent).toBe('Lake Marlowe')
     // It sits in the place line of the row it names, under the date.
     expect(placeOf('Song Sparrow').contains(link)).toBe(true)
     // The personal place: the same text, no anchor, and kept muted rather than
     // taking HotspotLink's own plain-text color.
     const personal = placeOf("Lincoln's Sparrow")
-    expect(personal.textContent).toBe('Arrowhead Marsh')
+    expect(personal.textContent).toBe('Arrowwood Marsh')
     expect(personal.querySelector('a')).toBeNull()
     expect(personal.querySelector('span')!.style.color).toBe('var(--sr-text-muted)')
-    expect(screen.queryByRole('link', { name: /Arrowhead Marsh/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Arrowwood Marsh/ })).toBeNull()
     // One lookup for the backup's one region, not one per row.
     expect(H.tGet.mock.calls.filter(c => c[0] === '/map/hotspot-region')).toEqual([['/map/hotspot-region', { regionCode: 'US-CA' }]])
   })
 
   it('a report with no location id stays plain text, with the Set loaded', async () => {
-    liveTransport(undefined, { locIds: { 'Lake Merritt': null, 'Arrowhead Marsh': 'L999' } })
+    liveTransport(undefined, { locIds: { 'Lake Marlowe': null, 'Arrowwood Marsh': 'L999' } })
     await liveReady()
     breedingOn()
-    await screen.findByRole('link', { name: 'Open Arrowhead Marsh on eBird (opens in a new tab)' })
+    await screen.findByRole('link', { name: 'Open Arrowwood Marsh on eBird (opens in a new tab)' })
     const place = placeOf('Song Sparrow')
-    expect(place.textContent).toBe('Lake Merritt')
+    expect(place.textContent).toBe('Lake Marlowe')
     expect(place.querySelector('a')).toBeNull()
   })
 
@@ -783,14 +783,14 @@ describe('the Last report place links a public hotspot (targets-hotspot-link)', 
     // Wait for the REQUEST, not the render (testing.md v1.0.25): releasing
     // before it is made would resolve the no-op and leave the Set pending.
     await waitFor(() => expect(H.tGet).toHaveBeenCalledWith('/map/hotspot-region', { regionCode: 'US-CA' }))
-    expect(placeOf('Song Sparrow').textContent).toBe('Lake Merritt')
+    expect(placeOf('Song Sparrow').textContent).toBe('Lake Marlowe')
     // Scoped to the place lines: the species name in each row carries links of
     // its own (BirdName's reference-site marks).
     const places = [...screen.getByRole('table').querySelectorAll('.sr-tg-last .sr-tg-place')]
-    expect(places.map(p => p.textContent)).toEqual(expect.arrayContaining(['Lake Merritt', 'Arrowhead Marsh']))
+    expect(places.map(p => p.textContent)).toEqual(expect.arrayContaining(['Lake Marlowe', 'Arrowwood Marsh']))
     expect(places.flatMap(p => [...p.querySelectorAll('a')])).toEqual([])
     release([...HOTSPOT_IDS])
-    const link = await screen.findByRole('link', { name: 'Open Lake Merritt on eBird (opens in a new tab)' })
+    const link = await screen.findByRole('link', { name: 'Open Lake Marlowe on eBird (opens in a new tab)' })
     expect(placeOf('Song Sparrow').contains(link)).toBe(true)
   })
 
@@ -799,10 +799,10 @@ describe('the Last report place links a public hotspot (targets-hotspot-link)', 
     // hotspot links in rows the sort can swap. Measuring from Oakland makes
     // Distance a sort that orders them opposite to Alphabetical.
     H.settings.set('map-defaults', OAKLAND)
-    liveTransport(undefined, { locIds: { 'Arrowhead Marsh': 'L999' } })
+    liveTransport(undefined, { locIds: { 'Arrowwood Marsh': 'L999' } })
     await liveReady()
     breedingOn()
-    await screen.findByRole('link', { name: 'Open Arrowhead Marsh on eBird (opens in a new tab)' })
+    await screen.findByRole('link', { name: 'Open Arrowwood Marsh on eBird (opens in a new tab)' })
     const sparrows = () => within(screen.getByRole('table')).getAllByRole('row')
       .map(r => ['Song Sparrow', "Lincoln's Sparrow"].find(name => r.textContent!.startsWith(name)))
       .filter(Boolean)

@@ -462,7 +462,7 @@ const TOWNS = [
   ['San Gregorio', 560, 690], ['Pescadero', 610, 812],
 ];
 const PLACES = [
-  { n: 'Pillar Point Harbor', x: 412, y: 296, c: 41, d: '14 Mar 2026' },
+  { n: 'Pebble Point Harbor', x: 412, y: 296, c: 41, d: '14 Mar 2026' },
   { n: 'Fitzgerald Marine Reserve', x: 352, y: 232, c: 18, d: '2 Mar 2026' },
   { n: 'Montara State Beach', x: 330, y: 150, c: 9, d: '11 Jan 2026' },
   { n: 'Half Moon Bay State Beach', x: 452, y: 432, c: 22, d: '28 Feb 2026' },
@@ -604,7 +604,7 @@ const SURF = {
     today: 'Measured at HEAD: the bar covers <b>44 of 44 px</b> of Exit and the share pin, and a tap on Exit opened More in <b>24 of 24</b> runs. In the page, two fingers still pan a half-hidden map.',
     page: (slot) => `<section class="mk-card"><span class="mk-label">Species</span><div class="mk-field">${icon('search', 15)}<span class="grow">Common Raven</span>${icon('chevron', 15)}</div><p class="mk-meta" style="margin-top:8px">12 locations · 206 checklists · first seen 22 Feb 2024</p></section>
       <section class="mk-card"><div class="mk-sechead"><h2>Sighting Locations</h2><div class="sr-segbar" data-seg="view"><button type="button" class="sr-segbar-btn" aria-pressed="true" data-v="pins">Pins</button><button type="button" class="sr-segbar-btn" aria-pressed="false" data-v="heat">Heatmap</button></div></div>${slot}</section>
-      <section class="mk-card"><h2>Recent checklists</h2>${rows([['Pillar Point Harbor', '14 Mar 2026'], ['Coyote Point', '9 Mar 2026'], ['Pescadero Marsh', '7 Mar 2026'], ['Fitzgerald Marine Reserve', '2 Mar 2026'], ['Half Moon Bay State Beach', '28 Feb 2026'], ['Edgewood Park', '21 Feb 2026']])}</section>`,
+      <section class="mk-card"><h2>Recent checklists</h2>${rows([['Pebble Point Harbor', '14 Mar 2026'], ['Coyote Point', '9 Mar 2026'], ['Pescadero Marsh', '7 Mar 2026'], ['Fitzgerald Marine Reserve', '2 Mar 2026'], ['Half Moon Bay State Beach', '28 Feb 2026'], ['Edgewood Park', '21 Feb 2026']])}</section>`,
   },
   statistics: {
     tab: 'Statistics', active: 1, title: 'Statistics: Geographic Stats',
@@ -621,7 +621,7 @@ const SURF = {
     points: ['One card is open at a time, so one still and one opener are on the page.', 'In the card the still draws no discs. In fullscreen the share pin and Exit are the standard 44 px, not the card’s 40 px.'],
     map: { base: 'sr-named-map', scene: 'coast', compact: true, share: true, k: 1.5, cx: 420, cy: 320, places: PLACES.slice(0, 4), name: 'Map showing this bird’s sightings' },
     today: 'Measured at HEAD: expanded, the bar covers <b>40 of 40 px</b> of both compact buttons. In the page at 320 x 568 the row sits 10.8 px under the bar with the map half hidden.',
-    page: (slot) => `<section class="mk-card"><div class="mk-sechead"><h2>Lefty</h2><span class="mk-meta">Western Gull · 23 sightings</span></div><p class="mk-meta" style="margin-bottom:10px">The gull with the bad left foot. First noted at the harbor on 3 Nov 2024.</p>${slot}${rows([['Pillar Point Harbor', '14 Mar 2026'], ['Fitzgerald Marine Reserve', '2 Mar 2026'], ['Half Moon Bay State Beach', '28 Feb 2026']])}</section>
+    page: (slot) => `<section class="mk-card"><div class="mk-sechead"><h2>Lefty</h2><span class="mk-meta">Western Gull · 23 sightings</span></div><p class="mk-meta" style="margin-bottom:10px">The gull with the bad left foot. First noted at the harbor on 3 Nov 2024.</p>${slot}${rows([['Pebble Point Harbor', '14 Mar 2026'], ['Fitzgerald Marine Reserve', '2 Mar 2026'], ['Half Moon Bay State Beach', '28 Feb 2026']])}</section>
       <section class="mk-card"><div class="mk-sechead"><h2>Old Blue</h2><span class="mk-meta">Great Blue Heron · 9 sightings</span></div></section>
       <section class="mk-card"><div class="mk-sechead"><h2>Stumpy</h2><span class="mk-meta">Black Oystercatcher · 14 sightings</span></div></section>`,
   },
@@ -633,7 +633,7 @@ const SURF = {
     note: 'Open the map to drop a pin, or type coordinates below.',
     today: 'Measured at HEAD: a one-finger swipe on the picker panned the map and moved the page 0 px in 24 of 24 runs. There is no fullscreen here today.',
     page: (slot) => `<section class="mk-card"><h2>Now, or any time ahead</h2><p class="mk-meta" style="margin:4px 0 12px">Skip the checklist: get weather and tide for where you are, or for a place and time you choose.</p>
-      <span class="mk-label">Place</span><div class="mk-field" style="margin-bottom:12px"><span class="grow">Pillar Point Harbor</span>${icon('search', 15)}</div>${slot}
+      <span class="mk-label">Place</span><div class="mk-field" style="margin-bottom:12px"><span class="grow">Pebble Point Harbor</span>${icon('search', 15)}</div>${slot}
       <div class="mk-grid2"><div><span class="mk-label">Latitude</span><div class="mk-field"><span class="grow" data-f="lat">37.5024</span></div></div><div><span class="mk-label">Longitude</span><div class="mk-field"><span class="grow" data-f="lng">-122.4828</span></div></div></div></section>
       <section class="mk-card"><h2>Forecast for Sat 21 Nov</h2>${rows([['7:00', '51°F · wind NW 6'], ['9:00', '54°F · wind NW 9'], ['11:00', '58°F · wind W 11'], ['High tide', '10:42 · 5.1 ft']])}</section>`,
   },
@@ -641,9 +641,9 @@ const SURF = {
     tab: 'Hotspot Reports', active: 4, title: 'Hotspot Reports: the report’s map',
     sub: 'Above the phone tier this map stays the plain map it was designed as. On the phone tier it is a still like the others, and opening it is the only way to pan or zoom it there.',
     points: ['Still a plain map: one pin, zoom and the credits. No share pin, no base map switcher, no popup.', 'Fullscreen exists on the phone tier only; the row holds Exit alone.'],
-    map: { base: 'sr-hsr-map', scene: 'coast', fsOnly: true, k: 2.2, cx: 420, cy: 300, places: PLACES.slice(0, 1), name: 'Map showing Pillar Point Harbor' },
+    map: { base: 'sr-hsr-map', scene: 'coast', fsOnly: true, k: 2.2, cx: 420, cy: 300, places: PLACES.slice(0, 1), name: 'Map showing Pebble Point Harbor' },
     today: 'Measured at HEAD: one finger scrolls the page, and two fingers pan this map with half of it hidden (36 of 36 runs across the three such maps).',
-    page: (slot) => `<section class="mk-card"><span class="mk-label">Hotspot</span><div class="mk-field">${icon('pin', 15)}<span class="grow">Pillar Point Harbor</span>${icon('chevron', 15)}</div></section>
+    page: (slot) => `<section class="mk-card"><span class="mk-label">Hotspot</span><div class="mk-field">${icon('pin', 15)}<span class="grow">Pebble Point Harbor</span>${icon('chevron', 15)}</div></section>
       <section class="mk-card"><div class="mk-figs"><div class="mk-fig"><b>148</b><span>Species</span></div><div class="mk-fig"><b>63</b><span>Checklists</span></div><div class="mk-fig"><b>2024</b><span>First visit</span></div></div><div class="mk-sechead"><h2>Map</h2></div>${slot}</section>
       <section class="mk-card"><h2>Most reported</h2>${rows([['Western Gull', '61 of 63'], ['Brown Pelican', '58 of 63'], ['Surf Scoter', '49 of 63'], ['Black Turnstone', '44 of 63'], ['Common Raven', '41 of 63']])}</section>`,
   },
@@ -781,8 +781,8 @@ function explorerView() {
 }
 
 /* ── The dropdown lists. ── */
-const HOTSPOTS = [['All hotspots', ''], ['Pillar Point Harbor', '63'], ['Fitzgerald Marine Reserve', '41'], ['Pescadero Marsh', '38'], ['Coyote Point', '36'], ['Half Moon Bay State Beach', '29'], ['Edgewood Park', '24'], ['Radio Road Ponds', '22'], ['Pigeon Point Lighthouse', '19'], ['Skyline Ridge', '17'], ['Sharp Park', '14'], ['Bair Island', '12'], ['San Gregorio State Beach', '11'], ['Gazos Creek Road', '9'], ['Purisima Creek Redwoods', '8'], ['Montara State Beach', '8']];
-const NEAR = [['Pillar Point Harbor', '2.4 mi'], ['Fitzgerald Marine Reserve', '4.1 mi'], ['Half Moon Bay State Beach', '5.0 mi'], ['Coyote Point', '9.8 mi'], ['Edgewood Park', '11.2 mi'], ['Pescadero Marsh', '17.6 mi'], ['Pigeon Point Lighthouse', '23.3 mi']];
+const HOTSPOTS = [['All hotspots', ''], ['Pebble Point Harbor', '63'], ['Fitzgerald Marine Reserve', '41'], ['Pescadero Marsh', '38'], ['Coyote Point', '36'], ['Half Moon Bay State Beach', '29'], ['Edgewood Park', '24'], ['Radio Road Ponds', '22'], ['Pigeon Point Lighthouse', '19'], ['Skyline Ridge', '17'], ['Sharp Park', '14'], ['Bair Island', '12'], ['San Gregorio State Beach', '11'], ['Gazos Creek Road', '9'], ['Purisima Creek Redwoods', '8'], ['Montara State Beach', '8']];
+const NEAR = [['Pebble Point Harbor', '2.4 mi'], ['Fitzgerald Marine Reserve', '4.1 mi'], ['Half Moon Bay State Beach', '5.0 mi'], ['Coyote Point', '9.8 mi'], ['Edgewood Park', '11.2 mi'], ['Pescadero Marsh', '17.6 mi'], ['Pigeon Point Lighthouse', '23.3 mi']];
 function kbdHtml() {
   const r = (s, pre = '', post = '') => `<div class="mk-kbd-row">${pre}${s.split('').map(c => `<i>${c}</i>`).join('')}${post}</div>`;
   return `<div class="mk-kbd" aria-hidden="true"><div class="mk-kbd-sug"><span>pill</span><span>pillar</span><span>pillow</span></div>${r('qwertyuiop')}${r('asdfghjkl')}${r('zxcvbnm', '<i class="m">⇧</i>', '<i class="m">⌫</i>')}<div class="mk-kbd-row"><i class="m">123</i><i class="w">space</i><i class="m">search</i></div></div>`;
@@ -800,7 +800,7 @@ function listFrame(kind, mode, kbd) {
         <p class="sr-tg-apop-hint">A town, park or address, looked up on OpenStreetMap when you press Search.</p>
         <div class="sr-tg-apop-sec">Places in this list</div><div class="sr-tg-apop-list">${NEAR.map(([n, m]) => `<button type="button" class="sr-tg-apop-item">${icon('pin', 14)}<span class="sr-tg-apop-t">${n}</span><span class="sr-tg-apop-d">${m}</span></button>`).join('')}</div></div>`;
   const field = isHsr
-    ? `<span class="mk-label">Hotspot</span><div class="mk-combo"><div class="mk-field${kbd ? ' is-focus' : ''}">${icon('pin', 15)}<span class="grow">${kbd ? 'pill' : 'Pillar Point Harbor'}</span>${icon('chevron', 15)}</div>${list}</div>`
+    ? `<span class="mk-label">Hotspot</span><div class="mk-combo"><div class="mk-field${kbd ? ' is-focus' : ''}">${icon('pin', 15)}<span class="grow">${kbd ? 'pill' : 'Pebble Point Harbor'}</span>${icon('chevron', 15)}</div>${list}</div>`
     : `<div class="mk-combo"><p class="mk-anchor">${icon('pin', 13)} Distances from your <b>Default Location</b>.</p>${list}</div>`;
   P.scroll.innerHTML = `<header class="sr-header"><div class="sr-wordmark">Snow<span>Raven</span></div><div class="sr-tab-title">${isHsr ? 'Hotspot Reports' : 'Targets'}</div></header>
     <div class="sr-panel"><section class="mk-card"><h2>${isHsr ? 'Your hotspots' : 'San Mateo County targets'}</h2><p class="mk-meta" style="margin:4px 0 0">${isHsr ? '530 places in your backup, 212 of them public hotspots. Pick one to see its report.' : '37 species reported in the last 14 days that you have not seen in this county.'}</p>${isHsr ? '<p class="mk-meta" style="margin-top:8px">Reports use every checklist you have from the place, whatever its protocol.</p>' : '<p class="mk-meta" style="margin-top:8px">Sorted by the most recent report. Tap a species for its last places.</p>'}<div style="height:${isHsr ? 3.4 : 5.2}rem"></div></section>

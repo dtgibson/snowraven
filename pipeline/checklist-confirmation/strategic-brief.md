@@ -1,7 +1,7 @@
 # Strategic Brief — Checklist Confirmation Header
 
 ## What We're Building
-A one-line confirmation displayed below the weather output that shows the resolved checklist ID, location name, and observation time — matching the format raincrow.app uses (e.g. `S334315671 / Berkeley Community Garden / 2026-05-07 17:26`).
+A one-line confirmation displayed below the weather output that shows the resolved checklist ID, location name, and observation time — matching the format raincrow.app uses (e.g. `S900000007 / Beckford Community Garden / 2026-05-07 17:26`).
 
 ## Why Now
 The weather lookup already returns the right data from the eBird API — checklist ID, location name, date, and time are all present in the backend response. This surfaces that information visibly, giving users a quick way to confirm the lookup resolved to the right checklist before they copy and paste the output.
@@ -11,7 +11,7 @@ When a user pastes a checklist ID and gets weather back, there's no visible conf
 
 ## Success Criteria
 - After a successful lookup, the checklist ID, resolved location name, and observation time are visible on screen
-- The format matches raincrow.app: `S334315671 / Berkeley Community Garden / 2026-05-07 17:26`
+- The format matches raincrow.app: `S900000007 / Beckford Community Garden / 2026-05-07 17:26`
 - The confirmation is clearly associated with the result, not floating independently
 - It doesn't clutter the layout or distract from the weather output itself
 

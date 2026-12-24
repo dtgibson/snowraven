@@ -170,7 +170,7 @@ each turned the sweep red.
 
 **The Projects denominator is 3,300, and no longer moves with a checkbox.** The
 sweep was fed the `filteredObs`-derived `checklists` memo, so "Count all forms"
-governed a count of CHECKLISTS: `S290076558`'s only row is a `hawk sp.`, which
+governed a count of CHECKLISTS: `S900000004`'s only row is a `hawk sp.`, which
 dropped that checklist from the total at the default setting. Worse, the
 identity change tripped FR-46's export-swap cancellation, so flipping the
 checkbox mid-sweep silently killed an eight-minute pass. It now derives from
@@ -181,7 +181,7 @@ older export (`MyEBirdData 2026-06-28.csv`, 21,369 rows); the file the app
 actually serves is `<repo>/data/ebird-backup.csv` (`MyEBirdData 2026-07-11.csv`,
 21,856 rows, 3,300 submissions). Running the shipped `isNonCountableForm` over
 every checklist in BOTH files finds exactly one that vanishes at the default
-setting — `S290076558` in each — so the defect was 3,299/3,300 on the served
+setting — `S900000004` in each — so the defect was 3,299/3,300 on the served
 file and 3,251/3,252 on the older one. The fix removes the coupling rather than
 correcting a number, so it is independent of either total, and the guard's
 fixture is four checklists rather than a real count.

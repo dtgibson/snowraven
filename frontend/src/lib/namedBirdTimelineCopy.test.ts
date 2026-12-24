@@ -26,9 +26,9 @@ function corpus(): string[] {
     copy.perBirdHead, copy.masterHead, copy.restPerBird, copy.restMaster, copy.lbMaster,
     copy.rangeGroupTab, copy.rangeGroupCard, copy.rangeGroupMaster,
     copy.oneDate('2026-07-04'),
-    copy.lbPerBird('Bridge-Ravens'),
-    copy.laneGroup('Bridge-Ravens', 'Common Raven'),
-    copy.laneGroup('Bridge-Ravens', ''),
+    copy.lbPerBird('Quarry-Ravens'),
+    copy.laneGroup('Quarry-Ravens', 'Common Raven'),
+    copy.laneGroup('Quarry-Ravens', ''),
   ]
   for (const n of COUNTS) {
     out.push(copy.birdCount(n))
@@ -40,9 +40,9 @@ function corpus(): string[] {
   for (const r of RANGES) out.push(copy.endpoints(r))
   for (const list of [[], ['A'], ['A', 'B'], ['A', 'B', 'C'], ['A', 'B', 'C', 'D']]) {
     out.push(copy.places(list))
-    out.push(copy.readLine1('Bridge-Ravens', '2026-06-15', list))
+    out.push(copy.readLine1('Quarry-Ravens', '2026-06-15', list))
     out.push(copy.readLine1('', '2026-06-15', list))
-    out.push(copy.optionName('Bridge-Ravens', '2026-06-15', list))
+    out.push(copy.optionName('Quarry-Ravens', '2026-06-15', list))
     out.push(copy.optionName('', '2026-06-15', list))
   }
   return out
@@ -144,9 +144,9 @@ describe('places — stated as a PROPERTY over the whole input domain', () => {
   it('is EXTENSIBLE: adding a hypothetical extra row changes only the count, never the shape', () => {
     // Extensibility asserted only against the shipped shapes is untested by
     // construction. Take a list the app produces today and add one more place.
-    const shipped = ['Pierce and Washington', 'Solano Hill - Gateview Crest', 'Buchanan Curl']
-    expect(copy.places(shipped)).toBe('Pierce and Washington and 2 more places')
-    expect(copy.places([...shipped, 'Freeway Underpass'])).toBe('Pierce and Washington and 3 more places')
+    const shipped = ['Pascal and Wellington', 'Sorrel Hill - Greyview Crest', 'Bramwell Curl']
+    expect(copy.places(shipped)).toBe('Pascal and Wellington and 2 more places')
+    expect(copy.places([...shipped, 'Railway underpass'])).toBe('Pascal and Wellington and 3 more places')
   })
 })
 
@@ -159,9 +159,9 @@ describe('readLine1 and optionName — the same facts, punctuated for two audien
   })
 
   it('the spoken form is comma-punctuated and the visible form uses the app\'s middot', () => {
-    const p = ['Pierce and Washington']
-    expect(copy.readLine1('Ravens', '2026-06-15', p)).toBe('Ravens · Jun 15, 2026 · Pierce and Washington')
-    expect(copy.optionName('Ravens', '2026-06-15', p)).toBe('Ravens, Jun 15, 2026, Pierce and Washington')
+    const p = ['Pascal and Wellington']
+    expect(copy.readLine1('Ravens', '2026-06-15', p)).toBe('Ravens · Jun 15, 2026 · Pascal and Wellington')
+    expect(copy.optionName('Ravens', '2026-06-15', p)).toBe('Ravens, Jun 15, 2026, Pascal and Wellington')
   })
 
   it('an option name carries NO position words, so a screen reader does not say them twice', () => {
@@ -175,8 +175,8 @@ describe('readLine1 and optionName — the same facts, punctuated for two audien
   })
 
   it('names two places on one date in full, which is the two-checklists-one-date case', () => {
-    expect(copy.optionName('Freeway-Turkey-Fam', '2026-06-12', ['Buchanan Curl', 'Pierce and Washington']))
-      .toBe('Freeway-Turkey-Fam, Jun 12, 2026, Buchanan Curl and Pierce and Washington')
+    expect(copy.optionName('Orchard-Turkey-Fam', '2026-06-12', ['Bramwell Curl', 'Pascal and Wellington']))
+      .toBe('Orchard-Turkey-Fam, Jun 12, 2026, Bramwell Curl and Pascal and Wellington')
     // WHAT THIS ROW CANNOT SEE, said here rather than left to be assumed: these
     // helpers are pure formatters over an ALREADY ORDERED list, so no assertion
     // in this file can reject a places array that arrives reversed. That order is

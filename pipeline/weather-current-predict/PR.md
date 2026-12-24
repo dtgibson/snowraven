@@ -6,7 +6,7 @@ Adds two buttons at the bottom of the Weather tab. **Current** returns live weat
 ### How to test
 1. Open the Weather tab; scroll to the bottom of the weather card to find **Current** and **Predict**.
 2. Click **Current**, allow location → live weather + current tide for where you are.
-3. Click **Predict**, search a coastal place (e.g. "Pillar Point Harbor") or tap/drag the map pin, pick a date a few days out + a time → forecast weather + predicted tide. Pick a date >8 days out → tide only, with the no-forecast note.
+3. Click **Predict**, search a coastal place (e.g. "Pebble Point Harbor") or tap/drag the map pin, pick a date a few days out + a time → forecast weather + predicted tide. Pick a date >8 days out → tide only, with the no-forecast note.
 4. Expand "Copy-ready block" → Copy → the familiar formatted block.
 
 ### Notes for reviewer

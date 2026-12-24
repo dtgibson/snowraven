@@ -65,9 +65,9 @@ const cardOrder = (): (string | null)[] =>
     .map(el => el.textContent)
 
 const birds = computeNamedBirds([
-  obs({ submissionId: 'S100', commonName: 'Mallard', date: '2024-03-01', location: 'Lake Merritt', latitude: 37.8, longitude: -122.2, speciesComments: 'drake [name:Pete] at the pond' }),
+  obs({ submissionId: 'S100', commonName: 'Mallard', date: '2024-03-01', location: 'Lake Marlowe', latitude: 37.8, longitude: -122.2, speciesComments: 'drake [name:Pete] at the pond' }),
   obs({ submissionId: 'S200', commonName: 'Mallard', date: '2024-05-01', location: '', latitude: null, longitude: null, speciesComments: '[name:Pete] still here' }),
-  obs({ submissionId: 'S300', commonName: 'Canada Goose', date: '2024-04-01', location: 'Arrowhead Marsh', latitude: 37.7, longitude: -122.1, speciesComments: '[name:Honk]' }),
+  obs({ submissionId: 'S300', commonName: 'Canada Goose', date: '2024-04-01', location: 'Arrowwood Marsh', latitude: 37.7, longitude: -122.1, speciesComments: '[name:Honk]' }),
 ])
 
 describe('NamedBirdsTable', () => {
@@ -98,16 +98,16 @@ describe('NamedBirdsTable', () => {
     expect(link.getAttribute('href')).toBe('https://ebird.org/checklist/S200')
     expect(screen.getByText('[name:Pete] still here')).toBeTruthy()
     // Location renders between date and checklist for the report that has one…
-    expect(screen.getByText('Lake Merritt')).toBeTruthy()
+    expect(screen.getByText('Lake Marlowe')).toBeTruthy()
   })
 
   it('omits the location segment for a report with no location', () => {
     render(<NamedBirdsTable embedAllowed birds={birds} showSpecies renderSpecies={cn => <span>{cn}</span>} />)
     fireEvent.click(cardHeader('Pete'))
     // S200 has no location; its row must not invent a placeholder. There are two
-    // Pete reports — S100 with "Lake Merritt", S200 with none — so exactly one
+    // Pete reports — S100 with "Lake Marlowe", S200 with none — so exactly one
     // location text appears for Pete.
-    expect(screen.queryAllByText('Lake Merritt')).toHaveLength(1)
+    expect(screen.queryAllByText('Lake Marlowe')).toHaveLength(1)
   })
 
   it('renders a malformed checklist id as plain text, not a link (S-id gate)', () => {
@@ -144,10 +144,10 @@ describe('NamedBirdsTable', () => {
     expect(screen.queryByText('Top locations')).toBeNull()
     fireEvent.click(cardHeader('Pete'))
     expect(screen.getByText('Top locations')).toBeTruthy()
-    // Pete has one located sighting (Lake Merritt) and one with no location, so the
+    // Pete has one located sighting (Lake Marlowe) and one with no location, so the
     // single-location shape renders and the unlocated sighting is simply left out.
-    expect(document.body.textContent).toContain('Every sighting at Lake Merritt.')
-    expect(screen.queryAllByText('Lake Merritt')).toHaveLength(2) // the report row + the block
+    expect(document.body.textContent).toContain('Every sighting at Lake Marlowe.')
+    expect(screen.queryAllByText('Lake Marlowe')).toHaveLength(2) // the report row + the block
   })
 
   it('renders NO top-locations block for the Species Detail section (multi-open, no singleOpen)', () => {
@@ -284,8 +284,8 @@ describe('the range control and the two timelines (Named Birds tab only)', () =>
 
   it('a bird whose sightings all fall on ONE date gets a SENTENCE, no listbox and no tab stop', () => {
     const sameDay = computeNamedBirds([
-      obs({ submissionId: 'S1', commonName: 'Mallard', date: '2024-07-04', location: 'Buchanan Curl', speciesComments: '[name:Winky]' }),
-      obs({ submissionId: 'S2', commonName: 'Mallard', date: '2024-07-04', location: 'Freeway Underpass', speciesComments: '[name:Winky]' }),
+      obs({ submissionId: 'S1', commonName: 'Mallard', date: '2024-07-04', location: 'Bramwell Curl', speciesComments: '[name:Winky]' }),
+      obs({ submissionId: 'S2', commonName: 'Mallard', date: '2024-07-04', location: 'Railway underpass', speciesComments: '[name:Winky]' }),
       obs({ submissionId: 'S3', commonName: 'Canada Goose', date: '2024-04-01', location: 'Marsh', speciesComments: '[name:Honk]' }),
     ])
     tab({ birds: sameDay })
@@ -398,7 +398,7 @@ describe('the range control and the two timelines (Named Birds tab only)', () =>
     // The date appears on the report row and again as the strip's left axis
     // label, which is the point: the rows did not change, the strip was added.
     expect(screen.getAllByText('Mar 1, 2024').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Lake Merritt').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Lake Marlowe').length).toBeGreaterThan(0)
     expect(screen.getByRole('link', { name: /S100/ })).toBeTruthy()
     expect(screen.getByRole('link', { name: /S200/ })).toBeTruthy()
   })

@@ -146,7 +146,7 @@ import {
 // L1 is in the backup (visited); L9 is unvisited public.
 const HOTSPOT_ROWS = [
   { locId: 'L1', locName: 'Tilden Park', lat: 37.9, lng: -122.24 },
-  { locId: 'L9', locName: 'Cesar Chavez Park', lat: 37.87, lng: -122.32 },
+  { locId: 'L9', locName: 'Cedar Chapel Park', lat: 37.87, lng: -122.32 },
 ]
 
 function renderMap() {
@@ -285,9 +285,9 @@ describe('modes 1/2 are offline (FR-07, QA-06)', () => {
     const row = await screen.findByRole('button', { name: /Tilden Park/ })
     expect(row.textContent).toContain('1')
     // Scope to the in-view list: the Nearest Unvisited section also renders a
-    // Cesar Chavez Park button (unchanged by the mode — its rows carry no value).
+    // Cedar Chapel Park button (unchanged by the mode — its rows carry no value).
     const inview = document.getElementById('sr-inview-hotspots')!
-    const unvisitedRow = [...inview.querySelectorAll('button')].find(b => /Cesar Chavez Park/.test(b.textContent ?? ''))!
+    const unvisitedRow = [...inview.querySelectorAll('button')].find(b => /Cedar Chapel Park/.test(b.textContent ?? ''))!
     expect(unvisitedRow.textContent).toContain('not birded')
   })
 

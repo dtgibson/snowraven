@@ -42,7 +42,7 @@ shadcn/ui plus the app's existing inline-styled primitives (the Weather tab is h
 - **A11y**: buttons and inputs get explicit accessible names; the map pin is reachable and adjustable by keyboard (coordinate entry is the keyboard route); loading and error states are announced; focus uses the global token ring.
 
 ## Content Notes
-Plain, calm, honest copy. The forecast gap is stated as a helpful fact ("beyond the ~8-day window… still solid"), never an error. Labels are short ("Place", "Date", "Time", "Get forecast", "Current", "Predict"). The daily tier always says it's a daily summary. The mock uses realistic content (Berkeley Marina, Pillar Point Harbor, real NOAA station ids); the app shows real data.
+Plain, calm, honest copy. The forecast gap is stated as a helpful fact ("beyond the ~8-day window… still solid"), never an error. Labels are short ("Place", "Date", "Time", "Get forecast", "Current", "Predict"). The daily tier always says it's a daily summary. The mock uses realistic content (Beckford Marina, Pebble Point Harbor, real NOAA station ids); the app shows real data.
 
 ## Design-system note
 SnowRaven's design system is already canonical in `frontend/src/globals.css` (the `--sr-*` tokens, both themes) and the conventions in `CLAUDE.md`. This feature was designed entirely within it — no new tokens, no new patterns. No separate `pipeline/design-system.md` was created so the single source of truth stays `globals.css` (a parallel copy would risk drift).

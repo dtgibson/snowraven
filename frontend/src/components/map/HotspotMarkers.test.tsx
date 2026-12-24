@@ -64,7 +64,7 @@ vi.mock('../../lib/mapPins', async (importOriginal) => {
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
 const PINS: HotspotPin[] = [
-  { kind: 'visited', locId: 'L1', locName: 'Cesar Chavez Park', lat: 37.87, lng: -122.32, speciesCount: 12, lastVisit: '2026-08-01' },
+  { kind: 'visited', locId: 'L1', locName: 'Cedar Chapel Park', lat: 37.87, lng: -122.32, speciesCount: 12, lastVisit: '2026-08-01' },
   { kind: 'unvisited', locId: 'L2', locName: 'Aquatic Park', lat: 37.86, lng: -122.30 },
   { kind: 'personal', locId: 'L3', locName: 'Backyard', lat: 37.85, lng: -122.28, obsCount: 4, lastVisit: '2026-07-01' },
 ]

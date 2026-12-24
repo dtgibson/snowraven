@@ -14,7 +14,7 @@ import { optionName } from './namedBirdTimelineCopy'
 import type { NamedBird, NamedSighting } from './namedBirds'
 import { bestPerCallCpuMs } from '../test/cpuTiming'
 
-const sighting = (date: string, location = 'Pierce and Washington', submissionId = `S${date}`): NamedSighting => ({
+const sighting = (date: string, location = 'Pascal and Wellington', submissionId = `S${date}`): NamedSighting => ({
   date, submissionId, comment: '', location, locationId: 'L1', latitude: null, longitude: null,
 })
 
@@ -119,22 +119,22 @@ describe('masterAxis', () => {
 })
 
 describe('distinctDates', () => {
-  // THE REAL RECORDS, in the order production hands them over. Freeway-Turkey-Fam
-  // was seen at Buchanan Curl at 07:00 (S356193531) and at Pierce and Washington
-  // at 07:50 (S356373753) on one morning, and `computeNamedBirds` sorts ties by
+  // THE REAL RECORDS, in the order production hands them over. Orchard-Turkey-Fam
+  // was seen at Bramwell Curl at 07:00 (S900000100) and at Pascal and Wellington
+  // at 07:50 (S900000200) on one morning, and `computeNamedBirds` sorts ties by
   // submission id DESCENDING, so the LATER checklist arrives first.
-  const EARLY = 'S356193531'   // Buchanan Curl, 07:00
-  const LATE = 'S356373753'    // Pierce and Washington, 07:50
+  const EARLY = 'S900000100'   // Bramwell Curl, 07:00
+  const LATE = 'S900000200'    // Pascal and Wellington, 07:50
 
   it('collapses two sightings on one date into ONE entry carrying both places', () => {
     const out = distinctDates(productionOrder([
-      sighting('2026-06-12', 'Buchanan Curl', 'S1'),
-      sighting('2026-06-12', 'Pierce and Washington', 'S2'),
-      sighting('2026-06-15', 'Pierce and Washington', 'S3'),
+      sighting('2026-06-12', 'Bramwell Curl', 'S1'),
+      sighting('2026-06-12', 'Pascal and Wellington', 'S2'),
+      sighting('2026-06-15', 'Pascal and Wellington', 'S3'),
     ]))
     expect(out).toEqual([
-      { date: '2026-06-12', places: ['Buchanan Curl', 'Pierce and Washington'] },
-      { date: '2026-06-15', places: ['Pierce and Washington'] },
+      { date: '2026-06-12', places: ['Bramwell Curl', 'Pascal and Wellington'] },
+      { date: '2026-06-15', places: ['Pascal and Wellington'] },
     ])
   })
 
@@ -142,12 +142,12 @@ describe('distinctDates', () => {
     // The input is deliberately the reverse of the answer: this row fails on any
     // implementation that preserves input order, which is what shipped.
     const input = productionOrder([
-      sighting('2026-06-12', 'Buchanan Curl', EARLY),
-      sighting('2026-06-12', 'Pierce and Washington', LATE),
+      sighting('2026-06-12', 'Bramwell Curl', EARLY),
+      sighting('2026-06-12', 'Pascal and Wellington', LATE),
     ])
-    expect(input.map(s => s.location)).toEqual(['Pierce and Washington', 'Buchanan Curl'])
+    expect(input.map(s => s.location)).toEqual(['Pascal and Wellington', 'Bramwell Curl'])
     expect(distinctDates(input)).toEqual([
-      { date: '2026-06-12', places: ['Buchanan Curl', 'Pierce and Washington'] },
+      { date: '2026-06-12', places: ['Bramwell Curl', 'Pascal and Wellington'] },
     ])
   })
 
@@ -161,9 +161,9 @@ describe('distinctDates', () => {
 
   it('keeps three places on one date in checklist order', () => {
     const out = distinctDates(productionOrder([
-      sighting('2026-06-12', 'Third', 'S356193533'),
-      sighting('2026-06-12', 'First', 'S356193531'),
-      sighting('2026-06-12', 'Second', 'S356193532'),
+      sighting('2026-06-12', 'Third', 'S900000102'),
+      sighting('2026-06-12', 'First', 'S900000100'),
+      sighting('2026-06-12', 'Second', 'S900000101'),
     ]))
     expect(out[0].places).toEqual(['First', 'Second', 'Third'])
   })
@@ -175,12 +175,12 @@ describe('distinctDates', () => {
 
   it('de-duplicates a place repeated on one date, and drops an unlocated sighting\'s place', () => {
     const out = distinctDates(productionOrder([
-      sighting('2026-06-12', 'Buchanan Curl', 'S1'),
-      sighting('2026-06-12', 'Buchanan Curl', 'S2'),
+      sighting('2026-06-12', 'Bramwell Curl', 'S1'),
+      sighting('2026-06-12', 'Bramwell Curl', 'S2'),
       sighting('2026-06-12', '', 'S3'),
       sighting('2026-06-12', '   ', 'S4'),
     ]))
-    expect(out).toEqual([{ date: '2026-06-12', places: ['Buchanan Curl'] }])
+    expect(out).toEqual([{ date: '2026-06-12', places: ['Bramwell Curl'] }])
   })
 
   it('de-duplicates AFTER ordering, so a repeat keeps its EARLIEST occurrence\'s position', () => {
@@ -188,16 +188,16 @@ describe('distinctDates', () => {
     // De-duplicating BEFORE the sort keeps whichever occurrence arrives first,
     // which in production order is the LATEST one, so the two implementations
     // differ only when the other place sits BETWEEN a repeat's two visits.
-    // With Buchanan at 531 and both Pierce visits after it, every ordering
-    // agrees and the mutation survived; with Buchanan BETWEEN them it cannot.
-    //   correct  (order, then de-duplicate): Pierce 531, Buchanan 532 -> Pierce, Buchanan
-    //   mutant   (de-duplicate, then order): Buchanan 532, Pierce 533 -> Buchanan, Pierce
+    // With Bramwell at 531 and both Pascal visits after it, every ordering
+    // agrees and the mutation survived; with Bramwell BETWEEN them it cannot.
+    //   correct  (order, then de-duplicate): Pascal 531, Bramwell 532 -> Pascal, Bramwell
+    //   mutant   (de-duplicate, then order): Bramwell 532, Pascal 533 -> Bramwell, Pascal
     const out = distinctDates(productionOrder([
-      sighting('2026-06-12', 'Pierce', 'S356193531'),
-      sighting('2026-06-12', 'Buchanan', 'S356193532'),
-      sighting('2026-06-12', 'Pierce', 'S356193533'),
+      sighting('2026-06-12', 'Pascal', 'S900000100'),
+      sighting('2026-06-12', 'Bramwell', 'S900000101'),
+      sighting('2026-06-12', 'Pascal', 'S900000102'),
     ]))
-    expect(out[0].places).toEqual(['Pierce', 'Buchanan'])
+    expect(out[0].places).toEqual(['Pascal', 'Bramwell'])
   })
 
   it('keeps a date with no located sighting at all, since the DATE is the mark', () => {
@@ -207,18 +207,18 @@ describe('distinctDates', () => {
   it('END TO END: a production-ordered bird names its places chronologically in the SPOKEN payload', () => {
     // The formatter is pure and takes an already-ordered list, so it can never
     // catch this on its own. This is the row that joins the two: the real
-    // Freeway-Turkey-Fam morning, in production order, through the geometry
+    // Orchard-Turkey-Fam morning, in production order, through the geometry
     // module and out of the copy module as an option's accessible name.
     const turkeys = bird({
-      key: 'turkeys', name: 'Freeway-Turkey-Fam',
+      key: 'turkeys', name: 'Orchard-Turkey-Fam',
       sightings: [
-        sighting('2026-06-12', 'Buchanan Curl', EARLY),
-        sighting('2026-06-12', 'Pierce and Washington', LATE),
+        sighting('2026-06-12', 'Bramwell Curl', EARLY),
+        sighting('2026-06-12', 'Pascal and Wellington', LATE),
       ],
     })
     const lane = buildLanes([turkeys], birdAxis(turkeys, 'today', TODAY))[0]
     expect(optionName(lane.name, lane.marks[0].date, lane.marks[0].places))
-      .toBe('Freeway-Turkey-Fam, Jun 12, 2026, Buchanan Curl and Pierce and Washington')
+      .toBe('Orchard-Turkey-Fam, Jun 12, 2026, Bramwell Curl and Pascal and Wellington')
   })
 })
 
@@ -260,7 +260,7 @@ describe('markPositions', () => {
 
 describe('buildLanes', () => {
   const birds = [
-    bird({ key: 'b', name: 'Bridge-Ravens', sightings: [sighting('2026-05-21'), sighting('2026-07-10')] }),
+    bird({ key: 'b', name: 'Quarry-Ravens', sightings: [sighting('2026-05-21'), sighting('2026-07-10')] }),
     bird({ key: 'a', name: 'Grosbeak', sightings: [sighting('2026-06-04')] }),
   ]
   const axis = masterAxis(birds, 'last-sighting', TODAY)
@@ -294,15 +294,15 @@ describe('buildLanes', () => {
   it('carries the places through to each mark, which is what the option name needs', () => {
     const withPlaces = [bird({
       key: 'p', sightings: [
-        sighting('2026-06-12', 'Buchanan Curl', 'S356193531'),
-        sighting('2026-06-12', 'Pierce and Washington', 'S356373753'),
-        sighting('2026-06-15', 'Pierce and Washington', 'S356909523'),
+        sighting('2026-06-12', 'Bramwell Curl', 'S900000100'),
+        sighting('2026-06-12', 'Pascal and Wellington', 'S900000200'),
+        sighting('2026-06-15', 'Pascal and Wellington', 'S900000300'),
       ],
     })]
     const lane = buildLanes(withPlaces, masterAxis(withPlaces, 'last-sighting', TODAY))[0]
     expect(lane.marks.map(m => m.places)).toEqual([
-      ['Buchanan Curl', 'Pierce and Washington'],
-      ['Pierce and Washington'],
+      ['Bramwell Curl', 'Pascal and Wellington'],
+      ['Pascal and Wellington'],
     ])
   })
 
@@ -539,7 +539,7 @@ describe('distinctDates is LINEAR in the places on one date (security review, Me
     // that actually arrive: repeats, unlocated rows, one place, and the
     // two-checklist morning whose ORDER the last round fixed.
     const cases: NamedSighting[][] = [
-      [sighting('2026-06-12', 'Buchanan Curl', 'S356193531'), sighting('2026-06-12', 'Pierce', 'S356373753')],
+      [sighting('2026-06-12', 'Bramwell Curl', 'S900000100'), sighting('2026-06-12', 'Pascal', 'S900000200')],
       [sighting('2026-06-12', 'A', 'S1'), sighting('2026-06-12', 'A', 'S2'), sighting('2026-06-12', 'B', 'S3')],
       [sighting('2026-06-12', '', 'S1'), sighting('2026-06-12', 'A', 'S2')],
       [sighting('2026-06-12', 'Only', 'S1')],

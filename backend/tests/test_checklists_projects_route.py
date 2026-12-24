@@ -53,7 +53,7 @@ _FAKE_CHECKLIST = {
     "comments": "",
     "obs": [{"speciesCode": "amerob", "howManyStr": "3"}],
 }
-_FAKE_REGION = {"result": "Albany Bulb"}
+_FAKE_REGION = {"result": "Alder Bluff"}
 
 
 def _make_resp(payload, status=200):
@@ -113,7 +113,7 @@ def test_proj_fields_are_returned(monkeypatch):
     assert data["projId"] == "EBIRD_ATL_CA"
     assert data["projectIds"] == [1050]
     # Additive: everything the Comparer reads is still here and unchanged.
-    assert data["locName"] == "Albany Bulb"
+    assert data["locName"] == "Alder Bluff"
     assert data["obsDt"] == "2026-04-11 07:20"
     assert [s["commonName"] for s in data["species"]] == ["American Robin"]
 
@@ -172,7 +172,7 @@ def test_absent_or_unrecognized_fields_behaves_exactly_as_today(monkeypatch, suf
     urls = []
     resp = _get(f"/checklists/S12345678{suffix}", monkeypatch, urls=urls)
     assert resp.status_code == 200
-    assert resp.json()["locName"] == "Albany Bulb"
+    assert resp.json()["locName"] == "Alder Bluff"
     assert [s["commonName"] for s in resp.json()["species"]] == ["American Robin"]
     assert any("/ref/region/info/" in u for u in urls)
 

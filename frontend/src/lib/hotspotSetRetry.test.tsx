@@ -91,7 +91,7 @@ afterEach(() => {
 
 function Probe() {
   const { isHotspot } = useHotspotSet()
-  return <HotspotLink locId="L1" name="Arrowhead Marsh" isHotspot={isHotspot('L1')} />
+  return <HotspotLink locId="L1" name="Arrowwood Marsh" isHotspot={isHotspot('L1')} />
 }
 
 describe('a region that ran out of 429 retries (hotspot-links-retry-after-429)', () => {
@@ -102,13 +102,13 @@ describe('a region that ran out of 429 retries (hotspot-links-retry-after-429)',
     const notified = vi.fn()
     const unsubscribe = subscribeHotspotSet(notified)
     render(<Probe />)
-    const link = () => screen.queryByRole('link', { name: hotspotLinkAriaLabel('Arrowhead Marsh') })
+    const link = () => screen.queryByRole('link', { name: hotspotLinkAriaLabel('Arrowwood Marsh') })
 
     await advance(5_000) // the build: the gate's retries all spent, far short of round 1
     expect(callsFor('US-CA')).toBe(PER_ATTEMPT)
     expect(callsFor('US-MN')).toBe(1)
     expect(link()).toBeNull()
-    expect(screen.getByText('Arrowhead Marsh')).toBeTruthy()
+    expect(screen.getByText('Arrowwood Marsh')).toBeTruthy()
     const cooldownEnd = ebirdGateState().cooldownUntil
     const buildEnd = Math.max(...calls.map(c => c.at))
 
@@ -200,14 +200,14 @@ describe('the persisted per-region answer, through the real transport and gate',
     render(<Probe />)
     await advance(5_000)
     expect(calls).toHaveLength(0)
-    expect(screen.queryByRole('link', { name: hotspotLinkAriaLabel('Arrowhead Marsh') })).not.toBeNull()
+    expect(screen.queryByRole('link', { name: hotspotLinkAriaLabel('Arrowwood Marsh') })).not.toBeNull()
   })
 
   it('a due region is refreshed with one attempt, its stored link shows before it lands, and a 429 on it joins the rounds while it reads answered (QA-40, QA-42)', async () => {
     H.regions = ['US-CA']
     seed({ 'US-CA': { ids: ['L1'], fetchedAt: Date.now() - 31 * 24 * 60 * 60 * 1000 } })
     answer = (_region, nth) => (nth <= PER_ATTEMPT ? 'limited' : ['L1', 'L2'])
-    const link = () => screen.queryByRole('link', { name: hotspotLinkAriaLabel('Arrowhead Marsh') })
+    const link = () => screen.queryByRole('link', { name: hotspotLinkAriaLabel('Arrowwood Marsh') })
     render(<Probe />)
     await advance(0)
     expect(link()).not.toBeNull() // from the stored list, before the refresh answers

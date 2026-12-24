@@ -42,8 +42,8 @@ describe('a State/Province cell named after a prototype member (idea 25608818)',
 })
 
 describe('isSubnationalCode: the only shape that becomes an ebird.org/region link', () => {
-  it('admits every State/Province code in the stored backup, and other real shapes', () => {
-    for (const c of ['US-CA', 'US-MD', 'US-HI', 'US-NV', 'CH-VS', 'FR-ARA', 'CH-GE', 'IT-23', 'MX-ROO', 'GB-ENG', 'CA-ON']) {
+  it('admits State/Province codes of every real shape', () => {
+    for (const c of ['US-NY', 'US-NJ', 'US-TX', 'CH-ZH', 'FR-IDF', 'DE-BY', 'IT-25', 'MX-ROO', 'GB-ENG', 'CA-ON']) {
       expect(isSubnationalCode(c), c).toBe(true)
     }
   })

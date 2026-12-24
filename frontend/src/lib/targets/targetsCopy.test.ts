@@ -68,12 +68,12 @@ function corpus(): string[] {
         for (const miles of [1, 5, 50]) out.push(copy.filteredEmpty(on, COUNTY, w, { miles, anchorName: copy.ANCHOR_DEFAULT_NAME }))
       }
       for (const miles of [1, 5]) out.push(copy.filteredEmpty(on, COUNTY, 'any', { miles, anchorName: copy.ANCHOR_DEVICE_NAME }))
-      for (const miles of [1, 25]) out.push(copy.filteredEmpty(on, COUNTY, 'week', { miles, anchorName: 'Arrowhead Marsh' }))
+      for (const miles of [1, 25]) out.push(copy.filteredEmpty(on, COUNTY, 'week', { miles, anchorName: 'Arrowwood Marsh' }))
     }
   }
   // Where distances are measured from (FR-51a): every kind, with and without a name.
   for (const kind of ['default', 'device', 'search', 'place', null] as const) {
-    for (const place of ['Arrowhead Marsh', null]) {
+    for (const place of ['Arrowwood Marsh', null]) {
       out.push(...strings(copy.anchorStatus(kind, place)), copy.anchorStatusText(kind, place), copy.anchorTriggerLabel(kind, place))
       out.push(copy.distanceAriaLabel(copy.anchorName(kind, place)))
     }
@@ -138,15 +138,15 @@ describe('the Targets copy corpus', () => {
     expect(copy.anchorStatusText('default', null)).toBe('Distances from your Default Location.')
     expect(copy.anchorStatusText('device', null)).toBe('Distances from your location, found just now.')
     expect(copy.anchorStatusText('search', 'Livermore')).toBe('Distances from Livermore, a place you searched.')
-    expect(copy.anchorStatusText('place', 'Arrowhead Marsh')).toBe('Distances from Arrowhead Marsh, a place in this list.')
+    expect(copy.anchorStatusText('place', 'Arrowwood Marsh')).toBe('Distances from Arrowwood Marsh, a place in this list.')
     expect(copy.anchorStatusText(null, null)).toBe('No location set. Choose where to measure from (a place, your location, or a Default Location set in Settings).')
-    expect(copy.anchorTriggerLabel('place', 'Arrowhead Marsh')).toBe('Distances are measured from Arrowhead Marsh. Change')
+    expect(copy.anchorTriggerLabel('place', 'Arrowwood Marsh')).toBe('Distances are measured from Arrowwood Marsh. Change')
     expect(copy.anchorTriggerLabel('default', null)).toBe('Distances are measured from your Default Location. Change')
     expect(copy.anchorTriggerLabel(null, null)).toBe('Choose where to measure from')
-    expect(copy.distanceAriaLabel('Arrowhead Marsh')).toBe('Distance from Arrowhead Marsh to the last report')
+    expect(copy.distanceAriaLabel('Arrowwood Marsh')).toBe('Distance from Arrowwood Marsh to the last report')
     expect(copy.distanceAriaLabel(null)).toBe('Distance from the measuring point to the last report')
-    expect(copy.filteredEmpty({ lifer: true, media: false, breeding: false }, COUNTY, 'any', { miles: 5, anchorName: 'Arrowhead Marsh' }))
-      .toBe('No lifer target in Alameda, CA was reported by eBird within 5 miles of Arrowhead Marsh. Any distance shows them all.')
+    expect(copy.filteredEmpty({ lifer: true, media: false, breeding: false }, COUNTY, 'any', { miles: 5, anchorName: 'Arrowwood Marsh' }))
+      .toBe('No lifer target in Alameda, CA was reported by eBird within 5 miles of Arrowwood Marsh. Any distance shows them all.')
     // The trigger text is exactly the visible anchor name inside the sentence,
     // and the trigger's accessible name contains it (WCAG 2.5.3 Label in Name).
     for (const kind of ['default', 'device', 'search', 'place', null] as const) {

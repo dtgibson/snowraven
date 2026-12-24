@@ -18,7 +18,7 @@ afterEach(cleanup)
 interface Loc { locId: string; locName: string; lat: number; lng: number; count: number; species: Set<string> }
 
 const LOCS: Loc[] = [
-  { locId: 'L1', locName: 'Lake Merritt',   lat: 37.80, lng: -122.26, count: 120, species: new Set(['a', 'b', 'c']) },
+  { locId: 'L1', locName: 'Lake Marlowe',   lat: 37.80, lng: -122.26, count: 120, species: new Set(['a', 'b', 'c']) },
   { locId: 'L2', locName: 'Tilden Park',    lat: 37.90, lng: -122.24, count: 40,  species: new Set(['a']) },
   { locId: 'L3', locName: 'Point Reyes',    lat: 38.05, lng: -122.80, count: 9,   species: new Set(['a', 'b']) }, // outside the bounds below
 ]
@@ -52,7 +52,7 @@ describe('Map Explorer in-view sightings list', () => {
   it('renders a focusable button for each in-view location only', () => {
     renderSightingsList(BOUNDS, vi.fn())
     // L1 and L2 are in view; L3 (Point Reyes) is outside the bounds.
-    const inView = screen.getByRole('button', { name: /Lake Merritt/ })
+    const inView = screen.getByRole('button', { name: /Lake Marlowe/ })
     expect(inView).toBeTruthy()
     expect(screen.getByRole('button', { name: /Tilden Park/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Point Reyes/ })).toBeNull()
@@ -75,7 +75,7 @@ describe('Map Explorer in-view sightings list', () => {
   it('activating a row selects + pans (calls onActivate with that location)', () => {
     const onActivate = vi.fn()
     renderSightingsList(BOUNDS, onActivate)
-    fireEvent.click(screen.getByRole('button', { name: /Lake Merritt/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Lake Marlowe/ }))
     expect(onActivate).toHaveBeenCalledTimes(1)
     expect(onActivate.mock.calls[0][0]).toMatchObject({ locId: 'L1', lat: 37.80, lng: -122.26 })
   })
@@ -94,14 +94,14 @@ describe('Map Explorer in-view sightings list', () => {
 
   it('marks the selected row with aria-pressed', () => {
     renderSightingsList(BOUNDS, vi.fn(), 'L1')
-    expect(screen.getByRole('button', { name: /Lake Merritt/ }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: /Lake Marlowe/ }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: /Tilden Park/ }).getAttribute('aria-pressed')).toBe('false')
   })
 
   it('shows an empty-view hint when no markers are in the viewport', () => {
     // A bounds box over open ocean — none of the fixtures fall inside it.
     renderSightingsList([-130, 30, -129, 31], vi.fn())
-    expect(screen.queryByRole('button', { name: /Lake Merritt/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Lake Marlowe/ })).toBeNull()
     expect(screen.getByText(/None in the current map view/)).toBeTruthy()
   })
 })

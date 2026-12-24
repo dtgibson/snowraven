@@ -153,20 +153,20 @@ describe('computeNamedBirdLocations', () => {
   // ranking is exercised against real computeNamedBirds output rather than a
   // hand-written shape that could drift from it.
   const winky = (extra: ObservationEntry[] = []) => computeNamedBirds([
-    obs({ submissionId: 'S1', date: '2024-01-01', location: 'Lake Merritt', locationId: 'L1', speciesComments: '[name:Winky]' }),
-    obs({ submissionId: 'S2', date: '2024-02-01', location: 'Lake Merritt', locationId: 'L1', speciesComments: '[name:Winky]' }),
-    obs({ submissionId: 'S3', date: '2024-03-01', location: 'Lake Merritt', locationId: 'L1', speciesComments: '[name:Winky]' }),
-    obs({ submissionId: 'S4', date: '2024-04-01', location: 'Arrowhead Marsh', locationId: 'L2', speciesComments: '[name:Winky]' }),
-    obs({ submissionId: 'S5', date: '2024-05-01', location: 'Arrowhead Marsh', locationId: 'L2', speciesComments: '[name:Winky]' }),
-    obs({ submissionId: 'S6', date: '2024-06-01', location: 'Berkeley Marina', locationId: 'L3', speciesComments: '[name:Winky]' }),
+    obs({ submissionId: 'S1', date: '2024-01-01', location: 'Lake Marlowe', locationId: 'L1', speciesComments: '[name:Winky]' }),
+    obs({ submissionId: 'S2', date: '2024-02-01', location: 'Lake Marlowe', locationId: 'L1', speciesComments: '[name:Winky]' }),
+    obs({ submissionId: 'S3', date: '2024-03-01', location: 'Lake Marlowe', locationId: 'L1', speciesComments: '[name:Winky]' }),
+    obs({ submissionId: 'S4', date: '2024-04-01', location: 'Arrowwood Marsh', locationId: 'L2', speciesComments: '[name:Winky]' }),
+    obs({ submissionId: 'S5', date: '2024-05-01', location: 'Arrowwood Marsh', locationId: 'L2', speciesComments: '[name:Winky]' }),
+    obs({ submissionId: 'S6', date: '2024-06-01', location: 'Beckford Marina', locationId: 'L3', speciesComments: '[name:Winky]' }),
     ...extra,
   ])[0].sightings
 
   it('ranks by this individual\u2019s sighting count, keeping each location\u2019s id', () => {
     expect(computeNamedBirdLocations(winky())).toEqual([
-      { location: 'Lake Merritt', locationId: 'L1', count: 3 },
-      { location: 'Arrowhead Marsh', locationId: 'L2', count: 2 },
-      { location: 'Berkeley Marina', locationId: 'L3', count: 1 },
+      { location: 'Lake Marlowe', locationId: 'L1', count: 3 },
+      { location: 'Arrowwood Marsh', locationId: 'L2', count: 2 },
+      { location: 'Beckford Marina', locationId: 'L3', count: 1 },
     ])
   })
 
@@ -180,26 +180,26 @@ describe('computeNamedBirdLocations', () => {
 
   it('counts ONLY this individual, never the whole species', () => {
     // A second Mallard, unnamed, recorded five times at a place Winky has been
-    // once. The species' top location is Berkeley Marina; Winky's is not.
+    // once. The species' top location is Beckford Marina; Winky's is not.
     const withSpeciesNoise = winky([
-      obs({ submissionId: 'S7', location: 'Berkeley Marina', locationId: 'L3', speciesComments: 'two drakes' }),
-      obs({ submissionId: 'S8', location: 'Berkeley Marina', locationId: 'L3', speciesComments: '' }),
-      obs({ submissionId: 'S9', location: 'Berkeley Marina', locationId: 'L3', speciesComments: 'pair' }),
-      obs({ submissionId: 'S10', location: 'Berkeley Marina', locationId: 'L3', speciesComments: 'flyover' }),
+      obs({ submissionId: 'S7', location: 'Beckford Marina', locationId: 'L3', speciesComments: 'two drakes' }),
+      obs({ submissionId: 'S8', location: 'Beckford Marina', locationId: 'L3', speciesComments: '' }),
+      obs({ submissionId: 'S9', location: 'Beckford Marina', locationId: 'L3', speciesComments: 'pair' }),
+      obs({ submissionId: 'S10', location: 'Beckford Marina', locationId: 'L3', speciesComments: 'flyover' }),
     ])
-    expect(computeNamedBirdLocations(withSpeciesNoise)[0]).toEqual({ location: 'Lake Merritt', locationId: 'L1', count: 3 })
-    expect(computeNamedBirdLocations(withSpeciesNoise).find(l => l.location === 'Berkeley Marina')?.count).toBe(1)
+    expect(computeNamedBirdLocations(withSpeciesNoise)[0]).toEqual({ location: 'Lake Marlowe', locationId: 'L1', count: 3 })
+    expect(computeNamedBirdLocations(withSpeciesNoise).find(l => l.location === 'Beckford Marina')?.count).toBe(1)
   })
 
   it('counts a different individual of the same species separately', () => {
     const both = computeNamedBirds([
-      obs({ submissionId: 'S1', location: 'Lake Merritt', locationId: 'L1', speciesComments: '[name:Winky]' }),
-      obs({ submissionId: 'S2', location: 'Arrowhead Marsh', locationId: 'L2', speciesComments: '[name:Blinky]' }),
-      obs({ submissionId: 'S3', location: 'Arrowhead Marsh', locationId: 'L2', speciesComments: '[name:Blinky]' }),
+      obs({ submissionId: 'S1', location: 'Lake Marlowe', locationId: 'L1', speciesComments: '[name:Winky]' }),
+      obs({ submissionId: 'S2', location: 'Arrowwood Marsh', locationId: 'L2', speciesComments: '[name:Blinky]' }),
+      obs({ submissionId: 'S3', location: 'Arrowwood Marsh', locationId: 'L2', speciesComments: '[name:Blinky]' }),
     ])
     const byName = Object.fromEntries(both.map(b => [b.name, computeNamedBirdLocations(b.sightings)]))
-    expect(byName['Winky']).toEqual([{ location: 'Lake Merritt', locationId: 'L1', count: 1 }])
-    expect(byName['Blinky']).toEqual([{ location: 'Arrowhead Marsh', locationId: 'L2', count: 2 }])
+    expect(byName['Winky']).toEqual([{ location: 'Lake Marlowe', locationId: 'L1', count: 1 }])
+    expect(byName['Blinky']).toEqual([{ location: 'Arrowwood Marsh', locationId: 'L2', count: 2 }])
   })
 
   it('skips sightings with no location name (and blank-only names)', () => {
@@ -223,11 +223,11 @@ describe('computeNamedBirdLocations', () => {
     // name — computeNamedBirds collapses them, so the location count is 1 and the
     // totals still reconcile with the card header.
     const dupe = computeNamedBirds([
-      obs({ submissionId: 'S1', commonName: 'Mallard', location: 'Lake Merritt', locationId: 'L1', speciesComments: '[name:Winky]' }),
-      obs({ submissionId: 'S1', commonName: 'Mallard (Mexican)', location: 'Lake Merritt', locationId: 'L1', speciesComments: '[name:Winky]' }),
+      obs({ submissionId: 'S1', commonName: 'Mallard', location: 'Lake Marlowe', locationId: 'L1', speciesComments: '[name:Winky]' }),
+      obs({ submissionId: 'S1', commonName: 'Mallard (Mexican)', location: 'Lake Marlowe', locationId: 'L1', speciesComments: '[name:Winky]' }),
     ])[0]
     expect(dupe.sightingCount).toBe(1)
-    expect(computeNamedBirdLocations(dupe.sightings)).toEqual([{ location: 'Lake Merritt', locationId: 'L1', count: 1 }])
+    expect(computeNamedBirdLocations(dupe.sightings)).toEqual([{ location: 'Lake Marlowe', locationId: 'L1', count: 1 }])
   })
 
   it('location counts sum to the individual\u2019s located sighting count', () => {

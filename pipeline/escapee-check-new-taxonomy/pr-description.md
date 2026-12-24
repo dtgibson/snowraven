@@ -65,7 +65,7 @@ The worst-case document grows by 18 B, to 16,494,744 B against the web/Pi route'
 
 Two control rows keep the old figures in the suite: without the join the measured shape still sends 29, 8, 0 and leaves 3 open, and the same stamps under the current marker are honoured (0 requests, 3 open). So it is the join and the marker that move the numbers. Life Lists is read through its real hook (`useLifeListsProvenance`), which loads the join itself.
 
-**Data-copy verification.** A scratch test, now deleted, drove the real controller over `data/ebird-backup.csv` (21,856 rows, 268 cover species) and the stored August document (79 checklists). Codes were resolved as the batch resolves them. eBird's answers were modelled on the measured shape: each species under its own code, except the 2026 before-side names, answered under their old codes as the seam folds them (`willet1`, `marwre`), and checklist `S186299363` lacking the skylark.
+**Data-copy verification.** A scratch test, now deleted, drove the real controller over `data/ebird-backup.csv` (21,856 rows, 268 cover species) and the stored August document (79 checklists). Codes were resolved as the batch resolves them. eBird's answers were modelled on the measured shape: each species under its own code, except the 2026 before-side names, answered under their old codes as the seam folds them (`willet1`, `marwre`), and checklist `S900000002` lacking the skylark.
 
 | Case | Loads | Open |
 |---|---|---|
@@ -114,7 +114,7 @@ Splits and lumps' sentence, the precedent this line followed, works differently.
 
 ### What this does
 
-A species eBird's answers lacked on every checklist that carries it is now finished, not open. On the user's data that species is Eurasian Skylark (its one record, `S186299363`, is a Merlin observation eBird has not confirmed, so eBird keeps it out of the public output the app reads). Statistics now reads `complete` and names the species in a finished sentence, with Check again beside it. Life Lists reads complete (`STATUS_RESOLVED`). The species still counts and is still native. No classification, count or published list changes, and no request is added or moved.
+A species eBird's answers lacked on every checklist that carries it is now finished, not open. On the user's data that species is Eurasian Skylark (its one record, `S900000002`, is a Merlin observation eBird has not confirmed, so eBird keeps it out of the public output the app reads). Statistics now reads `complete` and names the species in a finished sentence, with Check again beside it. Life Lists reads complete (`STATUS_RESOLVED`). The species still counts and is still native. No classification, count or published list changes, and no request is added or moved.
 
 ### The rule
 
@@ -169,7 +169,7 @@ The wording is cause-neutral: it is true for a withheld record and for an older-
 |---|---|---|
 | The Evaluator's repro, `S1` (`reentry/out.json` then `out.after.json`) | open `['skylar']`; lookup `unknown: 1`; Life Lists `false`; "eBird's answers did not include Eurasian Skylark, so it still counts."; snapshot keys without stamps | open `[]`; planning view `['skylar']`; lookup `{resolved: 1, unresolved: 0, unknown: 0, settled: 1}`; Life Lists `true`; the settled sentence; the snapshot carries `unmatched`; heal now `[]`, after the TTL `['S1']` (unchanged) |
 | Convergence, measured shape, both seams | 3, 0, 0, 0 requests; `unmatched` and Life Lists `open` on every load | 3, 0, 0, 0 requests; `complete` naming Eurasian Skylark and Life Lists `complete` on every load |
-| Data copy (`data/`, 21,856 rows, 268 cover species, August document with a 79-entry ledger; `reentry/datacopy-result.json`) | 3, 0, 0; Eurasian Skylark open; `STATUS_UNRESOLVED` | 3, 0, 0 (`S183418843`, `S186299363`, `S272155852`); `complete`, settled Eurasian Skylark, nothing open; `STATUS_RESOLVED` on every load |
+| Data copy (`data/`, 21,856 rows, 268 cover species, August document with a 79-entry ledger; `reentry/datacopy-result.json`) | 3, 0, 0; Eurasian Skylark open; `STATUS_UNRESOLVED` | 3, 0, 0 (`S900000001`, `S900000002`, `S900000003`); `complete`, settled Eurasian Skylark, nothing open; `STATUS_RESOLVED` on every load |
 
 The data-copy run drove the real controller and Life Lists' real hook through the scratch test `reentry/datacopy.test.tsx`, with storage mocked to a copy of the stored document. eBird's answers were modelled on the measured shape, and the test made no network request.
 

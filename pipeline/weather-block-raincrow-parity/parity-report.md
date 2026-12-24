@@ -38,8 +38,8 @@ the codebase is the comment **stripper's** tolerance for RainCrow's moon-emoji h
 
 | Date | Checklist | Header | Detail |
 |---|---|---|---|
-| 2026-04-20 | S324605421 | 🌒 waxing crescent | encoded `&#x1f312;` in the export; RainCrow attribution |
-| 2026-04-28 | S329216460 | 🌔 waxing gibbous | 8:08 PM start, after the 7:56pm sunset line; RainCrow attribution |
+| 2026-04-20 | S900000005 | 🌒 waxing crescent | encoded `&#x1f312;` in the export; RainCrow attribution |
+| 2026-04-28 | S900000006 | 🌔 waxing gibbous | 8:08 PM start, after the 7:56pm sunset line; RainCrow attribution |
 
 File-wide: **7** checklists carry a moon emoji — **all RainCrow-generated**. Of **308**
 weather-block checklists, 236 are RainCrow, 71 SnowRaven, 1 attribution-less/edited.

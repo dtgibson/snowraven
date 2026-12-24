@@ -45,7 +45,7 @@ const mid = '2026-06-02'
 
 const pins: NearbyLiferLocation[] = [
   {
-    locId: 'L100', locName: 'Coyote Hills Regional Park', lat: 37.55, lng: -122.09,
+    locId: 'L100', locName: 'Cobalt Hills Regional Park', lat: 37.55, lng: -122.09,
     count: 2, mostRecentDate: fresh, tier: 'fresh',
     lifers: [
       { comName: "Lewis's Woodpecker", speciesCode: 'lewwoo', recentDate: fresh, subId: 'S111' },
@@ -74,7 +74,7 @@ describe('NearbyLiferMarkers', () => {
     render(<NearbyLiferMarkers {...baseProps} sel={null} onSelect={() => {}} />)
 
     // Several lifers at a spot → "{n} species" chip, like the Media Targets markers.
-    const many = screen.getByRole('button', { name: '2 nearby lifers at Coyote Hills Regional Park' })
+    const many = screen.getByRole('button', { name: '2 nearby lifers at Cobalt Hills Regional Park' })
     expect(many.tagName).toBe('BUTTON')
     expect(many.textContent).toContain('2 species')
 
@@ -88,7 +88,7 @@ describe('NearbyLiferMarkers', () => {
     const onSelect = vi.fn()
     render(<NearbyLiferMarkers {...baseProps} sel={null} onSelect={onSelect} />)
 
-    fireEvent.click(screen.getByRole('button', { name: '2 nearby lifers at Coyote Hills Regional Park' }))
+    fireEvent.click(screen.getByRole('button', { name: '2 nearby lifers at Cobalt Hills Regional Park' }))
     expect(onSelect).toHaveBeenCalledWith('L100')
   })
 
@@ -105,7 +105,7 @@ describe('NearbyLiferMarkers', () => {
     const popup = popups[0]
 
     // The location name heads the popup, and both lifers are listed by name.
-    expect(popup.textContent).toContain('Coyote Hills Regional Park')
+    expect(popup.textContent).toContain('Cobalt Hills Regional Park')
     expect(within(popup).getByText("Lewis's Woodpecker")).toBeTruthy()
     expect(within(popup).getByText('Sage Thrasher')).toBeTruthy()
 
@@ -162,7 +162,7 @@ describe('NearbyLiferMarkers', () => {
   it('dots mode hides the label chip but keeps the dot, button, aria-label, and popup', () => {
     const onSelect = vi.fn()
     render(<NearbyLiferMarkers {...baseProps} sel={null} onSelect={onSelect} markerMode="dots" />)
-    const btn = screen.getByRole('button', { name: '2 nearby lifers at Coyote Hills Regional Park' })
+    const btn = screen.getByRole('button', { name: '2 nearby lifers at Cobalt Hills Regional Park' })
     // Dot still present.
     const dot = Array.from(btn.querySelectorAll('span')).find(s => s.style.borderRadius === '50%')
     expect(dot).toBeTruthy()

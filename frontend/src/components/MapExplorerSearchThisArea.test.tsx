@@ -253,7 +253,7 @@ async function goTo(label: 'Hotspots' | 'Media Targets' | 'Nearby Lifers') {
 }
 
 const HOTSPOT_ROWS = [
-  { locId: 'L9', locName: 'Cesar Chavez Park', lat: 37.87, lng: -122.32 },
+  { locId: 'L9', locName: 'Cedar Chapel Park', lat: 37.87, lng: -122.32 },
   { locId: 'L8', locName: 'Aquatic Park', lat: 37.86, lng: -122.30 },
 ]
 // A species deliberately NOT in OBS, so it counts as a nearby LIFER. With the
@@ -261,7 +261,7 @@ const HOTSPOT_ROWS = [
 // the lifers count is zero — which is a correct answer to a different question
 // and would leave the singular sentence untested.
 const OBS_ROWS = [
-  { speciesCode: 'varthr', comName: 'Varied Thrush', locId: 'L9', locName: 'Cesar Chavez Park', lat: 37.87, lng: -122.32, recentDate: '2026-08-10 07:00', checklistCount: 1, subId: 'S2' },
+  { speciesCode: 'varthr', comName: 'Varied Thrush', locId: 'L9', locName: 'Cedar Chapel Park', lat: 37.87, lng: -122.32, recentDate: '2026-08-10 07:00', checklistCount: 1, subId: 'S2' },
 ]
 
 // THE PHONE TIER IS NOW ENFORCED IN CODE, not merely implied by which controls

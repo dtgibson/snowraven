@@ -647,13 +647,13 @@ section.sec:last-of-type { border-bottom: 0; }
   // ── Realistic content: a Bay Area birder, late September ──
   // Measured from the phone (San Jose)
   var FROM_PHONE = [
-    { n: "Ruff", d: "3.2", r: "Today", l: "Coyote Hills Regional Park" },
+    { n: "Ruff", d: "3.2", r: "Today", l: "Cobalt Hills Regional Park" },
     { n: "Baird's Sandpiper", d: "5.8", r: "Yesterday", l: "Hayward Regional Shoreline" },
     { n: "Pectoral Sandpiper", d: "9.1", r: "Yesterday", l: "Don Edwards NWR, Alviso" }
   ];
   // The same week, measured from the Default Location (Fremont): the order changes with the point
   var FROM_HOME = [
-    { n: "Ruff", d: "6.8", r: "Today", l: "Coyote Hills Regional Park" },
+    { n: "Ruff", d: "6.8", r: "Today", l: "Cobalt Hills Regional Park" },
     { n: "Tropical Kingbird", d: "7.2", r: "2 days ago", l: "Alameda Point" },
     { n: "Baird's Sandpiper", d: "9.5", r: "Yesterday", l: "Hayward Regional Shoreline" }
   ];
@@ -836,7 +836,7 @@ section.sec:last-of-type { border-bottom: 0; }
   $("gal-before").innerHTML = gallery("lifers", COPY.galLifersOld);
   $("gal-after").innerHTML = gallery("lifers", COPY.galLifers);
   $("gal-after-t").innerHTML = gallery("targets", COPY.galTargets);
-  var BIRD = { name: "Ruff", loc: "Coyote Hills Regional Park", date: "Sep 29, 2026" };
+  var BIRD = { name: "Ruff", loc: "Cobalt Hills Regional Park", date: "Sep 29, 2026" };
   $("land-before-1").innerHTML = mapPhone({ landing: "Finding Ruff near you…" });
   $("land-before-2").innerHTML = mapPhone({ only: BIRD });
   $("land-after-1").innerHTML = mapPhone({ landing: "Finding Ruff…", fromDefault: true });
